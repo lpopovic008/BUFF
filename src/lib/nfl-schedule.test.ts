@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ballSpot, broadcastsOf, gameClock, isOutsideUS, parseScoreboard, parseTeamSeason, periodBreak } from "./nfl-schedule";
+import { ballSpot, broadcastsOf, gameBreak, gameClock, isOutsideUS, parseScoreboard, parseTeamSeason, periodBreak } from "./nfl-schedule";
 
 function competitor(homeAway: "home" | "away", abbreviation: string, score: string) {
   return { homeAway, team: { abbreviation }, score };
@@ -238,4 +238,13 @@ test("a game's broadcasts are its national networks and streams, each once, else
   assert.deepEqual(broadcastsOf({ geoBroadcasts: [geo("NBC"), geo("Peacock"), geo("NBC"), geo("KSHB", "Home")] }), ["NBC", "Peacock"]);
   assert.deepEqual(broadcastsOf({ broadcasts: [{ market: "national", names: ["Prime Video"] }] }), ["Prime Video"]);
   assert.deepEqual(broadcastsOf({}), []);
+});
+
+test("gameBreak: the half's over as soon as the latest play says so, before the scoreboard's status does", () => {
+  const last = (type: string, text: string) => ({ id: "9", text, type, scoreValue: 0, team: null, athletes: [] });
+  const live = (lastPlay: ReturnType<typeof last> | null) => ({ possession: null, isRedZone: false, downDistance: null, lastPlay });
+  assert.equal(gameBreak({ statusDetail: "0:00 - 2nd", live: live(last("End of Half", "END OF 2ND QUARTER")) }), 2);
+  assert.equal(gameBreak({ statusDetail: "0:00 - 1st", live: live(last("End Period", "End of 1st Quarter")) }), 1);
+  assert.equal(gameBreak({ statusDetail: "Halftime", live: live(null) }), 2);
+  assert.equal(gameBreak({ statusDetail: "0:41 - 2nd", live: live(last("Rush", "J.Cook up the middle for 3 yards")) }), null);
 });

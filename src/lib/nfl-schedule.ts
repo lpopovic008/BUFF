@@ -304,6 +304,21 @@ export function periodBreak(detail: string | null | undefined): number | null {
 }
 
 /**
+ * The quarter a game's just ended, as periodBreak has it from the scoreboard's status — or, sooner, as its latest play
+ * says (the Red Zone's "End of Half", "End of 1st Quarter"), the status not caught up yet. Null while one's being played.
+ */
+export function gameBreak(game: Pick<NFLGame, "statusDetail" | "live">): number | null {
+  const fromStatus = periodBreak(game.statusDetail);
+  if (fromStatus !== null) return fromStatus;
+  const last = game.live?.lastPlay;
+  if (!last) return null;
+  const said = `${last.type} ${last.text}`;
+  if (/\bend of (?:the )?half\b|\bhalftime\b/i.test(said)) return 2;
+  const ended = /\bend of (?:the )?(1st|2nd|3rd|4th)\b/i.exec(said);
+  return ended ? ["1st", "2nd", "3rd", "4th"].indexOf(ended[1].toLowerCase()) + 1 : null;
+}
+
+/**
  * A game's clock the short way, quarter first: ESPN's "12:43 - 2nd" as
  * "2Q 12:43", "End of 2nd Quarter" as "End 2Q", "Halftime" as "Half",
  * overtime as "OT". Anything else as ESPN has it.

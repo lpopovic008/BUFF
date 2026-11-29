@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { formatCountdown } from "@/lib/format";
 import { totalChars, typedSlices } from "@/hooks/useTyped";
 import { finishedLast, formatKickoffTime, GameStarters, groupGamesByTimeBlock, GroupedStarter, PlayerSide } from "@/lib/my-starters";
-import { gameClock, NFLGame, periodBreak } from "@/lib/nfl-schedule";
+import { gameBreak, gameClock, NFLGame } from "@/lib/nfl-schedule";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { nflLogoSize, nflLogoUrl } from "@/lib/nfl-logos";
 import { LeagueLegendEntry } from "./LeagueMark";
@@ -1343,7 +1343,7 @@ export function StartersByGame({
   const paces: Record<string, number> = {};
   for (const g of followed) {
     if (g.game.state === "in" && now !== null)
-      paces[g.game.id] = paceShare(new Date(g.game.kickoff).getTime(), playsByGame[g.game.id] ?? [], now, GAME_MS, periodBreak(g.game.statusDetail) === 2);
+      paces[g.game.id] = paceShare(new Date(g.game.kickoff).getTime(), playsByGame[g.game.id] ?? [], now, GAME_MS, gameBreak(g.game) === 2);
   }
   const nothingToShow = games.length === 0 && byes.every((b) => b.everyone.length === 0);
   // A block's header, and the bye's: styled like the map's game tags, the same contrasting fill (a little see-through)

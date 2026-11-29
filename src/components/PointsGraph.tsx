@@ -6,7 +6,7 @@ import { NFLGame } from "@/lib/nfl-schedule";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { LeagueLegendEntry, LeagueMark } from "./LeagueMark";
 import { halftimeSpan, pacePieces, periodStarts, pointsTimeline } from "@/lib/live-play-points";
-import { periodBreak } from "@/lib/nfl-schedule";
+import { gameBreak } from "@/lib/nfl-schedule";
 import { useGamePlays, withScoreboardPlay } from "@/hooks/useRedZoneFeed";
 
 // Room around the plot for its labels, in px.
@@ -128,9 +128,10 @@ export function PointsGraph({
   const quarters = useMemo(() => periodStarts(plays), [plays]);
   const live = game.state === "in";
   const now = useLiveNow(live);
-  // Between quarters (the scoreboard saying one's just ended, or it's halftime): the quarter that's over — its end
-  // marked, and its minutes shown, from then; halftime, from the moment it starts.
-  const paused = live ? periodBreak(game.statusDetail) : null;
+  // Between quarters (the scoreboard saying one's just ended, or it's halftime — or its latest play saying so first, as
+  // the Red Zone has it): the quarter that's over — its end marked, and its minutes shown, from then; halftime, from the
+  // moment it starts.
+  const paused = live ? gameBreak(game) : null;
   const pausedAfter = paused !== null && !quarters.some((q) => q.period > paused) ? paused : null;
   const halftime = useMemo(() => halftimeSpan(plays, pausedAfter === 2 ? now : null), [plays, pausedAfter, now]);
   const etchId = `etch-${useId().replace(/:/g, "")}`;

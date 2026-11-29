@@ -8,7 +8,7 @@ import { useGamePlays } from "@/hooks/useRedZoneFeed";
 import { GAME_MS, useLiveNow } from "@/components/PointsGraph";
 import { getWeeklyPlayerLines, weighProjection } from "@/lib/sleeper";
 import { onPace, paceShare } from "@/lib/live-play-points";
-import { periodBreak } from "@/lib/nfl-schedule";
+import { gameBreak } from "@/lib/nfl-schedule";
 import { liveProjection } from "@/lib/matchup-timeline";
 import rawStatsSnapshot from "@/data/player-stats.json";
 import { defenseRanks, PlayerStatsSnapshot } from "@/lib/player-stats";
@@ -80,7 +80,7 @@ export function useLineupDetails(
           }
           const stats = projectionStats?.[p.playerId];
           const weighed = stats ? weighProjection(stats, scoring) : undefined;
-          const share = nfl.state === "post" ? 1 : now === null ? undefined : paceShare(new Date(nfl.kickoff).getTime(), playsByGame[nfl.id] ?? [], now, GAME_MS, periodBreak(nfl.statusDetail) === 2);
+          const share = nfl.state === "post" ? 1 : now === null ? undefined : paceShare(new Date(nfl.kickoff).getTime(), playsByGame[nfl.id] ?? [], now, GAME_MS, gameBreak(nfl) === 2);
           const pace = onPace(slot.livePoints, typeof weighed === "number" ? weighed : null, share);
           out.set(p.playerId, pace === null ? null : pace ? "good" : "bad");
         }
