@@ -848,11 +848,11 @@ export function RedZone({
                 data-scroll-list={fill ? "" : undefined}
                 className={`relative ${
                   fill
-                    ? "h-full touch-none overflow-y-auto overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                    : "md:h-full md:overflow-y-auto md:overscroll-contain"
+                    ? "h-full touch-none overflow-y-auto overflow-x-hidden overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    : "md:h-full md:touch-pan-y md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain"
                 } ${
                   // About a play and a half tall.
-                  compactOnPhone ? "max-md:h-[var(--rz-user-h,9.5rem)] max-md:overflow-y-auto max-md:overscroll-contain" : ""
+                  compactOnPhone ? "max-md:h-[var(--rz-user-h,9.5rem)] max-md:touch-pan-y max-md:overflow-y-auto max-md:overflow-x-hidden max-md:overscroll-contain" : ""
                 }`}
                 style={boxHeight !== null ? ({ "--rz-user-h": `${boxHeight}px` } as React.CSSProperties) : undefined}
               >
