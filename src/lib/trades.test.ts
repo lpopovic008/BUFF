@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addedValues, AnalyzedTrade, analyzeTrades, DraftResult, evenValue, filterTrades, nflDraftDay, pickTrends, playerRoute, processedValue, TradeSeason, tradedPlayers, tradeGaps, TradeSide } from "./trades";
+import { addedValues, AnalyzedTrade, analyzeTrades, DraftResult, evenValue, filterTrades, nflDraftDay, pickTrends, playerRoute, processedValue, TradeSeason, tradedPlayers, tradeGaps, TradeSide, chartPieces } from "./trades";
 import { DAY_MS, ValueHistory, ValueSeries, valueOn } from "./value-history";
 import { SleeperTransaction } from "./sleeper";
 
@@ -321,4 +321,33 @@ test("analyzeTrades gives a trade made since the last week's values two points: 
   // One made today: just today (the chart draws it flat across).
   const [now] = analyzeTrades(lateSeasons, drafts, history, bySleeperId, players, true, 1022 * DAY_MS);
   assert.equal(now.sides[1].got[0].path.length, 1);
+});
+
+test("chartPieces makes the same pieces one line, named for how many; anything different stays its own", () => {
+  const pick = (label: string, values: number[], over: Record<string, unknown> = {}) => ({
+    label,
+    position: null,
+    then: values[0],
+    thenEstimated: false,
+    now: values[values.length - 1],
+    nowEstimated: false,
+    path: values.map((value, i) => ({ day: i * 7, value, estimated: false })),
+    ...over,
+  });
+  const got = [
+    pick("2027 1st", [55, 54]),
+    pick("2027 2nd", [34, 35]),
+    pick("2027 2nd", [34, 35]),
+    pick("2028 2nd", [31, 31]),
+    pick("2028 2nd", [31, 31]),
+    pick("2028 2nd", [31, 31]),
+    // The same name, worth something else: its own line.
+    pick("2028 2nd", [30, 31]),
+    // A pick that's become someone: never folded in with another.
+    pick("2027 1st", [55, 54], { became: { name: "Someone", position: "WR", drafted: 54, now: 54 } }),
+  ];
+  assert.deepEqual(
+    chartPieces(got).map((a) => a.label),
+    ["2027 1st", "2× 2027 2nd", "3× 2028 2nd", "2028 2nd", "2027 1st"]
+  );
 });

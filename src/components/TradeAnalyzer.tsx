@@ -3,7 +3,7 @@
 import { ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PlayerPathFloorContext } from "@/components/FloorPlayerPath";
 import { useLeagueTrades } from "@/hooks/useLeagueTrades";
-import { AnalyzedTrade, filterTrades, playerRoute, TRADE_SIDE_COLORS, TRADE_SORTS, TradeFilter, tradedPlayers, tradeGap, TradeSide, TradeSort } from "@/lib/trades";
+import { AnalyzedTrade, chartPieces, filterTrades, playerRoute, TRADE_SIDE_COLORS, TRADE_SORTS, TradeFilter, tradedPlayers, tradeGap, TradeSide, TradeSort } from "@/lib/trades";
 import { TradeViewer } from "@/components/TradeViewer";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { canvasFile, drawTradeGraphic } from "@/lib/trade-graphic";
@@ -116,8 +116,9 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
   }, [picked]);
   const days = trade.sides[0]?.path.map((p) => p.day) ?? [];
   const [first, last] = [days[0] ?? 0, days[days.length - 1] ?? 0];
+  // A line a piece — the same pieces one line, "2× 2027 2nd" (see chartPieces).
   const lines = trade.sides.flatMap((side) =>
-    side.got.map((asset) => ({ asset, color: colorOf(side), points: asset.path.map((p) => ({ day: p.day, value: p.value ?? 0 })) }))
+    chartPieces(side.got).map((asset) => ({ asset, color: colorOf(side), points: asset.path.map((p) => ({ day: p.day, value: p.value ?? 0 })) }))
   );
   if (lines.length === 0) return null;
   // One scale for every piece, the trade's lowest value to its highest (a piece with no value sits at 0).

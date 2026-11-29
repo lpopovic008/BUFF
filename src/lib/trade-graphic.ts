@@ -5,7 +5,7 @@
 
 import { exportTheme } from "./recap-graphic";
 import { shownGrade, valueGrade } from "./player-values";
-import type { AnalyzedTrade, TradeAsset, TradeSide } from "./trades";
+import { chartPieces, type AnalyzedTrade, type TradeAsset, type TradeSide } from "./trades";
 
 const WIDTH = 1080;
 const PAD = 56;
@@ -250,8 +250,9 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
   // and at the right by where it ends its value now — or, a pick that's become a player, his name, a dot on the line
   // where it did and its value now inside the chart by the line's end. Every line's value when traded inside it by
   // its start. Inside labels go over or under their line, wherever there's more room.
+  // (The same pieces one line, "2× 2027 2nd": see chartPieces.)
   const lines = trade.sides.flatMap((side) =>
-    side.got.map((a) => ({ asset: a, color: colorOf(side), points: a.path.map((p) => ({ day: p.day, value: p.value ?? 0 })) }))
+    chartPieces(side.got).map((a) => ({ asset: a, color: colorOf(side), points: a.path.map((p) => ({ day: p.day, value: p.value ?? 0 })) }))
   );
   const days = trade.sides[0]?.path.map((p) => p.day) ?? [];
   const [first, last] = [days[0] ?? 0, days[days.length - 1] ?? 0];

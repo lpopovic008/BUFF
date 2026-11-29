@@ -62,6 +62,29 @@ export interface TradeAsset {
   path: { day: number; value: number | null; estimated: boolean }[];
 }
 
+/**
+ * A side's pieces as their lines on a chart of their values: pieces that are the same — the same name (two of a
+ * year's 2nds), worth the same every week then to now, and none of them a pick that's become someone — one line,
+ * named for how many ("2× 2027 2nd"); the rest as they are, in the order they came.
+ */
+export function chartPieces(got: TradeAsset[]): TradeAsset[] {
+  const groups: { asset: TradeAsset; count: number }[] = [];
+  const same = (a: TradeAsset, b: TradeAsset) =>
+    !a.became &&
+    !b.became &&
+    a.label === b.label &&
+    a.then === b.then &&
+    a.now === b.now &&
+    a.path.length === b.path.length &&
+    a.path.every((p, i) => p.day === b.path[i].day && p.value === b.path[i].value);
+  for (const asset of got) {
+    const group = groups.find((g) => same(g.asset, asset));
+    if (group) group.count++;
+    else groups.push({ asset, count: 1 });
+  }
+  return groups.map(({ asset, count }) => (count > 1 ? { ...asset, label: `${count}× ${asset.label}` } : asset));
+}
+
 /** A round's pick value against time: `a + b × years before the draft`. */
 export interface PickTrend {
   a: number;
