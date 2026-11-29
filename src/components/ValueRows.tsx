@@ -27,40 +27,42 @@ export const sortsUp = (key: string) => key === "rank" || key === "pos" || key =
  * The table's stat columns, in order (see STAT_METRICS), and the positions each is for — none, every one's. Those
  * every position has first (what he scores, how much he plays, his running — a receiver's carries too), then those
  * three share (catching the ball), then two (receivers' depth of target and yards after the catch), and last those
- * one position alone has (a back's touches, a quarterback's passing).
+ * one position alone has (a back's touches, a quarterback's passing). Each named in the color of the position it's
+ * mostly one of (`primary`): running a back's, catching a receiver's, passing a quarterback's — what every position
+ * has alike (points, games, snaps, touchdowns), plain.
  */
-const COLUMNS: { id: string; positions?: string[] }[] = [
+const COLUMNS: { id: string; positions?: string[]; primary?: string }[] = [
   { id: "ppg" },
   { id: "pts" },
   { id: "gp" },
   { id: "snaps" },
-  { id: "apg" },
-  { id: "rypg" },
-  { id: "ypc" },
-  { id: "rfd" },
-  { id: "rtd" },
-  { id: "rza" },
+  { id: "apg", primary: "RB" },
+  { id: "rypg", primary: "RB" },
+  { id: "ypc", primary: "RB" },
+  { id: "rfd", primary: "RB" },
+  { id: "rtd", primary: "RB" },
+  { id: "rza", primary: "RB" },
   { id: "tds", positions: ["RB", "WR", "TE"] },
-  { id: "scrim", positions: ["RB", "WR", "TE"] },
-  { id: "tgpg", positions: ["RB", "WR", "TE"] },
-  { id: "rpg", positions: ["RB", "WR", "TE"] },
-  { id: "catch", positions: ["RB", "WR", "TE"] },
-  { id: "recypg", positions: ["RB", "WR", "TE"] },
-  { id: "ypr", positions: ["RB", "WR", "TE"] },
-  { id: "yptgt", positions: ["RB", "WR", "TE"] },
-  { id: "rectd", positions: ["RB", "WR", "TE"] },
-  { id: "rzt", positions: ["RB", "WR", "TE"] },
-  { id: "adot", positions: ["WR", "TE"] },
-  { id: "yac", positions: ["WR", "TE"] },
-  { id: "tpg", positions: ["RB"] },
-  { id: "ypt", positions: ["RB"] },
-  { id: "papg", positions: ["QB"] },
-  { id: "cmp", positions: ["QB"] },
-  { id: "pypg", positions: ["QB"] },
-  { id: "ypa", positions: ["QB"] },
-  { id: "ptd", positions: ["QB"] },
-  { id: "int", positions: ["QB"] },
-  { id: "tdint", positions: ["QB"] },
+  { id: "scrim", positions: ["RB", "WR", "TE"], primary: "RB" },
+  { id: "tgpg", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "rpg", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "catch", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "recypg", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "ypr", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "yptgt", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "rectd", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "rzt", positions: ["RB", "WR", "TE"], primary: "WR" },
+  { id: "adot", positions: ["WR", "TE"], primary: "WR" },
+  { id: "yac", positions: ["WR", "TE"], primary: "WR" },
+  { id: "tpg", positions: ["RB"], primary: "RB" },
+  { id: "ypt", positions: ["RB"], primary: "RB" },
+  { id: "papg", positions: ["QB"], primary: "QB" },
+  { id: "cmp", positions: ["QB"], primary: "QB" },
+  { id: "pypg", positions: ["QB"], primary: "QB" },
+  { id: "ypa", positions: ["QB"], primary: "QB" },
+  { id: "ptd", positions: ["QB"], primary: "QB" },
+  { id: "int", positions: ["QB"], primary: "QB" },
+  { id: "tdint", positions: ["QB"], primary: "QB" },
 ];
 /** The positions with a season to show (not picks, kickers or defenses). */
 const PLAYING = ["QB", "RB", "WR", "TE"];
@@ -112,7 +114,7 @@ interface Column {
   width: string;
   sortKey?: string;
   align?: "left" | "right" | "center";
-  /** Its name in a position's color: a stat for that position alone. */
+  /** Its name in a position's color: a stat mostly that position's (see COLUMNS). */
   color?: string;
   cell: (c: Cell, lit: boolean) => React.ReactNode;
 }
@@ -197,7 +199,7 @@ const PLAYER_COLUMNS: Column[] = [
 
 /** A column for each stat there is, in COLUMNS' order. */
 function statColumns(metrics: StatMetric[]): Column[] {
-  return COLUMNS.flatMap(({ id, positions }) =>
+  return COLUMNS.flatMap(({ id, positions, primary }) =>
     metrics
       .filter((m) => m.id === id)
       .map(
@@ -208,7 +210,7 @@ function statColumns(metrics: StatMetric[]): Column[] {
           width: `${Math.max(3, m.short.length * 0.45 + 1)}rem`,
           sortKey: m.id,
           align: "right",
-          color: positions?.length === 1 ? POSITION_TEXT_COLOR[positions[0]] : undefined,
+          color: primary ? POSITION_TEXT_COLOR[primary] : undefined,
           cell: ({ row, totals }, lit) => {
             const applies = statAppliesTo(m.id, row.player.position);
             const v = applies && totals ? m.of(totals) : null;
