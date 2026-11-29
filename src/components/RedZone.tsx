@@ -71,7 +71,7 @@ function TotalChip({ total }: { total: number }) {
   return (
     // The same size as the player's name, and as tall as its line, which it sits at the end of.
     <span
-      className="flex h-4 items-center bg-[var(--map-tag)] px-1 text-[0.8125rem] font-bold leading-none tabular-nums text-[var(--map-tag-ink)]"
+      className="flex h-4 items-center bg-[var(--live-plate)] px-1 text-[0.8125rem] font-bold leading-none tabular-nums text-[var(--map-tag-ink)]"
     >
       {total.toFixed(2)}
     </span>
@@ -338,7 +338,7 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
           {/* When it was — on its game's latest play, lit like a map tag. */}
           {time ? (
             <span
-              className={`tabular-nums ${latest ? "bg-[var(--map-tag)] px-1 py-0.5 font-bold text-[var(--map-tag-ink)]" : "text-ink-muted"}`}
+              className={`tabular-nums ${latest ? "bg-[var(--live-plate)] px-1 py-0.5 font-bold text-[var(--map-tag-ink)]" : "text-ink-muted"}`}
               title={latest ? "This game's latest play" : undefined}
             >
               {time}
@@ -807,7 +807,7 @@ export function RedZone({
                 aria-pressed={scope === opt.value}
                 onClick={() => pickScope(opt.value)}
                 className={`leading-tight transition-colors ${fill ? "py-0.5" : "py-1"} ${across ? "px-2" : ""} ${
-                  scope === opt.value ? "bg-ink-primary text-surface-raised" : "text-ink-secondary hover:text-ink-primary"
+                  scope === opt.value ? "bg-[var(--live-plate)] text-[var(--map-tag-ink)]" : "text-ink-secondary hover:text-ink-primary"
                 }`}
               >
                 {opt.label}

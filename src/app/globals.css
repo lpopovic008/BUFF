@@ -27,6 +27,8 @@
   --map-tag: #1f1f1f;
   /* The plate under a highlighted title — the tag's, a little see-through (its ink stays solid). */
   --title-plate: color-mix(in srgb, var(--map-tag) 85%, transparent);
+  /* The live columns' plates — the time blocks of your starters by game, the Red Zone's highlights — more see-through. */
+  --live-plate: color-mix(in srgb, var(--map-tag) 70%, transparent);
   --map-tag-ink: #f4f4f4;
   /* Good / middling / bad marks (ranks, streaks) on a map-tag plate. */
   --on-tag-good: #3fcf3f;

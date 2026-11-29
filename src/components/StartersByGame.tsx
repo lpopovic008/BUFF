@@ -1345,8 +1345,9 @@ export function StartersByGame({
       paces[g.game.id] = paceShare(new Date(g.game.kickoff).getTime(), playsByGame[g.game.id] ?? [], now, GAME_MS, periodBreak(g.game.statusDetail) === 2);
   }
   const nothingToShow = games.length === 0 && byes.every((b) => b.everyone.length === 0);
-  // A block's header, and the bye's: styled like the map's game tags, the same solid contrasting fill and ink.
-  const headerBar = "flex w-full items-baseline justify-between gap-2 bg-[var(--title-plate)] px-2 py-1 text-left text-xs font-bold uppercase tracking-wide text-[var(--map-tag-ink)]";
+  // A block's header, and the bye's: styled like the map's game tags, the same contrasting fill (a little see-through)
+  // and ink.
+  const headerBar = "flex w-full items-baseline justify-between gap-2 bg-[var(--live-plate)] px-2 py-1 text-left text-xs font-bold uppercase tracking-wide text-[var(--map-tag-ink)]";
 
   return (
     // Room over the bar, under the ticker; the games start right under it.
