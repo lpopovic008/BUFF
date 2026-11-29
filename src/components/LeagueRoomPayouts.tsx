@@ -29,7 +29,6 @@ const LOOKED = 0.4;
 /** How far the floor's laid back from upright once it's looked down (the room's is FLOOR_TILT): angled well back,
  * not seen flat on. */
 const VIEW_TILT = 68;
-const VIEW_SIN = Math.sin((VIEW_TILT * Math.PI) / 180);
 /** The perspective once it's looked down, for the board's depth (board px) — no weaker than the least. */
 const PERSPECTIVE_PER_DEPTH = 1.5;
 const LEAST_PERSPECTIVE = 700;
@@ -42,7 +41,10 @@ const UNDER_TITLE = 18;
 const OVER_HINGE = 14;
 /** The gap between the board's near edge and what's under it (px). */
 const INFO_GAP = 16;
-/** On the back wall (see FloorPayouts' `wallInfo`): the box's gap under the title, and the most of the room it takes. */
+/** The least it's laid back looking down (degrees from straight down) — as steep as it looks, to fill the floor. */
+const MIN_VIEW_TILT = 30;
+/** On the back wall (see FloorPayouts' `wallInfo`): the gap between its box and the floor's horizon under it, and the
+ * most of the room the box takes. */
 const WALL_INFO_GAP = 10;
 const WALL_INFO_MOST = 0.34;
 
@@ -125,6 +127,7 @@ export function PayoutStage({
   atBottom,
   onClose,
   onAway,
+  onWallFoot,
 }: {
   open: boolean;
   leagueId: string;
@@ -137,6 +140,9 @@ export function PayoutStage({
   atBottom?: boolean;
   onClose: () => void;
   onAway: (away: boolean) => void;
+  /** Told how far down the back wall reaches over the board (screen y — the board's headings stand under it), for
+   * what else stands on the wall to come down to it — null once it's put away. */
+  onWallFoot?: (y: number | null) => void;
 }) {
   const { shown, plan, ledger, ready, onPlanChange } = usePayouts(leagueId, open);
 
@@ -178,6 +184,7 @@ export function PayoutStage({
       back={back}
       atBottom={atBottom}
       onClose={onClose}
+      onWallFoot={onWallFoot}
       currentWeek={currentWeek}
       data={shown && plan && ledger ? { season: shown, plan, ledger, onPlanChange } : null}
     />
@@ -193,6 +200,7 @@ function FloorPayouts({
   back,
   atBottom = false,
   onClose,
+  onWallFoot,
   currentWeek,
   data,
 }: {
@@ -204,6 +212,7 @@ function FloorPayouts({
   back?: boolean;
   atBottom?: boolean;
   onClose: () => void;
+  onWallFoot?: (y: number | null) => void;
   currentWeek: number | null;
   data: { season: LeagueSeason; plan: PayoutPlan; ledger: ReturnType<typeof computePlanLedger>; onPlanChange: (plan: PayoutPlan) => void } | null;
 }) {
@@ -248,42 +257,67 @@ function FloorPayouts({
     return () => observer.disconnect();
   }, [info]);
 
-  // Looked down: laid back VIEW_TILT under a perspective for the board's size, hinged just under the title — the board
-  // drawn at the zoom (floor px per board px) that shows its near edge at its own size.
+  // Looked down: laid back under a perspective for the board's size, hinged just under the title (from laptop width
+  // up, under the wall's box) — the board drawn at the zoom (floor px per board px) that shows its near edge at its
+  // own size.
   const { W, depth, over } = layout;
   const finalP = Math.max(LEAST_PERSPECTIVE, PERSPECTIVE_PER_DEPTH * depth);
-  const fullZoom = finalP / (finalP + depth * VIEW_SIN);
-  // Kept to the bottom (`atBottom`): what's under the board down at the floor's foot, the board just over it — made
-  // smaller to fit there, between it and the title, and across the floor — and whatever room's left over above it.
-  const VIEW_COS = Math.cos((VIEW_TILT * Math.PI) / 180);
-  const fullDeep = depth * fullZoom;
   // Kept to the bottom (from laptop width up), what's under the board — the legend, the totals, the rules — stands on
-  // the back wall under the title instead, the floor hinged under it, so the board's all that's on the floor.
+  // the back wall instead, at the top of it, the floor's horizon right up against it, so the board's all that's on the
+  // floor.
   const wallInfo = atBottom;
-  const wallBottom = titleBottom + (wallInfo && infoH > 0 ? WALL_INFO_GAP + infoH : 0);
-  // The board's headings stand up off its back (see PayoutBoard): room left for them under the title (and the wall's
-  // box).
-  const highest = wallBottom + UNDER_TITLE + over * fullZoom * VIEW_SIN;
+  const wallBottom = wallInfo ? titleBottom + (infoH > 0 ? infoH + WALL_INFO_GAP : 0) : titleBottom;
   const boardFoot = wallInfo ? floor.bottom : floor.bottom - infoH - INFO_GAP;
-  let fit = 1;
-  if (atBottom) {
-    // How tall (and wide) the board shows at fit m: its near edge m * fullDeep back, seen under finalP.
-    const room = Math.max(40, boardFoot - highest);
-    const byHeight = room / (fullDeep * VIEW_COS + (room * fullDeep * VIEW_SIN) / finalP);
-    const byWidth = floor.width / (W * fullZoom + (floor.width * fullDeep * VIEW_SIN) / finalP);
-    // Bigger than its own size, too, where there's the room for it.
-    fit = Math.max(0.45, Math.min(MOST_FIT, byHeight, byWidth));
+  // The board as it's seen laid back `tilt`: its zoom, the room its headings need over its back, and how tall it
+  // shows. Kept to the bottom (`atBottom`), made smaller to fit between the hinge and the floor's foot, and across the
+  // floor — bigger than its own size, too, where there's the room for it.
+  const viewAt = (tilt: number) => {
+    const a = (tilt * Math.PI) / 180;
+    const [sin, cos] = [Math.sin(a), Math.cos(a)];
+    const fullZoom = finalP / (finalP + depth * sin);
+    const fullDeep = depth * fullZoom;
+    // The board's headings stand up off its back (see PayoutBoard): room left for them under what's over it.
+    const highest = wallBottom + UNDER_TITLE + over * fullZoom * sin;
+    let fit = 1;
+    if (atBottom) {
+      const room = Math.max(40, boardFoot - highest);
+      const byHeight = room / (fullDeep * cos + (room * fullDeep * sin) / finalP);
+      const byWidth = floor.width / (W * fullZoom + (floor.width * fullDeep * sin) / finalP);
+      fit = Math.max(0.45, Math.min(MOST_FIT, byHeight, byWidth));
+    }
+    const zoom = fullZoom * fit;
+    const deep = depth * zoom;
+    const tall = (deep * cos * finalP) / (finalP - deep * sin);
+    return { tilt, zoom, deep, highest, tall };
+  };
+  // Kept to the bottom: looked down on more steeply (less tilted back) as far as it takes for the board — however
+  // wide it's held to — to reach from the horizon right down to the floor's foot, so the horizon stays up against
+  // what's over it.
+  let view = viewAt(VIEW_TILT);
+  if (atBottom && view.tall < boardFoot - view.highest - 1) {
+    let [lo, hi] = [MIN_VIEW_TILT, VIEW_TILT];
+    for (let n = 0; n < 24; n++) {
+      const mid = (lo + hi) / 2;
+      const v = viewAt(mid);
+      if (v.tall >= boardFoot - v.highest - 1) lo = mid;
+      else hi = mid;
+    }
+    view = viewAt(lo);
   }
-  const zoom = fullZoom * fit;
-  const deep = depth * zoom;
-  const boardTall = (deep * VIEW_COS * finalP) / (finalP - deep * VIEW_SIN);
-  const finalPose: Pose = { tilt: VIEW_TILT, P: finalP, hinge: atBottom ? Math.max(highest, boardFoot - boardTall) : highest };
+  const { zoom, deep, highest } = view;
+  const finalPose: Pose = { tilt: view.tilt, P: finalP, hinge: atBottom ? Math.max(highest, boardFoot - view.tall) : highest };
+  // How far down the wall reaches over the board: its headings' room under it (see viewAt), up from the hinge.
+  const wallFoot = data ? Math.round(finalPose.hinge - (highest - wallBottom)) : null;
+  useEffect(() => {
+    onWallFoot?.(open ? wallFoot : null);
+  }, [onWallFoot, wallFoot, open]);
+  useEffect(() => () => onWallFoot?.(null), [onWallFoot]);
   const pose: Pose = { tilt: lerp(FLOOR_TILT, finalPose.tilt, look), P: lerp(PERSPECTIVE_PX, finalPose.P, look), hinge: lerp(RH * HORIZON_SHARE, finalPose.hinge, look) };
   const clipTop = lerp(RH * HORIZON_SHARE, finalPose.hinge - OVER_HINGE, look);
 
   // Where the board lies: straight below, in the middle of the screen, if it fits on `floor` at its near edge; else
   // from the floor's left (to be moved along).
-  const near = finalPose.P / (finalPose.P - deep * VIEW_SIN);
+  const near = finalPose.P / (finalPose.P - deep * Math.sin((finalPose.tilt * Math.PI) / 180));
   const onScreen = W * zoom * near;
   const fits = onScreen <= floor.width;
   const home = fits ? 0 : (floor.left - RW / 2) / near + (W * zoom) / 2;
@@ -457,9 +491,15 @@ function FloorPayouts({
         onPointerCancel={onPointerUp}
         onWheel={onWheel}
       />
-      <div data-floor-ui className="fixed z-[7]" style={{ top: title.top, left: title.left, width: title.width, opacity: titleIn }} ref={setTitleBox}>
-        <FloorTitle title="Payouts" onClose={onClose} back={back} />
-      </div>
+      {/* Its title, with its way out (on a phone) — from laptop width up, none: the wall's box at the top of the wall,
+          the floor's own Payouts button there beside it to put it away. (Its place kept, unseen, to measure from.) */}
+      {wallInfo ? (
+        <div className="pointer-events-none fixed h-0" style={{ top: title.top, left: title.left, width: title.width }} ref={setTitleBox} />
+      ) : (
+        <div data-floor-ui className="fixed z-[7]" style={{ top: title.top, left: title.left, width: title.width, opacity: titleIn }} ref={setTitleBox}>
+          <FloorTitle title="Payouts" onClose={onClose} back={back} />
+        </div>
+      )}
       {/* Kept to the bottom (from laptop width up): the legend, the totals, the rules' editor on the back wall under the
           title, as wide as it, scrolling within it past what fits. */}
       {data && wallInfo ? (
@@ -467,7 +507,7 @@ function FloorPayouts({
           ref={setInfo}
           data-floor-ui
           className={`fixed z-[7] flex flex-col gap-4 overflow-y-auto overscroll-contain ${live ? "" : "pointer-events-none"}`}
-          style={{ top: titleBottom + WALL_INFO_GAP, left: title.left, width: title.width, maxHeight: RH * WALL_INFO_MOST, opacity: labels, transform: `translateY(${(1 - labels) * 8}px)` }}
+          style={{ top: titleBottom, left: title.left, width: title.width, maxHeight: RH * WALL_INFO_MOST, opacity: labels, transform: `translateY(${(1 - labels) * 8}px)` }}
           inert={!live}
         >
           <PayoutLegend ledger={data.ledger} plan={data.plan} regularSeasonWeeks={data.season.results.regularSeasonWeeks} />

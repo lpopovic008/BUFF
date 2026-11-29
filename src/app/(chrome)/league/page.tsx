@@ -678,6 +678,10 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   // (The lineups kept out of sight while a carried card's on its way, so they don't flash up between the two.)
   const carryPending = carry !== null;
   const fullStage = action === "payouts" || floorAway || cardUp || carryPending;
+  // While the payouts have the floor: how far down the back wall reaches over their board (see PayoutStage) — the side
+  // columns standing on down to it.
+  const [payoutWall, setPayoutWall] = useState<number | null>(null);
+  const columnsHeight = floorAway && payoutWall !== null ? `${payoutWall - 8}px` : `calc(var(--room-h, 100vh) * ${share} - ${OVER_HORIZON})`;
   // The room's horizon where it's always been with the lineups up: just high enough over the columns' foot for the
   // floor to show a row of the floor's buttons (see floorButtonRow) — the floor as it was, with them up in the right-hand
   // column now. Up where the home page's is only while the payouts have the floor, or a player's card's up.
@@ -814,15 +818,10 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   return (
     <CareerStageContext.Provider value={cardStage}>
       {/* On the back wall, down to just over the horizon wherever it is — each column scrolling to what's below. */}
-      <div className="fixed inset-x-0 top-0 flex gap-4 px-4" style={{ height: `calc(var(--room-h, 100vh) * ${share} - ${OVER_HORIZON})` }}>
+      <div className="fixed inset-x-0 top-0 flex gap-4 px-4 transition-[height] duration-700 ease-out" style={{ height: columnsHeight }}>
         {/* Your leagues in a dropdown, picking the one shown, its matchups under it (with the write-ups up, the
-            write-up's contents instead). Stepping aside while the payouts have the floor, so their board can lie in the
-            middle of it. */}
-        <div
-          className={`relative min-w-0 transition-opacity duration-300 ${floorAway ? "pointer-events-none opacity-0" : ""}`}
-          style={{ flex: `${SIDE_SHARE} 1 0%` }}
-          inert={floorAway}
-        >
+            write-up's contents instead). With the payouts up, standing on down to where the wall meets their board. */}
+        <div className="relative min-w-0" style={{ flex: `${SIDE_SHARE} 1 0%` }}>
           <div ref={setLeagueColumn} data-scroll-list className={column} style={columnPad}>
             <div>
             <div style={{ zoom: middleZoom }}>
@@ -881,14 +880,9 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
         </div>
 
         {/* The room's buttons, square tiles in a row that slides (see ActionTiles), and under them what one opens there —
-            with the write-ups up, the write-up's contents. Stepping aside while the payouts have the floor, as the
-            leagues do. */}
-        <div
-          ref={setSide}
-          className={`relative min-w-0 transition-opacity duration-300 ${floorAway ? "pointer-events-none opacity-0" : ""}`}
-          style={{ flex: `${SIDE_SHARE} 1 0%` }}
-          inert={floorAway}
-        >
+            with the write-ups up, the write-up's contents. With the payouts up, standing on as the leagues do (their
+            button there to put them away). */}
+        <div ref={setSide} className="relative min-w-0" style={{ flex: `${SIDE_SHARE} 1 0%` }}>
           <div ref={setMatchupColumn} data-scroll-list className={column} style={columnPad}>
             <div>
             <div ref={setSlider}>
@@ -975,6 +969,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
               atBottom
               onClose={close}
               onAway={onFloorAway}
+              onWallFoot={setPayoutWall}
             />
           ) : null}
         </>
