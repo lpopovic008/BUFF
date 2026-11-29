@@ -725,7 +725,7 @@ export default function DashboardPage() {
     const top = stand.redZoneFoot - (RED_ZONE_REM + RED_ZONE_FLOAT_REM) * stand.rootPx;
     return { ...stand.fields, front: Math.min(stand.fields.front, top - 0.5 * stand.rootPx) };
   }, [stand, desktop, redZoneUp]);
-  // Whether there are fields on the floor: then the floor's bare — no grid lines, no map.
+  // Whether there are fields on the floor: then there's no map on it (the grid's kept, hidden only under each field).
   const fieldsUp = fieldsFloor !== null && shownFieldGames.length > 0;
   // The floor, slid toward you for the Red Zone; and the projected map moved and zoomed in its frame (see
   // FloorCameraControls), at home on the next games to kick off.
@@ -793,7 +793,7 @@ export default function DashboardPage() {
       className="grid-room"
       style={{ ["--horizon" as string]: `${horizon * 100}%` }}
     >
-      <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} hidden={fieldsUp} />
+      <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} />
       {mapOut ? (
         // From tablet width up, the countdown to the next kickoff lit over it.
         <FloorProjection place={stand.projector} games={projectedGames} map={mapCamera} floor={floorCamera} countdown={desktop ? kickoffs : undefined} />

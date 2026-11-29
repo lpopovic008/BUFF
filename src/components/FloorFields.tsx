@@ -556,9 +556,9 @@ export function FloorFields({
         };
 
         ctx.save();
-        // The field: the floor's grid hidden under it; its end zones a shade lighter; its lines faint, the goal lines
-        // and its edges stronger, the 50 between.
-        ctx.globalAlpha = alpha * 0.85;
+        // The field: the floor's grid hidden under it, none of it showing through; its end zones a shade lighter; its
+        // lines faint, the goal lines and its edges stronger, the 50 between.
+        ctx.globalAlpha = alpha;
         ctx.fillStyle = colors.page;
         quad(-10, 110);
         ctx.closePath();
