@@ -14,7 +14,8 @@ import { useTradeMonitor } from "@/hooks/useTradeMonitor";
 import { PlayerMark, visibleLeagues } from "@/lib/localStore";
 import rawSnapshot from "@/data/player-values.json";
 import { LeagueFormat, PlayerValue, PlayerValuesSnapshot, TEPremium, valueFor, valueGrade } from "@/lib/player-values";
-import { PlayerCard, teamOf } from "@/components/PlayerCard";
+import { teamOf } from "@/components/PlayerCard";
+import { ValueRows } from "@/components/ValueRows";
 import { loadPlayerIdIndex } from "@/lib/players";
 import { normalizeName } from "@/lib/name-match";
 import { RoomCard, RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
@@ -46,50 +47,8 @@ interface Row {
 // KTC's positions as Sleeper names them, for finding a player's photo.
 const SLEEPER_POSITION: Record<string, string> = { PK: "K", DST: "DEF" };
 
-/** How many cards are drawn at most. */
+/** How many players are listed at most. */
 const MOST_CARDS = 300;
-
-/** The players as Madden cards, as many to a row as their column fits. */
-function ValueCards({
-  rows,
-  idOf,
-  onOpen,
-  statOf,
-  marks,
-}: {
-  rows: Row[];
-  idOf: (player: PlayerValue) => string | null;
-  onOpen: (row: Row, playerId: string) => void;
-  /** The stat being looked at, for each — shown on his card. */
-  statOf: (playerId: string | null) => string | null;
-  marks: Record<string, PlayerMark>;
-}) {
-  if (rows.length === 0) {
-    return <p className="py-8 text-center text-sm text-ink-secondary">No players match.</p>;
-  }
-  return (
-    <div className="@container">
-      <ul className="grid grid-cols-3 gap-x-2 gap-y-3 @lg:grid-cols-4 @2xl:grid-cols-5 @4xl:grid-cols-6">
-        {rows.map((row) => {
-          const { player, grade, rank } = row;
-          const playerId = idOf(player);
-          return (
-            <PlayerCard
-              key={`${player.position}-${player.name}`}
-              player={player}
-              grade={grade}
-              rank={rank}
-              playerId={playerId}
-              onOpen={playerId ? () => onOpen(row, playerId) : undefined}
-              stat={statOf(playerId)}
-              mark={playerId ? (marks[playerId] ?? null) : null}
-            />
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
 
 const ALL_PLAYERS = "all";
 
@@ -373,7 +332,6 @@ export default function ValuesPage() {
       const metric = metricOf(f.metric);
       return !metric || passesStatFilter(f, metric, totalsOf(playerId));
     });
-  const statsOn = statFilters.length > 0 || sortMetric !== null;
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -537,7 +495,15 @@ export default function ValuesPage() {
   ) : (
     <div className="flex flex-col gap-2">
       <SectionTitle title={sortMetric ? `${valuesLabel} · by ${sortMetric.label.toLowerCase()}` : valuesLabel} aside={<span className="tabular-nums">{rows.length}</span>} />
-      <ValueCards rows={rows.slice(0, MOST_CARDS)} idOf={idOf} onOpen={openCard} statOf={statsOn ? statOf : () => null} marks={marks} />
+      <ValueRows
+        rows={rows.slice(0, MOST_CARDS).map((row) => ({ ...row, positionRank: positionRanks.get(row.player) ?? null }))}
+        idOf={idOf}
+        onOpen={openCard}
+        metrics={metrics}
+        totalsOf={totalsOf}
+        sortMetric={sortMetric}
+        marks={marks}
+      />
       {rows.length > MOST_CARDS ? <p className="mt-1 text-xs text-ink-muted">Top {MOST_CARDS} of {rows.length}</p> : null}
     </div>
   );

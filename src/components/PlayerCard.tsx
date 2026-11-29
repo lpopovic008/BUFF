@@ -14,8 +14,11 @@ export function teamOf(player: PlayerValue): string | null {
   return player.team && player.team !== "FA" ? (KTC_TEAM[player.team] ?? player.team) : null;
 }
 
-/** What's in the middle of a card: the player's photo — a defense's logo, a draft pick's year and round — or, with none to be had, their team's logo faintly. */
-function CardFace({ player, playerId }: { player: PlayerValue; playerId: string | null }) {
+/**
+ * What's in the middle of a card: the player's photo — a defense's logo, a draft pick's year and round — or, with none
+ * to be had, their team's logo faintly. `small`: a row's headshot, the photo filling its box, a pick in small type.
+ */
+export function CardFace({ player, playerId, small = false }: { player: PlayerValue; playerId: string | null; small?: boolean }) {
   // The full-size photo, then the thumbnail, then none.
   const [tries, setTries] = useState(0);
   const team = teamOf(player);
@@ -23,8 +26,8 @@ function CardFace({ player, playerId }: { player: PlayerValue; playerId: string 
   if (pick) {
     return (
       <span className="flex flex-col items-center leading-none text-ink-primary">
-        <span className="text-[0.6875rem] font-semibold text-ink-muted">{pick[1]}</span>
-        <span className="mt-1 text-center text-lg font-bold">{pick[2]}</span>
+        <span className={`${small ? "text-[0.5rem]" : "text-[0.6875rem]"} font-semibold text-ink-muted`}>{pick[1]}</span>
+        <span className={`mt-1 text-center font-bold ${small ? "text-[0.625rem]" : "text-lg"}`}>{pick[2]}</span>
       </span>
     );
   }
@@ -37,7 +40,7 @@ function CardFace({ player, playerId }: { player: PlayerValue; playerId: string 
         loading="lazy"
         draggable={false}
         onError={() => setTries((n) => n + 1)}
-        className="aspect-square w-[78%] object-cover"
+        className={`aspect-square object-cover ${small ? "w-full" : "w-[78%]"}`}
       />
     );
   }
