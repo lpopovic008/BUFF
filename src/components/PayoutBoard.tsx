@@ -46,6 +46,8 @@ const NET_COL = 56;
 /** The header strip at the back (week numbers, and the regular season/playoffs labels over them), and each manager's row. */
 const HEADER_DEPTH = 46;
 const ROW_DEPTH = 44;
+/** On the floor, a gap between the header strip's week numbers and the first manager's row, to set them apart. */
+const FLOOR_HEADER_GAP = 48;
 /** On the room's floor, seen lower down, each manager's row is deeper, so it still shows tall enough to read. */
 const FLOOR_ROW_DEPTH = 66;
 /** On the floor, its words stand a little bigger than they'd lie in a box, to read from further off. */
@@ -296,14 +298,15 @@ export function PayoutBoard({
   const totalX = seasonX + seasonCol;
   const netX = totalX + TOTAL_COL;
   const rowDepth = onFloor ? FLOOR_ROW_DEPTH : ROW_DEPTH;
-  const depth = HEADER_DEPTH + rows.length * rowDepth;
+  const headerDepth = onFloor ? HEADER_DEPTH + FLOOR_HEADER_GAP : HEADER_DEPTH;
+  const depth = headerDepth + rows.length * rowDepth;
   const project = onFloor ? onFloor.projector(W, depth) : boardProjector(W, depth, TILT);
   const rise = onFloor ? 1 : ownRise;
   /** The paper the board lies on: the room's floor, or its card. */
   const paper = onFloor ? "var(--page)" : "var(--color-surface-raised)";
   const halo = { ...HALO, stroke: paper };
   const center = onFloor ? onFloor.cameraX(W) : W / 2;
-  const rowY = (i: number) => HEADER_DEPTH + i * rowDepth;
+  const rowY = (i: number) => headerDepth + i * rowDepth;
   const cellX = (k: number) => (k >= weeks.length ? seasonX + seasonCol / 2 : weekX(k) + weekCol / 2);
 
   // Each stretch's scale: as big as its squares leave room for, never smaller than its amounts need.
@@ -427,16 +430,16 @@ export function PayoutBoard({
   /** A line along the board at `y`, dipping into the tray across it. */
   const across = (y: number) => [pt(0, y), pt(trayX0, y), pt(trayX0, y, D), pt(trayX1, y, D), pt(trayX1, y), pt(W, y)].join(" ");
   /** A line down the board at `x` inside the tray: over the header, down the tray's back wall, along its floor. */
-  const down = (x: number) => [pt(x, 0), pt(x, HEADER_DEPTH), pt(x, HEADER_DEPTH, D), pt(x, depth, D)].join(" ");
+  const down = (x: number) => [pt(x, 0), pt(x, headerDepth), pt(x, headerDepth, D), pt(x, depth, D)].join(" ");
 
   const walls = (
     <>
       {/* The tray (in a box of its own; on the floor, nothing's sunk): its floor, its back and side walls (their insides,
           facing the camera), and the board's front edge either side. */}
-      <polygon points={quad([trayX0, HEADER_DEPTH, D], [trayX1, HEADER_DEPTH, D], [trayX1, depth, D], [trayX0, depth, D])} style={{ fill: TRAY.floor }} />
-      <polygon points={quad([trayX0, HEADER_DEPTH, 0], [trayX1, HEADER_DEPTH, 0], [trayX1, HEADER_DEPTH, D], [trayX0, HEADER_DEPTH, D])} style={{ fill: TRAY.back }} />
-      <polygon points={quad([trayX0, HEADER_DEPTH, 0], [trayX0, depth, 0], [trayX0, depth, D], [trayX0, HEADER_DEPTH, D])} style={{ fill: TRAY.side }} />
-      <polygon points={quad([trayX1, HEADER_DEPTH, 0], [trayX1, depth, 0], [trayX1, depth, D], [trayX1, HEADER_DEPTH, D])} style={{ fill: TRAY.side }} />
+      <polygon points={quad([trayX0, headerDepth, D], [trayX1, headerDepth, D], [trayX1, depth, D], [trayX0, depth, D])} style={{ fill: TRAY.floor }} />
+      <polygon points={quad([trayX0, headerDepth, 0], [trayX1, headerDepth, 0], [trayX1, headerDepth, D], [trayX0, headerDepth, D])} style={{ fill: TRAY.back }} />
+      <polygon points={quad([trayX0, headerDepth, 0], [trayX0, depth, 0], [trayX0, depth, D], [trayX0, headerDepth, D])} style={{ fill: TRAY.side }} />
+      <polygon points={quad([trayX1, headerDepth, 0], [trayX1, depth, 0], [trayX1, depth, D], [trayX1, headerDepth, D])} style={{ fill: TRAY.side }} />
       <polygon points={quad([0, depth, 0], [trayX0, depth, 0], [trayX0, depth, D], [0, depth, D])} style={{ fill: TRAY.edge }} />
       <polygon points={quad([trayX1, depth, 0], [W, depth, 0], [W, depth, D], [trayX1, depth, D])} style={{ fill: TRAY.edge }} />
     </>
@@ -450,12 +453,12 @@ export function PayoutBoard({
           points={[
             pt(weekX(live), 0),
             pt(weekX(live) + weekCol, 0),
-            pt(weekX(live) + weekCol, HEADER_DEPTH),
-            pt(weekX(live) + weekCol, HEADER_DEPTH, D),
+            pt(weekX(live) + weekCol, headerDepth),
+            pt(weekX(live) + weekCol, headerDepth, D),
             pt(weekX(live) + weekCol, depth, D),
             pt(weekX(live), depth, D),
-            pt(weekX(live), HEADER_DEPTH, D),
-            pt(weekX(live), HEADER_DEPTH),
+            pt(weekX(live), headerDepth, D),
+            pt(weekX(live), headerDepth),
           ].join(" ")}
           style={{ fill: "color-mix(in srgb, var(--map-tag) 9%, transparent)" }}
         />
@@ -466,8 +469,8 @@ export function PayoutBoard({
         {rows.map((_, i) => (
           <polyline key={i} points={across(rowY(i))} />
         ))}
-        <polyline points={[pt(trayX0, HEADER_DEPTH), pt(trayX0, depth), pt(trayX0, depth, D)].join(" ")} />
-        <polyline points={[pt(trayX1, HEADER_DEPTH), pt(trayX1, depth), pt(trayX1, depth, D)].join(" ")} />
+        <polyline points={[pt(trayX0, headerDepth), pt(trayX0, depth), pt(trayX0, depth, D)].join(" ")} />
+        <polyline points={[pt(trayX1, headerDepth), pt(trayX1, depth), pt(trayX1, depth, D)].join(" ")} />
         {onFloor ? null : (
           <>
             <polyline points={[pt(0, depth), pt(trayX0, depth)].join(" ")} />
