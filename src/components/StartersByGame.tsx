@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatCountdown } from "@/lib/format";
 import { totalChars, typedSlices } from "@/hooks/useTyped";
-import { formatKickoffTime, GameStarters, groupGamesByTimeBlock, GroupedStarter, PlayerSide } from "@/lib/my-starters";
+import { finishedLast, formatKickoffTime, GameStarters, groupGamesByTimeBlock, GroupedStarter, PlayerSide } from "@/lib/my-starters";
 import { gameClock, NFLGame, periodBreak } from "@/lib/nfl-schedule";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { nflLogoSize, nflLogoUrl } from "@/lib/nfl-logos";
@@ -1299,8 +1299,9 @@ export function StartersByGame({
     setClosingGames(new Set());
     setViews(new Map(openTo(view, boxes)));
   };
-  // The blocks in kickoff order — a finished one folds shut where it is (see the page's hiddenBlocks).
-  const columns = groupGamesByTimeBlock(games);
+  // The blocks in kickoff order, the finished ones moved down to the bottom (over the byes) — folding shut there too
+  // (see the page's hiddenBlocks).
+  const columns = finishedLast(groupGamesByTimeBlock(games));
   // The view every box in sight is showing, however each got there (the bar, or tapped one by one) — lit on
   // the bar. A box shows a view when it lists just who that view would: one with none of yours "shows" Team shut.
   const folded = new Set(columns.filter((c) => hiddenBlocks.has(c.label)).flatMap((c) => c.games.map((g) => g.game.id)));

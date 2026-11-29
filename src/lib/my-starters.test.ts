@@ -4,6 +4,7 @@ import {
   formatGameHeader,
   formatKickoff,
   formatTeamMatchup,
+  finishedLast,
   groupGamesByTimeBlock,
   groupStartersByGame,
   GroupedStarter,
@@ -267,4 +268,20 @@ test("startersListGames shows only your starters by default, and everyone worth 
     ]
   );
   assert.equal(listed[0].live, false);
+});
+
+test("finishedLast moves a window whose games are all final to the bottom, the rest in kickoff order", () => {
+  const wed = { ...game("wed", "SF", "LAR", "2026-09-09T23:00:00"), state: "post" as const };
+  const sunA = { ...game("sun-a", "TB", "CIN", "2026-09-13T13:00:00"), state: "post" as const };
+  const sunB = { ...game("sun-b", "DAL", "NYG", "2026-09-13T13:00:00"), state: "in" as const }; // still on: its window stays up
+  const mon = game("mon", "PHI", "GB", "2026-09-14T20:15:00");
+  const thu = { ...game("thu", "KC", "BUF", "2026-09-10T20:15:00"), state: "post" as const };
+  const { games } = groupStartersByGame(
+    [starter("A", "QB", "LAR"), starter("B", "WR", "CIN"), starter("C", "RB", "NYG"), starter("D", "TE", "GB"), starter("E", "WR", "KC")],
+    [wed, thu, sunA, sunB, mon]
+  );
+  assert.deepEqual(
+    finishedLast(groupGamesByTimeBlock(games)).map((c) => c.games.map((g) => g.game.id)),
+    [["sun-a", "sun-b"], ["mon"], ["wed"], ["thu"]]
+  );
 });

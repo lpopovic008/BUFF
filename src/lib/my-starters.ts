@@ -333,3 +333,9 @@ export function groupGamesByTimeBlock(games: GameStarters[]): TimeBlockColumn[] 
 
   return columns.filter((col) => col.games.length > 0);
 }
+
+/** The same blocks with the finished ones — every game in it final — moved after the rest, each lot in its own order. */
+export function finishedLast(columns: TimeBlockColumn[]): TimeBlockColumn[] {
+  const done = (col: TimeBlockColumn) => col.games.every((g) => g.game.state === "post");
+  return [...columns.filter((col) => !done(col)), ...columns.filter(done)];
+}
