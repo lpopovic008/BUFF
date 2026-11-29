@@ -37,7 +37,7 @@ import { avatarUrl, getCurrentWeek, weighProjection } from "@/lib/sleeper";
 import { kickoffBlockLabel } from "@/lib/game-map";
 import { topFacing } from "@/lib/auto-graphs";
 import { setHeaderWeek } from "@/lib/header-week";
-import { getHomeView, saveHomeView, TrackedLeague, visibleLeagues } from "@/lib/localStore";
+import { getHomeView, GraphPick, saveHomeView, TrackedLeague, visibleLeagues } from "@/lib/localStore";
 import { TABLET_UP } from "@/lib/layout";
 
 interface LoadedLeague {
@@ -223,8 +223,8 @@ export default function DashboardPage() {
   };
   // The players whose points-over-time graphs are up in place of the map (tapped in the starters list), up to four — for that week.
   // Kept on this browser, so they're still up after a reload until closed.
-  const [graphPicks, setGraphPicksState] = useState<{ week: number | null; picks: { playerId: string; gameId: string }[] }>(() => ({ week: null, picks: [] }));
-  const setGraphPicks = (next: { week: number | null; picks: { playerId: string; gameId: string }[] }) => {
+  const [graphPicks, setGraphPicksState] = useState<{ week: number | null; picks: GraphPick[] }>(() => ({ week: null, picks: [] }));
+  const setGraphPicks = (next: { week: number | null; picks: GraphPick[] }) => {
     setGraphPicksState(next);
     saveHomeView({ graphs: next.week != null && next.picks.length > 0 ? { week: next.week, picks: next.picks } : undefined });
   };
@@ -235,7 +235,7 @@ export default function DashboardPage() {
   const graphFor = useMemo(() => (graphPicks.week === shownWeek ? graphPicks.picks : []), [graphPicks, shownWeek]);
   const pickGraph = (playerId: string, gameId: string) => {
     const already = graphFor.some((p) => p.playerId === playerId && p.gameId === gameId);
-    // Tapped again, theirs comes down; a fifth pushes the first one out.
+    // Tapped again, theirs comes down; a fifth pushes the first one out. (Tapped open, it stays up after its game.)
     const picks = already
       ? graphFor.filter((p) => !(p.playerId === playerId && p.gameId === gameId))
       : [...graphFor, { playerId, gameId }].slice(-MAX_GRAPHS);
@@ -627,8 +627,17 @@ export default function DashboardPage() {
     // (Not till your lineups are in.)
     if (picks.length === 0) return;
     markDone();
-    queueMicrotask(() => setGraphPicks({ week: shownWeek, picks }));
+    queueMicrotask(() => setGraphPicks({ week: shownWeek, picks: picks.map((p) => ({ ...p, auto: true })) }));
   }, [shownWeek, week, weekGames, listedGames, graphFor]);
+
+  // A graph put up on its own comes down as soon as its game's over (the map back once none's left); one tapped open
+  // stays up till it's closed.
+  useEffect(() => {
+    const over = new Set(weekGames.filter((g) => g.state === "post").map((g) => g.id));
+    const ended = (p: GraphPick) => !!p.auto && over.has(p.gameId);
+    if (!graphFor.some(ended)) return;
+    queueMicrotask(() => setGraphPicks({ week: shownWeek, picks: graphFor.filter((p) => !ended(p)) }));
+  }, [weekGames, graphFor, shownWeek]);
 
   // The teams with no game this week, each with your starters on it — and any starter with no NFL team at all,
   // together last. The ones you face on a bye aren't listed (one who's yours in another league is).

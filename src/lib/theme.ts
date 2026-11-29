@@ -1,6 +1,7 @@
 // Light/dark theme preference. "system" follows the OS; "light"/"dark" pin
-// it. The choice is per device (a phone and a laptop can differ), so it
-// lives in its own localStorage key outside the synced app data.
+// it. It lives in its own localStorage key (read before first paint, see
+// THEME_INIT_SCRIPT), and goes with a signed-in account like the rest of
+// Settings (see supabase-sync.ts).
 //
 // The resolved theme is a `data-theme` attribute on <html> that globals.css
 // keys its dark palette off. THEME_INIT_SCRIPT runs inline in <head>, before

@@ -452,6 +452,14 @@ export function saveRecapLayout(leagueId: string, layout: string[]): void {
 
 const HOME_VIEW_KEY = "commish:home-view";
 
+/** A player whose graph is up, in the game it's from — `auto` if it was put up on its own (see autoGraphs below), to
+ * come down once that game's over; one tapped open stays up till it's closed. */
+export interface GraphPick {
+  playerId: string;
+  gameId: string;
+  auto?: boolean;
+}
+
 /**
  * How the home page was last left on this browser: the players whose graphs
  * were up (for the week they're from), the starters list's view and the
@@ -460,7 +468,7 @@ const HOME_VIEW_KEY = "commish:home-view";
  * fires onLocalWrite.
  */
 export interface HomeView {
-  graphs?: { week: number; picks: { playerId: string; gameId: string }[] };
+  graphs?: { week: number; picks: GraphPick[] };
   /** The kickoff windows whose start has been seen to (their top scorers' graphs put up, or graphs already up), for
    * the week they're from — so none's put up twice, nor again once closed. */
   autoGraphs?: { week: number; blocks: string[] };
@@ -507,6 +515,8 @@ export interface SyncState {
   lastLocalWriteAt: number;
   /** When this browser's data last matched what's on Drive (a push it made, or a pull it applied). */
   lastSyncedAt: number;
+  /** The account it last synced with — another one signed in here (or none yet) is a first sync, see reconcile. */
+  userId?: string;
 }
 
 const DEFAULT_SYNC_STATE: SyncState = { lastLocalWriteAt: 0, lastSyncedAt: 0 };

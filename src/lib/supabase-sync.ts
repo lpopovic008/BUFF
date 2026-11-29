@@ -19,8 +19,12 @@
 // the two copies first (see mergeTypedData, merge-keep.ts), so nothing typed on
 // one device is ever lost to an older or emptier copy from another — and
 // anything typed but not yet saved is saved first (see pending-saves.ts).
+//
+// Settings go with the account: the leagues and Sleeper username (the config) and the look (theme). And a device's
+// first sync with an account adds what it had to the account's rather than losing it (see mergeFirstSync).
 
 import {
+  AppConfig,
   exportAllData,
   importAllData,
   mergeTypedData,
@@ -34,6 +38,47 @@ import {
 import { sameJson } from "./merge-keep";
 import { flushPendingSaves } from "./pending-saves";
 import { supabase } from "./supabase";
+import { getThemePreference, setThemePreference, subscribeThemePreference, ThemePreference } from "./theme";
+
+/** What the account keeps: everything a backup has (see exportAllData), and the look. */
+type AccountData = Record<string, unknown> & { theme?: ThemePreference };
+
+function accountData(): AccountData {
+  return { ...JSON.parse(exportAllData()), theme: getThemePreference() };
+}
+
+/** The account's copy taken in here: what a backup has (but what's typed, merged apart), then the look. */
+function importAccountData(remote: AccountData): void {
+  const { theme, ...rest } = remote;
+  importAllData(JSON.stringify({ ...rest, recaps: undefined, bowlPicks: undefined }));
+  if (theme) setThemePreference(theme);
+}
+
+/**
+ * A device's first sync with an account that already has data: the account's copy, with what this device had and the
+ * account didn't added to it — its leagues (after the account's), its Sleeper username, its look, its marks, plans and
+ * layouts — so signing in never loses anything set up here first. Write-ups are merged apart (see mergeTypedData).
+ */
+export function mergeFirstSync(remote: AccountData, local: AccountData): AccountData {
+  const rc = (remote.config ?? {}) as Partial<AppConfig>;
+  const lc = (local.config ?? {}) as Partial<AppConfig>;
+  const leagues = [...(rc.leagues ?? [])];
+  for (const league of lc.leagues ?? []) if (!leagues.some((l) => l.leagueId === league.leagueId)) leagues.push(league);
+  const config: Partial<AppConfig> = { ...lc, ...rc, leagues };
+  for (const key of ["sleeperUsername", "sleeperUserId", "googleClientId"] as const) config[key] = rc[key] ?? lc[key] ?? null;
+  const both = (key: string) => ({ ...((local[key] as object) ?? {}), ...((remote[key] as object) ?? {}) });
+  const targets = [...new Set([...((remote.draftTargets as string[]) ?? []), ...((local.draftTargets as string[]) ?? [])])];
+  return {
+    ...local,
+    ...remote,
+    config,
+    draftTargets: targets,
+    payoutPlans: both("payoutPlans"),
+    recapLayouts: both("recapLayouts"),
+    playerMarks: both("playerMarks"),
+    theme: remote.theme && remote.theme !== "system" ? remote.theme : local.theme,
+  };
+}
 
 export type SyncAction = "pull" | "push" | "noop";
 
@@ -65,13 +110,13 @@ export async function pushToSupabase(userId: string): Promise<void> {
   const { data: row, error: readError } = await supabase.from("app_data").select("data").eq("user_id", userId).maybeSingle();
   if (readError) throw new Error(readError.message);
   if (row?.data) mergeTypedData(row.data as Partial<TypedData>);
-  const data = JSON.parse(exportAllData());
+  const data = accountData();
   const { error } = await supabase
     .from("app_data")
     .upsert({ user_id: userId, data, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
-  saveSyncBase({ recaps: data.recaps ?? {}, bowlPicks: data.bowlPicks ?? {} });
-  saveSyncState({ ...getSyncState(), lastSyncedAt: Date.now() });
+  saveSyncBase({ recaps: (data.recaps as TypedData["recaps"]) ?? {}, bowlPicks: (data.bowlPicks as TypedData["bowlPicks"]) ?? {} });
+  saveSyncState({ ...getSyncState(), lastSyncedAt: Date.now(), userId });
 }
 
 /**
@@ -91,21 +136,27 @@ export async function reconcile(userId: string): Promise<SyncAction> {
   if (error) throw new Error(error.message);
 
   const remoteUpdatedAt = row ? new Date(row.updated_at).getTime() : null;
-  let action = decideSyncAction(getSyncState(), remoteUpdatedAt);
+  const state = getSyncState();
+  // Never synced here, or last with another account: the account's copy, with this device's own added to it (see
+  // mergeFirstSync). (Synced here before accounts were noted, it's this one's.)
+  const first = !!row && (state.userId ? state.userId !== userId : state.lastSyncedAt === 0);
+  let action: SyncAction = first ? "pull" : decideSyncAction(state, remoteUpdatedAt);
 
   if (action === "pull" && row) {
     flushPendingSaves();
-    const remote = row.data as Partial<TypedData> & Record<string, unknown>;
+    const fromAccount = row.data as Partial<TypedData> & AccountData;
+    const remote = first ? (mergeFirstSync(fromAccount, accountData()) as typeof fromAccount) : fromAccount;
     // Everything but what's typed into write-ups as the account has it; that, merged (see mergeTypedData).
-    const untyped = () => ({ ...JSON.parse(exportAllData()), recaps: undefined, bowlPicks: undefined });
+    const untyped = () => ({ ...accountData(), recaps: undefined, bowlPicks: undefined });
     const before = untyped();
-    importAllData(JSON.stringify({ ...remote, recaps: undefined, bowlPicks: undefined }));
+    importAccountData(remote);
     // Nothing changed here but what's typed: no reload needed for it (an open write-up takes the merge in as it is).
     if (sameJson(untyped(), before)) action = "noop";
     const merged = mergeTypedData(remote);
-    saveSyncState({ lastLocalWriteAt: remoteUpdatedAt!, lastSyncedAt: remoteUpdatedAt! });
-    // Anything typed here the account didn't have yet goes up to it.
-    if (!sameJson(merged.recaps, remote.recaps ?? {}) || !sameJson(merged.bowlPicks, remote.bowlPicks ?? {})) await pushToSupabase(userId);
+    saveSyncState({ lastLocalWriteAt: remoteUpdatedAt!, lastSyncedAt: remoteUpdatedAt!, userId });
+    // Anything here the account didn't have yet (typed, or this device's own on a first sync) goes up to it.
+    const typedNew = !sameJson(merged.recaps, remote.recaps ?? {}) || !sameJson(merged.bowlPicks, remote.bowlPicks ?? {});
+    if (typedNew || (first && !sameJson(remote, fromAccount))) await pushToSupabase(userId);
     else saveSyncBase(merged);
   } else if (action === "push") {
     await pushToSupabase(userId);
@@ -135,11 +186,14 @@ export function startAutoSync(userId: string): () => void {
       // to surface here.
     });
   };
-  const stopWrites = onLocalWrite(() => {
+  const changed = () => {
     saveSyncState({ ...getSyncState(), lastLocalWriteAt: Date.now() });
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(push, PUSH_DEBOUNCE_MS);
-  });
+  };
+  // Any write, and the look, which is kept apart from the rest (see accountData).
+  const stopWrites = onLocalWrite(changed);
+  const stopTheme = subscribeThemePreference(changed);
   // The page going away (closed, reloaded, sent to the background): anything not yet saved, saved, and anything not
   // yet pushed, pushed now rather than after the wait.
   const leaving = () => {
@@ -153,6 +207,7 @@ export function startAutoSync(userId: string): () => void {
   document.addEventListener("visibilitychange", hidden);
   stopListening = () => {
     stopWrites();
+    stopTheme();
     window.removeEventListener("pagehide", leaving);
     document.removeEventListener("visibilitychange", hidden);
   };
