@@ -45,6 +45,7 @@ import { resolvePlayers } from "@/lib/players";
 import { displayManagerName } from "@/lib/format";
 import { useLeagueTeams } from "@/hooks/useLeagueTeams";
 import { headToHeadKey, useAllTimeHeadToHead } from "@/hooks/useAllTimeHeadToHead";
+import { pointsStatsFor } from "@/lib/recap-graphic-data";
 import { recapContents, sectionsToAdd } from "./RecapContents";
 
 // week=0 is a sentinel for the preseason write-up — a free-write space that
@@ -603,16 +604,13 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
     playerNames: highScorerNames,
   });
 
-  // Each team's points for and against through this week, and every two teams' all-time record against each other
+  // Each team's points for and against through this week and their ranks in the league, and every two teams' all-time record against each other
   // (by manager, see useAllTimeHeadToHead), for next week's Matchups of the Week.
   const allTime = useAllTimeHeadToHead(leagueId ?? "");
   const teamStats = useMemo(() => {
     const rows = new Map((recapData?.standingsAfter ?? []).map((r) => [r.rosterId, r]));
     return {
-      of: (rosterId: number) => {
-        const row = rows.get(rosterId);
-        return row ? { pointsFor: row.pointsFor, pointsAgainst: row.pointsAgainst } : null;
-      },
+      of: (rosterId: number) => pointsStatsFor(recapData, rosterId),
       between: (a: number, b: number) => {
         const [ra, rb] = [rows.get(a), rows.get(b)];
         if (!ra || !rb) return null;

@@ -34,6 +34,7 @@ import {
   MoreMatchup,
   sectionTitle,
 } from "./recap-model";
+import { ordinal, rankTone } from "./format";
 
 const WIDTH = 1080;
 const PADDING = 56;
@@ -43,6 +44,11 @@ const CARD_RADIUS = 24;
 const CARD_PAD_X = 26;
 const CARD_PAD_Y = 24;
 const CARD_GAP = 18;
+// An upcoming matchup's stack of a team's PF and PA on its outside: as wide as it gets, each row's height (its label
+// and rank over its points), and the whole stack's.
+const POINTS_STACK_W = 120;
+const POINTS_ROW_H = 56;
+const POINTS_STACK_H = POINTS_ROW_H * 2 - 10;
 
 // The commish's neon palette — used as smooth gradients wherever the old
 // theme had a flat orange fill, never as abruptly alternating solid blocks.
@@ -77,6 +83,8 @@ let AVATAR_TILE = "#2c261c";
 let AVATAR_INK = "rgba(255, 255, 255, 0.85)";
 // The badge's lettering, on its gradient.
 let BADGE_INK = "#ffffff";
+// A rank in the middle of the league's (see rankTone): the app's in-between yellow, darker on a light theme.
+let MID_TONE = "#e3d04f";
 
 /** A look for the exported graphic (see RECAP_THEMES): its three accent hues (blended as gradients), its colors, and its type. */
 export interface RecapTheme {
@@ -244,6 +252,7 @@ function applyTheme(id: string | undefined): RecapTheme {
   Object.assign(RANK_METAL, theme.light ? DARK_METAL : LIGHT_METAL);
   AVATAR_INK = theme.avatarInk;
   BADGE_INK = theme.badgeInk;
+  MID_TONE = theme.light ? "#8a7d00" : "#e3d04f";
   FONT_STACK =
     theme.font === "app" && typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily || SYSTEM_STACK : SYSTEM_STACK;
   return theme;
@@ -269,11 +278,24 @@ export interface DecidedMatchup {
   loser: MatchupTeam;
 }
 
-/** The upcoming marquee matchup — picked, not yet played, so both teams render the same way. */
+/** A team's points for and against so far, and where each ranks in the league (1st = the most: for PF the best, for
+ * PA the worst) out of `leagueSize`. */
+export interface TeamPointsStats {
+  pointsFor: string;
+  pointsForRank: number;
+  pointsAgainst: string;
+  pointsAgainstRank: number;
+  leagueSize: number;
+}
+
+/** The upcoming marquee matchup — picked, not yet played, so both teams render the same way — and each team's points
+ * and their ranks, stacked on its outside, where there are any yet. */
 export interface PreviewMatchup {
   bowlName: string;
   teamA: MatchupTeam;
   teamB: MatchupTeam;
+  statsA?: TeamPointsStats | null;
+  statsB?: TeamPointsStats | null;
 }
 
 /** The High Scorer section's live data: the week's top-3-scoring teams and the winning team's top 3 individual players. */
@@ -768,9 +790,13 @@ class Layout {
       h += 24;
 
       const avatarR = 40;
-      const colWidth = inner.width / 2 - 20;
-      const leftCx = inner.x + inner.width * 0.25;
-      const rightCx = inner.x + inner.width * 0.75;
+      // Each team's PF and PA (and their ranks) stacked on its outside, where there are any: the teams moved in to
+      // make room.
+      const stacked = !!(data.statsA || data.statsB);
+      const half = inner.width / 2;
+      const colWidth = stacked ? half - POINTS_STACK_W - 20 : half - 20;
+      const leftCx = stacked ? inner.x + (half + POINTS_STACK_W) / 2 : inner.x + inner.width * 0.25;
+      const rightCx = stacked ? inner.x + inner.width - (half + POINTS_STACK_W) / 2 : inner.x + inner.width * 0.75;
       const rowY = inner.y + h;
 
       const aH = this.teamColumn(false, leftCx, rowY, colWidth, avatarR, data.teamA, { alpha: 1, nameColor: COLOR.primary, ring: false });
@@ -784,8 +810,10 @@ class Layout {
         this.ctx.textAlign = "center";
         this.ctx.textBaseline = "middle";
         this.ctx.fillText("VS", cx, rowY + avatarR);
+        if (data.statsA) this.pointsStack(data.statsA, inner.x, "left", rowY + avatarR);
+        if (data.statsB) this.pointsStack(data.statsB, inner.x + inner.width, "right", rowY + avatarR);
       }
-      h += Math.max(aH, bH);
+      h += Math.max(aH, bH, stacked ? POINTS_STACK_H : 0);
 
       if (detail?.trim()) {
         h += 20;
@@ -1231,6 +1259,42 @@ class Layout {
    * solid, but the emoji still gets its own fillText either way). The
    * label is solid cyan, the theme's single representative neon.
    */
+  /**
+   * A team's PF over its PA, each its label and its rank in the league (colored by how good it is, see rankTone) over
+   * its points — against `x` on the `side` it's on, centred on `cy`.
+   */
+  private pointsStack(stats: TeamPointsStats, x: number, side: "left" | "right", cy: number) {
+    const ctx = this.ctx;
+    const tone = { good: COLOR.win, mid: MID_TONE, bad: COLOR.loss };
+    const rows = [
+      { label: "PF", rank: stats.pointsForRank, points: stats.pointsFor, tone: tone[rankTone(stats.pointsForRank, stats.leagueSize)] },
+      { label: "PA", rank: stats.pointsAgainstRank, points: stats.pointsAgainst, tone: tone[rankTone(stats.pointsAgainstRank, stats.leagueSize, true)] },
+    ];
+    let y = cy - POINTS_STACK_H / 2;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    for (const row of rows) {
+      const rank = ordinal(row.rank);
+      ctx.font = `700 17px ${FONT_STACK}`;
+      const labelW = ctx.measureText(`${row.label} `).width;
+      ctx.font = `800 19px ${FONT_STACK}`;
+      const rankW = ctx.measureText(rank).width;
+      ctx.font = `600 16px ${FONT_STACK}`;
+      const pointsW = ctx.measureText(row.points).width;
+      const lineX = side === "left" ? x : x - labelW - rankW;
+      ctx.font = `700 17px ${FONT_STACK}`;
+      ctx.fillStyle = COLOR.muted;
+      ctx.fillText(`${row.label} `, lineX, y + 19);
+      ctx.font = `800 19px ${FONT_STACK}`;
+      ctx.fillStyle = row.tone;
+      ctx.fillText(rank, lineX + labelW, y + 19);
+      ctx.font = `600 16px ${FONT_STACK}`;
+      ctx.fillStyle = COLOR.secondary;
+      ctx.fillText(row.points, side === "left" ? x : x - pointsW, y + 41);
+      y += POINTS_ROW_H;
+    }
+  }
+
   private sectionHeader(paint: boolean, inner: { x: number; y: number; width: number }, title: SectionTitle): number {
     const ctx = this.ctx;
     const size = 24;
@@ -1503,7 +1567,7 @@ function runLayout(
           );
           break;
         default: {
-          // A Matchup of the Week past the second: its result like the Bowl of the Week's, its preview like #1's.
+          // A Matchup of the Week past the second: its result like the first Matchup Recap's, its preview like #1's.
           const n = matchupNumber(key);
           if (n === null) break;
           const more = model.more?.[n as MoreMatchup];

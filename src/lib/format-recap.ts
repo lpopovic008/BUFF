@@ -263,7 +263,7 @@ export function buildPreseasonRecapModel({
     aiRecapDetail: "",
     bowlResult: `${SECTION_EMOJI.bowl} [team] won the [bowl game name]! Congrats to [team]!`,
     bowlDetail: details.bowlResult,
-    honorableResult: `${SECTION_EMOJI.honorable} [team] won the [bowl game name]! Congrats to [team]!`,
+    honorableResult: `${SECTION_EMOJI.bowl} [team] won the [bowl game name]! Congrats to [team]!`,
     honorableDetail: details.honorableResult,
     highScorer:
       `${SECTION_EMOJI.highScorer} [highest scoring team] outperformed the league this week! He scored a whopping [points of the highest scoring team]! The team was led by [player], [player] and [player]! Congrats to [highest scoring team]!`,

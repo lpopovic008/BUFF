@@ -67,3 +67,15 @@ export function formatCountdown(ms: number): string {
   const seconds = totalSeconds % 60;
   return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
 }
+
+/**
+ * A rank's color by where it falls in the league: the top third green, the
+ * middle the in-between yellow, the bottom third red. `higherIsWorse` flips it
+ * for points against, where 1st means the most points scored on you.
+ */
+export function rankTone(rank: number, leagueSize: number, higherIsWorse = false): "good" | "mid" | "bad" {
+  const third = Math.max(1, leagueSize) / 3;
+  const tone = rank <= third ? "good" : rank >= leagueSize - third + 1 ? "bad" : "mid";
+  if (!higherIsWorse || tone === "mid") return tone;
+  return tone === "good" ? "bad" : "good";
+}

@@ -15,6 +15,7 @@ import {
   WinnerGraphicRow,
   StandingsGraphicRow,
   RecordsGraphicRow,
+  TeamPointsStats,
 } from "./recap-graphic";
 import { BowlMatchupResult, BowlMatchupPreview } from "./bowl-narrative";
 import { WeekRecapData } from "./league-data";
@@ -40,10 +41,36 @@ export function decidedMatchupFor(teams: Record<number, GraphicTeam>, result: Bo
   };
 }
 
-export function previewMatchupFor(teams: Record<number, GraphicTeam>, preview: BowlMatchupPreview | null): PreviewMatchup | null {
+export function previewMatchupFor(
+  teams: Record<number, GraphicTeam>,
+  preview: BowlMatchupPreview | null,
+  recapData: WeekRecapData | null = null
+): PreviewMatchup | null {
   if (!preview) return null;
   const [aId, bId] = preview.rosterIds;
-  return { bowlName: preview.bowlName, teamA: teamFor(teams, aId), teamB: teamFor(teams, bId) };
+  return {
+    bowlName: preview.bowlName,
+    teamA: teamFor(teams, aId),
+    teamB: teamFor(teams, bId),
+    statsA: pointsStatsFor(recapData, aId),
+    statsB: pointsStatsFor(recapData, bId),
+  };
+}
+
+/** A team's points for and against through the write-up's week, and where each ranks in the league — 1st the most,
+ * a tie sharing the higher rank. Null for a team not in the standings (or before there are any). */
+export function pointsStatsFor(recapData: WeekRecapData | null, rosterId: number | undefined): TeamPointsStats | null {
+  const rows = recapData?.standingsAfter ?? [];
+  const row = rows.find((r) => r.rosterId === rosterId);
+  if (!row) return null;
+  const rankOf = (value: number, pick: (r: (typeof rows)[number]) => number) => 1 + rows.filter((r) => pick(r) > value).length;
+  return {
+    pointsFor: formatPoints(row.pointsFor),
+    pointsForRank: rankOf(row.pointsFor, (r) => r.pointsFor),
+    pointsAgainst: formatPoints(row.pointsAgainst),
+    pointsAgainstRank: rankOf(row.pointsAgainst, (r) => r.pointsAgainst),
+    leagueSize: rows.length,
+  };
 }
 
 /** Every team's margin of victory this week, by roster id — the "+12.34" under each Winners row — read straight off the actual matchup pairs rather than derived from the money ledger, which only knows who won and by how much they got paid, not the score gap. */

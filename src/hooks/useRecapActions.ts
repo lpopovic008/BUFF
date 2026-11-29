@@ -45,7 +45,7 @@ export interface RecapActionsArgs {
   writeupDocId?: string;
   /** Resolved via resolveGoogleClientId() — empty when Google Docs isn't connected, in which case Save to Doc stays hidden. */
   googleClientId: string;
-  /** This week's decided Bowl of the Week / Honorable Mention picks, and next week's still-undecided marquee pick — feed the recap graphic's poster cards. Null wherever there's no resolvable pick yet. */
+  /** This week's decided Matchup Recaps (#1 and #2), and next week's still-undecided marquee pick — feed the recap graphic's poster cards. Null wherever there's no resolvable pick yet. */
   bowlMatchup: BowlMatchupResult | null;
   honorableMatchup: BowlMatchupResult | null;
   upcomingMatchup: BowlMatchupPreview | null;
@@ -159,10 +159,10 @@ export function useRecapActions(args: RecapActionsArgs) {
     return {
       bowl: decidedMatchupFor(canvasTeams, args.bowlMatchup),
       honorable: decidedMatchupFor(canvasTeams, args.honorableMatchup),
-      upcoming: previewMatchupFor(canvasTeams, args.upcomingMatchup),
-      upcomingHonorable: previewMatchupFor(canvasTeams, args.upcomingHonorableMatchup),
+      upcoming: previewMatchupFor(canvasTeams, args.upcomingMatchup, args.recapData),
+      upcomingHonorable: previewMatchupFor(canvasTeams, args.upcomingHonorableMatchup, args.recapData),
       more: Object.fromEntries(Object.entries(args.moreMatchups ?? {}).map(([n, m]) => [n, decidedMatchupFor(canvasTeams, m)])),
-      morePreviews: Object.fromEntries(Object.entries(args.morePreviews ?? {}).map(([n, m]) => [n, previewMatchupFor(canvasTeams, m)])),
+      morePreviews: Object.fromEntries(Object.entries(args.morePreviews ?? {}).map(([n, m]) => [n, previewMatchupFor(canvasTeams, m, args.recapData)])),
       highScorer: highScorerForGraphic(
         args.recapData,
         args.ledger,

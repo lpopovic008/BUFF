@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatRecord } from "@/lib/format";
+import { formatRecord, rankTone } from "@/lib/format";
 import { PointsRanks, Streak, TeamStanding } from "@/lib/league-data";
 
 export type { TeamStanding };
@@ -122,18 +122,6 @@ export function TeamNameLabel({
       {oneLine}
     </>
   );
-}
-
-/**
- * A rank's color by where it falls in the league: the top third green, the
- * middle amber, the bottom third red. `higherIsWorse` flips it for points
- * against, where 1st means the most points scored on you.
- */
-export function rankTone(rank: number, leagueSize: number, higherIsWorse = false): "good" | "mid" | "bad" {
-  const third = Math.max(1, leagueSize) / 3;
-  const tone = rank <= third ? "good" : rank >= leagueSize - third + 1 ? "bad" : "mid";
-  if (!higherIsWorse || tone === "mid") return tone;
-  return tone === "good" ? "bad" : "good";
 }
 
 // Between a label and its number (PF 6): a hair tighter than a space

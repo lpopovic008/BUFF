@@ -29,7 +29,7 @@ export function recapContents(model: RecapModel, resultPicks: RecapBowlPicks | n
       entries.push({ key: "upcoming", label: `Upcoming week ${model.upcomingWeek}`, included: true });
     }
     const named = sectionName(key, model);
-    // A Bowl of the Week by the name it was given, once it has one.
+    // A Matchup Recap by the name its bowl was given, once it has one.
     const n = matchupNumber(key);
     const picked = n !== null && !isUpcomingSection(key) ? pickAt(resultPicks, n).name.trim() : "";
     entries.push({

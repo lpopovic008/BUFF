@@ -12,23 +12,19 @@
 
 /**
  * Every section's emoji — chosen here alone, for the editor, its contents, the copied text and the graphic alike: the
- * written recap a mic, last week's Bowl of the Week the trophy (#2 silver, the rest a medal), the high scorer on fire,
- * the week's winners paid, the results charted, the money standings a bag of it, the season's standings a clipboard,
- * next week's Matchup of the Week a football (#2 crossed swords, the rest "VS").
+ * written recap a mic, every Matchup Recap (how last week's Matchups of the Week turned out) the trophy, the high
+ * scorer on fire, the week's winners paid, the results charted, the money standings a bag of it, the season's
+ * standings a clipboard, and every one of next week's Matchups of the Week a football.
  */
 export const SECTION_EMOJI = {
   aiRecap: "🎙️",
   bowl: "🏆",
-  honorable: "🥈",
-  moreResult: "🏅",
   highScorer: "🔥",
   winners: "💸",
   lastWeek: "📊",
   standings: "💰",
   records: "📋",
   upcomingBowl: "🏈",
-  upcomingHonorable: "⚔️",
-  moreUpcoming: "🆚",
 } as const;
 
 // The header/anchor lines that appear verbatim in the flattened text — shared
@@ -41,7 +37,7 @@ export const RECAP_HEADERS = {
   standings: `${SECTION_EMOJI.standings} Updated Standings:`,
   records: `${SECTION_EMOJI.records} Season Standings:`,
   upcomingBowl: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week:`,
-  upcomingHonorable: `${SECTION_EMOJI.upcomingHonorable} Matchup of the Week #2:`,
+  upcomingHonorable: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #2:`,
 } as const;
 
 /** The headers text was saved with before (other emoji; #2's old name) — still read back (see parseRecapModel). */
@@ -52,7 +48,7 @@ const LEGACY_HEADERS: Record<keyof typeof RECAP_HEADERS, readonly string[]> = {
   standings: [],
   records: [],
   upcomingBowl: ["🥇 Matchup of the Week:"],
-  upcomingHonorable: ["🥈 Matchup of the Week #2:", "🥈Honorable Mention:"],
+  upcomingHonorable: ["⚔️ Matchup of the Week #2:", "🥈 Matchup of the Week #2:", "🥈Honorable Mention:"],
 };
 /** Whether a line is section `key`'s header, as written now or before. */
 const isHeader = (line: string | undefined, key: keyof typeof RECAP_HEADERS) => line === RECAP_HEADERS[key] || LEGACY_HEADERS[key].includes(line ?? "");
@@ -91,28 +87,28 @@ export function isExtraSection(key: string): key is ExtraSectionKey {
 /** Every section the write-up/graphic can show, the house style's own in the order they appear by default — the single source of truth the include/exclude checkboxes (and the graphic's own section toggles) are built from, so the two can never drift apart. */
 export const RECAP_SECTIONS = [
   { key: "aiRecap", label: `${SECTION_EMOJI.aiRecap} AI Recap` },
-  { key: "bowl", label: `${SECTION_EMOJI.bowl} Bowl of the Week` },
-  { key: "honorable", label: `${SECTION_EMOJI.honorable} Bowl of the Week #2` },
+  { key: "bowl", label: `${SECTION_EMOJI.bowl} Matchup Recap` },
+  { key: "honorable", label: `${SECTION_EMOJI.bowl} Matchup Recap #2` },
   { key: "highScorer", label: `${SECTION_EMOJI.highScorer} High Scorer` },
   { key: "winners", label: `${SECTION_EMOJI.winners} Winners Podium` },
   { key: "lastWeek", label: `${SECTION_EMOJI.lastWeek} Last Week Results` },
   { key: "standings", label: `${SECTION_EMOJI.standings} Updated Standings` },
   { key: "records", label: `${SECTION_EMOJI.records} Season Standings` },
   { key: "upcomingBowl", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week` },
-  { key: "upcomingHonorable", label: `${SECTION_EMOJI.upcomingHonorable} Matchup of the Week #2` },
+  { key: "upcomingHonorable", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #2` },
   // The results, then the previews, of Matchups of the Week past the second (see MORE_MATCHUPS).
-  { key: "matchup3", label: `${SECTION_EMOJI.moreResult} Bowl of the Week #3` },
-  { key: "matchup4", label: `${SECTION_EMOJI.moreResult} Bowl of the Week #4` },
-  { key: "matchup5", label: `${SECTION_EMOJI.moreResult} Bowl of the Week #5` },
-  { key: "matchup6", label: `${SECTION_EMOJI.moreResult} Bowl of the Week #6` },
-  { key: "matchup7", label: `${SECTION_EMOJI.moreResult} Bowl of the Week #7` },
-  { key: "matchup8", label: `${SECTION_EMOJI.moreResult} Bowl of the Week #8` },
-  { key: "upcomingMatchup3", label: `${SECTION_EMOJI.moreUpcoming} Matchup of the Week #3` },
-  { key: "upcomingMatchup4", label: `${SECTION_EMOJI.moreUpcoming} Matchup of the Week #4` },
-  { key: "upcomingMatchup5", label: `${SECTION_EMOJI.moreUpcoming} Matchup of the Week #5` },
-  { key: "upcomingMatchup6", label: `${SECTION_EMOJI.moreUpcoming} Matchup of the Week #6` },
-  { key: "upcomingMatchup7", label: `${SECTION_EMOJI.moreUpcoming} Matchup of the Week #7` },
-  { key: "upcomingMatchup8", label: `${SECTION_EMOJI.moreUpcoming} Matchup of the Week #8` },
+  { key: "matchup3", label: `${SECTION_EMOJI.bowl} Matchup Recap #3` },
+  { key: "matchup4", label: `${SECTION_EMOJI.bowl} Matchup Recap #4` },
+  { key: "matchup5", label: `${SECTION_EMOJI.bowl} Matchup Recap #5` },
+  { key: "matchup6", label: `${SECTION_EMOJI.bowl} Matchup Recap #6` },
+  { key: "matchup7", label: `${SECTION_EMOJI.bowl} Matchup Recap #7` },
+  { key: "matchup8", label: `${SECTION_EMOJI.bowl} Matchup Recap #8` },
+  { key: "upcomingMatchup3", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #3` },
+  { key: "upcomingMatchup4", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #4` },
+  { key: "upcomingMatchup5", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #5` },
+  { key: "upcomingMatchup6", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #6` },
+  { key: "upcomingMatchup7", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #7` },
+  { key: "upcomingMatchup8", label: `${SECTION_EMOJI.upcomingBowl} Matchup of the Week #8` },
   { key: "playerOfWeek", label: `${EXTRA_SECTIONS.playerOfWeek.emoji} Player of the Week` },
   { key: "lowScorer", label: `${EXTRA_SECTIONS.lowScorer.emoji} Low Scorer` },
   { key: "closestGame", label: `${EXTRA_SECTIONS.closestGame.emoji} Nail-Biter` },
@@ -150,11 +146,12 @@ export function isUpcomingSection(key: RecapSectionKey): boolean {
   return key === "upcomingBowl" || key === "upcomingHonorable" || key.startsWith("upcomingMatchup");
 }
 
-/** A Matchup of the Week's name on screen and in the text: "Bowl of the Week #2" for a result, "Matchup of the Week #2" for a preview. */
+/** A Matchup of the Week's name on screen and in the text: "Matchup Recap #2" for how it turned out, "Matchup of the
+ * Week #2" for a preview — every one of each with the same emoji. */
 export function matchupTitle(n: number, upcoming: boolean): { emoji: string; label: string } {
   const suffix = n === 1 ? "" : ` #${n}`;
-  if (upcoming) return { emoji: n === 1 ? SECTION_EMOJI.upcomingBowl : n === 2 ? SECTION_EMOJI.upcomingHonorable : SECTION_EMOJI.moreUpcoming, label: `Matchup of the Week${suffix}` };
-  return { emoji: n === 1 ? SECTION_EMOJI.bowl : n === 2 ? SECTION_EMOJI.honorable : SECTION_EMOJI.moreResult, label: `Bowl of the Week${suffix}` };
+  if (upcoming) return { emoji: SECTION_EMOJI.upcomingBowl, label: `Matchup of the Week${suffix}` };
+  return { emoji: SECTION_EMOJI.bowl, label: `Matchup Recap${suffix}` };
 }
 
 /** The sections with a title of their own to rename (the Matchups of the Week go by their bowls' names instead). */
@@ -459,7 +456,7 @@ export function joinRecapModel(model: RecapModel): string {
         lines.push(RECAP_HEADERS.upcomingHonorable, ...model.upcomingHonorableLines.split("\n"), "", model.upcomingHonorableDetail, GOOD_LUCK_TO_ALL, "");
         break;
       default: {
-        // A Matchup of the Week past the second: its result like the Bowl of the Week's, its preview like #1's.
+        // A Matchup of the Week past the second: its result like the first Matchup Recap's, its preview like #1's.
         const n = matchupNumber(key);
         const more = n !== null ? model.more?.[n as MoreMatchup] : undefined;
         if (!more) continue;

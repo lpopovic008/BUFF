@@ -31,7 +31,8 @@ import { WeekRecapData } from "@/lib/league-data";
 import { PayoutLedger } from "@/lib/payouts";
 import { recapDisplayFont } from "@/lib/fonts";
 import { generateAiRecap } from "@/lib/recap-ai";
-import { formatPoints } from "@/lib/format";
+import { ordinal, rankTone } from "@/lib/format";
+import { TeamPointsStats } from "@/lib/recap-graphic";
 import { droppedMatchup, isMatchupDrag } from "@/lib/matchup-drag";
 import {
   GraphicTeam,
@@ -178,7 +179,7 @@ function TeamSelect({
   );
 }
 
-/** Bowl of the Week / Honorable Mention as decided — winner bright with a ring, loser dimmed, the same "W  defeated  L" wording the graphic draws, computed live from whoever's actually ahead right now rather than hand-typed. */
+/** A Matchup Recap: a Matchup of the Week as decided — winner bright with a ring, loser dimmed, the same "W  defeated  L" wording the graphic draws, computed live from whoever's actually ahead right now rather than hand-typed. */
 function DecidedMatchupBody({ matchup, teams }: { matchup: BowlMatchupResult | null; teams: Record<number, GraphicTeam> }) {
   const winner = matchup ? teams[matchup.winnerRosterId] : undefined;
   const loser = matchup ? teams[matchup.loserRosterId] : undefined;
@@ -219,22 +220,18 @@ function PreviewMatchupBody({
   }
   const rosterIds = pick?.rosterIds ?? [];
   const [a, b] = [rosterIds[0], rosterIds[1]];
-  // Under each team picked, its PF and PA; under the VS, once both are, their record against each other, the left
-  // team's first.
-  const points = (id: number | undefined) => {
+  // On each team's outside, once it's picked, its PF over its PA with their ranks; under the VS, once both are, their
+  // record against each other, the left team's first.
+  const points = (id: number | undefined, side: "left" | "right") => {
     const of = id !== undefined ? stats?.of(id) : null;
-    return of ? (
-      <span className="rn-team-stats">
-        PF {formatPoints(of.pointsFor)} · PA {formatPoints(of.pointsAgainst)}
-      </span>
-    ) : null;
+    return <span className={`rn-points-stack rn-${side}`}>{of ? <PointsStack stats={of} /> : null}</span>;
   };
   const between = a !== undefined && b !== undefined ? stats?.between(a, b) : null;
   return (
-    <div className="rn-team-row">
+    <div className="rn-team-row rn-preview-row">
+      {points(a, "left")}
       <div className="rn-team-pick">
         <TeamSelect value={a ?? ""} options={teamOptions} onChange={(id) => onChangeTeam(0, id)} />
-        {points(a)}
       </div>
       <span className="rn-vs-col">
         <span className="rn-vs">VS</span>
@@ -246,9 +243,30 @@ function PreviewMatchupBody({
       </span>
       <div className="rn-team-pick">
         <TeamSelect value={b ?? ""} options={teamOptions} onChange={(id) => onChangeTeam(1, id)} />
-        {points(b)}
       </div>
+      {points(b, "right")}
     </div>
+  );
+}
+
+/** A team's PF over its PA, each its label and its rank in the league (colored by how good it is) over its points — as
+ * the graphic draws it on the team's outside. */
+function PointsStack({ stats }: { stats: TeamPointsStats }) {
+  const rows = [
+    { label: "PF", rank: stats.pointsForRank, points: stats.pointsFor, tone: rankTone(stats.pointsForRank, stats.leagueSize), title: "Points for — rank in the league (1st = most)" },
+    { label: "PA", rank: stats.pointsAgainstRank, points: stats.pointsAgainst, tone: rankTone(stats.pointsAgainstRank, stats.leagueSize, true), title: "Points against — rank in the league (1st = most scored against)" },
+  ];
+  return (
+    <>
+      {rows.map((r) => (
+        <span key={r.label} className="rn-points-entry" title={r.title}>
+          <span className="rn-points-rank">
+            <span className="rn-points-key">{r.label}</span> <span className={`rn-tone-${r.tone}`}>{ordinal(r.rank)}</span>
+          </span>
+          <span className="rn-points-value">{r.points}</span>
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -466,12 +484,12 @@ function AiRecapBody({
 
   return (
     <div className="rn-ai-body flex flex-col gap-2">
-      <textarea
+      {/* As tall as what's written, so its underline sits right under the last line. */}
+      <GrowingTextarea
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         placeholder='Click "Generate with AI" for a first draft, or write your own lede here…'
-        rows={3}
-        className="rn-detail-textarea"
+        className="rn-detail-textarea rn-grow"
       />
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -490,7 +508,7 @@ function AiRecapBody({
 }
 
 /** Every section by name — the one it's been given in `model`, if any (see sectionTitle) — a Matchup of the Week's
- * result ("Bowl of the Week #2") told apart from its preview ("Matchup of the Week #2"). */
+ * result ("Matchup Recap #2") told apart from its preview ("Matchup of the Week #2"). */
 export function sectionName(key: RecapSectionKey, model: RecapModel | null = null): { emoji: string; label: string } {
   const n = matchupNumber(key);
   if (n !== null) return matchupTitle(n, isUpcomingSection(key));
@@ -513,10 +531,10 @@ export interface RecapMatchups {
   onChangeUpcomingTeam: (n: number, slot: 0 | 1, rosterId: number | "") => void;
   /** Both of an upcoming matchup's teams at once (a matchup dropped on it). */
   onSetUpcomingTeams?: (n: number, rosterIds: number[]) => void;
-  /** A team's points for and against so far, and two teams' all-time record against each other (the first's wins
-   * first) — null where there's none to give. */
+  /** A team's points for and against so far and their ranks, and two teams' all-time record against each other (the
+   * first's wins first) — null where there's none to give. */
   teamStats?: {
-    of: (rosterId: number) => { pointsFor: number; pointsAgainst: number } | null;
+    of: (rosterId: number) => TeamPointsStats | null;
     between: (a: number, b: number) => { wins: number; losses: number } | null;
   };
 }
@@ -524,12 +542,11 @@ export interface RecapMatchups {
 /** An added section's body: its text, a draft written from the week's data (or, for notes, blank), free to edit. */
 function ExtraBody({ value, onChange, section }: { value: string; onChange: (v: string) => void; section: ExtraSectionKey }) {
   return (
-    <textarea
+    <GrowingTextarea
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange}
       placeholder={section === "commishNotes" ? "Anything else the league should hear this week…" : "Write this section…"}
-      rows={Math.max(2, value.split("\n").length)}
-      className="rn-detail-textarea"
+      className="rn-detail-textarea rn-grow"
     />
   );
 }
@@ -950,8 +967,9 @@ export function RecapSectionsEditor({
           </div>
         ))}
 
-      {/* On a phone, where there's no contents down the side: a section to add. */}
-      {onAddSection && missing.length > 0 && (only === undefined || only === "add") ? (
+      {/* On a phone, where there's no contents down the side: a section to add (in the League Room, wherever the
+          sections have their own buttons — not beside the contents, which has its own). */}
+      {onAddSection && missing.length > 0 && (only === undefined || only === "add") && (controls || !room) ? (
         <label className={`rn-add-section ${room ? "" : "md:hidden"}`}>
           <span>+ Add a section</span>
           <select

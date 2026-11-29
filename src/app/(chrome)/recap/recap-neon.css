@@ -543,6 +543,12 @@
   border-bottom: 2px dashed transparent;
   min-height: 30px;
 }
+/* One as tall as what's written in it (see GrowingTextarea): nothing to drag. */
+.recap-neon .rn-detail-textarea.rn-grow {
+  resize: none;
+  overflow: hidden;
+  min-height: 0;
+}
 .recap-neon .rn-detail-textarea::placeholder {
   color: var(--rn-muted);
   font-weight: 500;
@@ -830,13 +836,67 @@
   align-items: center;
   gap: 8px;
 }
-.recap-neon .rn-team-stats,
 .recap-neon .rn-alltime {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-secondary, #c9c7bc);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+/* An upcoming matchup's row: each team's PF and PA stacked on its outside, the teams and the VS between — as the
+   graphic draws it. */
+.recap-neon .rn-preview-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+.recap-neon .rn-preview-row .rn-team-col {
+  width: 100%;
+}
+.recap-neon .rn-preview-row .rn-team-select {
+  max-width: 100%;
+}
+.recap-neon .rn-points-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 52px;
+  /* Centred on the logos beside it. */
+  padding-top: 8px;
+}
+.recap-neon .rn-points-stack.rn-right {
+  text-align: right;
+}
+.recap-neon .rn-points-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.recap-neon .rn-points-rank {
+  font-size: 15px;
+  font-weight: 800;
+}
+.recap-neon .rn-points-key {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rn-muted);
+}
+.recap-neon .rn-points-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rn-secondary);
+}
+.recap-neon .rn-tone-good {
+  color: var(--status-good, #22c55e);
+}
+.recap-neon .rn-tone-mid {
+  color: var(--tone-mid, #e3d04f);
+}
+.recap-neon .rn-tone-bad {
+  color: var(--status-critical, #ef4444);
 }
 .recap-neon .rn-drop-over {
   outline: 2px dashed currentColor;
