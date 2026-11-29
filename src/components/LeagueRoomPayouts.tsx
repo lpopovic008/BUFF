@@ -126,6 +126,7 @@ export function PayoutStage({
   floor,
   back,
   atBottom,
+  pans,
   onClose,
   onAway,
   onWall,
@@ -140,6 +141,9 @@ export function PayoutStage({
   back?: boolean;
   /** The board and what's under it kept down at the floor's foot (see FloorPayouts). */
   atBottom?: boolean;
+  /** Kept to the bottom on a narrow screen: the board as big as fills the floor top to foot, panned along sideways past
+   * what fits across it, not made smaller to fit across. */
+  pans?: boolean;
   onClose: () => void;
   onAway: (away: boolean) => void;
   /** Told, as it moves, how far down the back wall shows (`foot`, screen y: over the floor's horizon, and once it's
@@ -189,6 +193,7 @@ export function PayoutStage({
       floor={floor}
       back={back}
       atBottom={atBottom}
+      pans={pans}
       onClose={onClose}
       onWall={onWall}
       from={from}
@@ -206,6 +211,7 @@ function FloorPayouts({
   floor,
   back,
   atBottom = false,
+  pans = false,
   onClose,
   onWall,
   from,
@@ -219,6 +225,7 @@ function FloorPayouts({
   floor: { bottom: number; left: number; width: number };
   back?: boolean;
   atBottom?: boolean;
+  pans?: boolean;
   onClose: () => void;
   onWall?: (wall: { foot: number; fade: number } | null) => void;
   from: number;
@@ -292,7 +299,7 @@ function FloorPayouts({
     // How tall (and wide) the board shows at fit m: its near edge m * fullDeep back, seen under finalP.
     const room = Math.max(40, boardFoot - highest);
     const byHeight = room / (fullDeep * cos + (room * fullDeep * sin) / finalP);
-    const byWidth = floor.width / (W * fullZoom + (floor.width * fullDeep * sin) / finalP);
+    const byWidth = pans ? Infinity : floor.width / (W * fullZoom + (floor.width * fullDeep * sin) / finalP);
     fit = Math.max(0.45, Math.min(MOST_FIT, byHeight, byWidth));
   }
   const zoom = fullZoom * fit;
@@ -502,7 +509,9 @@ function FloorPayouts({
       />
       {/* Its title, with its way out (on a phone) — from laptop width up, none: the wall's box at the top of the wall,
           the floor's own Payouts button there beside it to put it away. (Its place kept, unseen, to measure from.) */}
-      {wallInfo ? (
+      {/* Its title, with the way out — but for from laptop width up, where the floor's Payouts button puts it away (its
+          place kept, unseen, to measure from). */}
+      {wallInfo && !pans ? (
         <div className="pointer-events-none fixed h-0" style={{ top: title.top, left: title.left, width: title.width }} ref={setTitleBox} />
       ) : (
         <div data-floor-ui className="fixed z-[7]" style={{ top: title.top, left: title.left, width: title.width, opacity: titleIn }} ref={setTitleBox}>

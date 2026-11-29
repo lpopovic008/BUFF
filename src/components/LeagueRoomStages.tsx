@@ -883,9 +883,10 @@ export function PlayerStage({
 }
 
 /**
- * Your bench as a stage: your bench players to pick from across the top of the wall, each once, most projected first —
- * or looked through another way (see benchList: the best matchups, who could outscore a starter, the hottest, who's on
- * bye) — the one picked a PlayerStage (at first, the first in the list).
+ * Your bench as a stage: on the wall beside the lineups (`floorless`, from laptop width up), a list of your bench
+ * players, most projected first — or looked through another way (see benchList: the best matchups, who could outscore a
+ * starter, the hottest, who's on bye). With a floor (a phone), one of them at a time, a PlayerStage — picked from a
+ * dropdown on the floor, most projected first (at first, the first of them).
  */
 export function RoomBench({
   bench,
@@ -1000,37 +1001,32 @@ export function RoomBench({
       </>
     );
   }
-  const picker = (
-    <div className="flex flex-col gap-1.5" aria-label="Your bench">
-      {filterRow}
-      {list.entries.length === 0 ? (
-        <span className="text-xs text-ink-muted">No one.</span>
-      ) : (
-        <ul className="flex flex-wrap gap-1">
+  // Who's shown, picked on the floor (for now, a plain dropdown at its foot): just him on the wall.
+  const floor = stage.places.floor;
+  return (
+    <>
+      <PlayerStage key={slot.player!.playerId} {...stage} player={slot.player!} numbers={numbersOf(slot)} />
+      <div
+        data-floor-ui
+        className={`fixed z-[7] transition-opacity ease-out ${stage.up ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        style={{ top: floor.bottom - 32, left: floor.left, width: Math.min(floor.width, 288), transitionDuration: `${STAGE_MS}ms` }}
+      >
+        <select
+          aria-label="Your bench player shown"
+          value={slot.player!.playerId}
+          onChange={(e) => setPickedId(e.target.value)}
+          className="h-8 w-full border border-border bg-page px-2 text-xs font-bold text-ink-primary"
+        >
           {list.entries.map(({ id, note }) => {
             const p = byId.get(id)?.player;
-            if (!p) return null;
-            const on = id === slot.player!.playerId;
-            return (
-              <li key={id}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setPickedId(id)}
-                  className={`flex items-baseline gap-1 border px-1.5 py-1 text-[0.6875rem] font-bold transition-colors ${
-                    on ? "border-ink-primary bg-ink-primary text-page" : "border-border bg-page/60 text-ink-primary hover:border-ink-primary"
-                  }`}
-                >
-                  <span className={on ? "" : (POSITION_TEXT_COLOR[p.position] ?? "text-ink-secondary")}>{p.position}</span>
-                  <span className="max-w-[9rem] truncate">{p.name}</span>
-                  {note ? <span className={`font-semibold tabular-nums ${on ? "opacity-80" : "text-ink-muted"}`}>{note}</span> : null}
-                </button>
-              </li>
-            );
+            return p ? (
+              <option key={id} value={id}>
+                {`${p.position} ${p.name}${note ? ` · ${note}` : ""}`}
+              </option>
+            ) : null;
           })}
-        </ul>
-      )}
-    </div>
+        </select>
+      </div>
+    </>
   );
-  return <PlayerStage key={slot.player!.playerId} {...stage} player={slot.player!} numbers={numbersOf(slot)} picker={picker} />;
 }

@@ -420,6 +420,22 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   // The room's views, swiped through one at a time (see FloorPager): the lineups (the week's scores on the floor), then
   // each of what its buttons open, open — swiped to as if pressed.
   const page = action ? 1 + FLOOR_ACTIONS.findIndex((a) => a.id === action) : 0;
+  // While the payouts have the floor, as it swings up and back down (see PayoutStage): the lineups behind it under its
+  // horizon, and given way to what the payouts put on the wall once it's looked down — set as it moves, every frame.
+  const [lineupBox, setLineupBox] = useState<HTMLDivElement | null>(null);
+  const onPayoutWall = useCallback(
+    (wall: { foot: number; fade: number } | null) => {
+      if (!lineupBox) return;
+      if (wall) {
+        lineupBox.style.setProperty("--payout-foot", `${wall.foot - 8}px`);
+        lineupBox.style.setProperty("--payout-fade", String(wall.fade));
+      } else {
+        lineupBox.style.removeProperty("--payout-foot");
+        lineupBox.style.removeProperty("--payout-fade");
+      }
+    },
+    [lineupBox]
+  );
   const toPage = useCallback((next: number) => (next === 0 ? close() : pick(FLOOR_ACTIONS[next - 1].id)), [close, pick]);
   // A player's card keeps the horizon where it is: his charts on the wall, who he is on the floor in front.
   useShareFor(onShare, lineupShare, (action !== null && !writeups) || floorAway);
@@ -463,13 +479,16 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
     <CareerStageContext.Provider value={cardStage}>
       <div className="fixed inset-0 touch-none">
         <div
-          className={`absolute inset-x-0 top-0 overflow-hidden transition-opacity duration-300 ${fullStage ? "pointer-events-none opacity-0" : ""}`}
+          ref={setLineupBox}
+          className={`absolute inset-x-0 top-0 overflow-hidden ${floorAway ? "pointer-events-none" : `transition-opacity duration-300 ${fullStage ? "pointer-events-none opacity-0" : ""}`}`}
           inert={fullStage}
           style={{
             height: `calc(var(--room-h, 100svh) * ${lineupShare})`,
             // The write-ups' header dragged up: the matchups over it go up with it, fading away (see WriteupsPanel's onLift).
             ...(writeups && lift.by !== 0 ? { transform: `translateY(${lift.by}px)`, opacity: 1 - lift.share } : null),
-            transition: lift.moving ? "none" : "transform 300ms ease-out, opacity 300ms ease-out",
+            transition: lift.moving || floorAway ? "none" : "transform 300ms ease-out, opacity 300ms ease-out",
+            // While the payouts have the floor: behind it under its horizon, giving way to theirs once it's looked down.
+            ...(floorAway ? { clipPath: "inset(0 0 calc(100% - var(--payout-foot, 100%)) 0)", opacity: "calc(1 - var(--payout-fade, 0))" } : {}),
           }}
         >
           <div ref={setPanes} className="flex h-full will-change-transform">
@@ -548,8 +567,13 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
             room={room}
             title={{ top: `calc(${UNDER_SWITCHER})`, left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
             floor={{ bottom: room.height - tabBar - PANEL_GAP_PX, left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
+            // As from laptop width up: the rules on the wall, the floor's horizon under them, the board all that's on it.
+            atBottom
+            pans
+            from={lineupShare}
             onClose={close}
             onAway={onFloorAway}
+            onWall={onPayoutWall}
           />
           <FrontPanel
             open={action !== null && !writeups && !fullStage}
