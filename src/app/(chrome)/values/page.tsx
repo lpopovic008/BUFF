@@ -15,7 +15,7 @@ import { PlayerMark, visibleLeagues } from "@/lib/localStore";
 import rawSnapshot from "@/data/player-values.json";
 import { LeagueFormat, PlayerValue, PlayerValuesSnapshot, TEPremium, valueFor, valueGrade } from "@/lib/player-values";
 import { teamOf } from "@/components/PlayerCard";
-import { ValueRows } from "@/components/ValueRows";
+import { statAppliesTo, useTableScroll, ValueTableBody, ValueTableHead } from "@/components/ValueRows";
 import { loadPlayerIdIndex } from "@/lib/players";
 import { normalizeName } from "@/lib/name-match";
 import { RoomCard, RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
@@ -344,7 +344,12 @@ export default function ValuesPage() {
       .sort((a, b) => b.grade - a.grade)
       .map((row, i) => ({ ...row, rank: i + 1 }));
     // Sorted by a stat: most first, those without any of it last.
-    if (sortMetric) listed.sort((a, b) => (statValue(sortMetric, idOf(b.player)) ?? -Infinity) - (statValue(sortMetric, idOf(a.player)) ?? -Infinity));
+    // (A stat that isn't one for a player's position counts as none of it: a receiver's few carries don't rank him on
+    // yards a carry.)
+    if (sortMetric) {
+      const of = (p: PlayerValue) => (statAppliesTo(sortMetric.id, p.position) ? (statValue(sortMetric, idOf(p)) ?? -Infinity) : -Infinity);
+      listed.sort((a, b) => of(b.player) - of(a.player));
+    }
     return listed;
     // (The stat helpers are the filters' and stats': listed below.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -479,7 +484,16 @@ export default function ValuesPage() {
     const q = query.trim().toLowerCase();
     return !deselectedPositions.has(p.position) && (!q || p.name.toLowerCase().includes(q)) && passesStats(p.id);
   };
-  // Every player's card (under what they're valued as, and how many), or who to buy and sell in a league.
+  // Every player as a row of the table (its head, with what they're valued as and how many, staying put over it —
+  // see tableHead), or who to buy and sell in a league.
+  const tableScroll = useTableScroll();
+  const tableShown = !picked && hasData;
+  const tableHead = tableShown ? (
+    <div className="flex flex-col gap-1">
+      <SectionTitle title={sortMetric ? `${valuesLabel} · by ${sortMetric.label.toLowerCase()}` : valuesLabel} aside={<span className="tabular-nums">{rows.length}</span>} />
+      <ValueTableHead metrics={metrics} sortMetric={sortMetric} onSort={setSortBy} scroll={tableScroll.head} />
+    </div>
+  ) : null;
   const main = picked ? (
     <LeagueAssets
       key={picked.leagueId}
@@ -494,8 +508,7 @@ export default function ValuesPage() {
     <Card className="p-8 text-center text-sm text-ink-secondary">Values haven&rsquo;t been fetched yet.</Card>
   ) : (
     <div className="flex flex-col gap-2">
-      <SectionTitle title={sortMetric ? `${valuesLabel} · by ${sortMetric.label.toLowerCase()}` : valuesLabel} aside={<span className="tabular-nums">{rows.length}</span>} />
-      <ValueRows
+      <ValueTableBody
         rows={rows.slice(0, MOST_CARDS).map((row) => ({ ...row, positionRank: positionRanks.get(row.player) ?? null }))}
         idOf={idOf}
         onOpen={openCard}
@@ -503,11 +516,24 @@ export default function ValuesPage() {
         totalsOf={totalsOf}
         sortMetric={sortMetric}
         marks={marks}
+        scroll={tableScroll.body}
       />
       {rows.length > MOST_CARDS ? <p className="mt-1 text-xs text-ink-muted">Top {MOST_CARDS} of {rows.length}</p> : null}
     </div>
   );
   const filtering = deselectedPositions.size + statFilters.length + (query.trim() ? 1 : 0) + (sortMetric ? 1 : 0);
+  // On a phone, the filters folded away under this till they're wanted.
+  const filtersToggle = (
+    <button
+      type="button"
+      onClick={() => setFiltersOpen((o) => !o)}
+      aria-expanded={filtersOpen}
+      className="flex items-baseline justify-between border-b border-ink-primary/60 pb-1 text-xs font-bold uppercase tracking-wide text-ink-primary"
+    >
+      <span>Filters{filtering > 0 ? ` · ${filtering} on` : ""}</span>
+      <span className="text-ink-muted">{filtersOpen ? "Hide" : "Show"}</span>
+    </button>
+  );
 
   return (
     <>
@@ -518,7 +544,7 @@ export default function ValuesPage() {
             <RoomColumn label="All players and your leagues" style={{ flex: "1 1 0%" }} head={leagues}>
               {null}
             </RoomColumn>
-            <RoomColumn label={picked ? `${picked.leagueName}: who to buy and sell` : "Players"} style={{ flex: "1.6 1 0%" }} stage>
+            <RoomColumn label={picked ? `${picked.leagueName}: who to buy and sell` : "Players"} style={{ flex: "1.6 1 0%" }} stage head={tableHead}>
               {main}
             </RoomColumn>
             <RoomColumn label="What the players are filtered by" style={{ flex: "1 1 0%" }}>
@@ -526,20 +552,20 @@ export default function ValuesPage() {
             </RoomColumn>
           </>
         ) : (
-          <RoomColumn label="Values" className="flex-1" stage>
-            <div className="flex flex-col gap-4">
-              <button
-                type="button"
-                onClick={() => setFiltersOpen((o) => !o)}
-                aria-expanded={filtersOpen}
-                className="flex items-baseline justify-between border-b border-ink-primary/60 pb-1 text-xs font-bold uppercase tracking-wide text-ink-primary"
-              >
-                <span>Filters{filtering > 0 ? ` · ${filtering} on` : ""}</span>
-                <span className="text-ink-muted">{filtersOpen ? "Hide" : "Show"}</span>
-              </button>
-              {filtersOpen ? filters : null}
-              {main}
-            </div>
+          <RoomColumn
+            label="Values"
+            className="flex-1"
+            stage
+            // The filters (folded away till they're wanted) and the table's head staying put over the players.
+            head={
+              <div className="flex flex-col gap-3">
+                {filtersToggle}
+                {filtersOpen ? filters : null}
+                {tableHead}
+              </div>
+            }
+          >
+            {main}
           </RoomColumn>
         )}
       </WallRoom>
