@@ -321,16 +321,6 @@ body {
   }
 }
 
-/* The Red Zone alert's pulse. */
-@keyframes rz-pulse {
-  0%,
-  100% {
-    box-shadow: inset 3px 0 0 var(--status-critical);
-  }
-  50% {
-    box-shadow: inset 6px 0 0 var(--status-critical);
-  }
-}
 
 /* Base-layer reset so explicit utilities like rounded-full (avatars, legend
    dots) still win — unlayered rules would otherwise beat them regardless of

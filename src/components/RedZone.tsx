@@ -410,10 +410,10 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
 }, sameRow);
 
 /**
- * A team with the ball inside the 20 right now, where your side has players: its logo and name on the red zone's
- * pulsing red, in the middle of the header (`compact`: just its logo, down the side).
+ * A team with the ball inside the 20 right now, where your side has players: its logo and name on the red zone's red,
+ * in the row of them over the plays.
  */
-function RedZoneTeam({ alert, compact = false }: { alert: RedZoneNow; compact?: boolean }) {
+function RedZoneTeam({ alert }: { alert: RedZoneNow }) {
   const label = `${alert.team} in the red zone${alert.downDistance ? `, ${alert.downDistance}` : ""}${
     alert.players.length > 0 ? ` — ${alert.players.map(displayName).join(", ")}` : ""
   }`;
@@ -421,12 +421,10 @@ function RedZoneTeam({ alert, compact = false }: { alert: RedZoneNow; compact?: 
     <li
       aria-label={label}
       title={label}
-      className={`flex shrink-0 items-center gap-1 bg-[color-mix(in_srgb,var(--status-critical)_12%,transparent)] animate-[rz-pulse_1.6s_ease-in-out_infinite] ${
-        compact ? "p-0.5" : "px-1.5 py-0.5"
-      }`}
+      className="flex shrink-0 items-center gap-1 bg-[color-mix(in_srgb,var(--status-critical)_12%,transparent)] px-1.5 py-0.5"
     >
-      <TeamLogo team={alert.team} side={compact ? 14 : 16} />
-      {compact ? null : <span className="text-[0.6875rem] font-bold uppercase leading-none tracking-wide text-status-critical">{alert.team}</span>}
+      <TeamLogo team={alert.team} side={16} />
+      <span className="text-[0.6875rem] font-bold uppercase leading-none tracking-wide text-status-critical">{alert.team}</span>
     </li>
   );
 }
@@ -718,7 +716,7 @@ export function RedZone({
   // Whether it can be stretched (⇕) or dragged taller at all: not standing as a column of its own (no `full`).
   const resizable = (phone && !fill) || !!full;
   // With no game on, the header runs across the top instead of down the side — and with no plays, it's just
-  // the header (any teams in the red zone in it), across the top, no room kept for them.
+  // the header across the top (any teams in the red zone in a row under it), no room kept for them.
   const empty = entries.length === 0 && !pinned;
   // A play tapped (not something in it that's tapped for itself): told, to be acted out again.
   const pickPlay = (e: React.MouseEvent) => {
@@ -730,6 +728,15 @@ export function RedZone({
   };
   const across = !live || empty || fill;
   useEffect(() => onEmptyChange?.(empty), [empty, onEmptyChange]);
+  // The teams in the red zone now: a row of their own at the top of the plays, staying there as they scroll by.
+  const redZoneTeams =
+    feed.redZone.length > 0 ? (
+      <ul aria-label="In the red zone now" className="flex shrink-0 flex-wrap items-center gap-1">
+        {feed.redZone.map((alert) => (
+          <RedZoneTeam key={alert.game.id} alert={alert} />
+        ))}
+      </ul>
+    ) : null;
   return (
     // Each starter's points scored under his league's scoring (see PlayerLine).
     <ScoringContext.Provider value={scoringByLeague}>
@@ -785,16 +792,8 @@ export function RedZone({
             </button>
             ) : null}
           </div>
-          {/* The teams in the red zone now, in the middle (down the side, under the title). */}
-          <ul
-            aria-label="In the red zone now"
-            className={across ? "flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1" : "flex flex-col items-center gap-1"}
-          >
-            {feed.redZone.map((alert) => (
-              <RedZoneTeam key={alert.game.id} alert={alert} compact={!across} />
-            ))}
-          </ul>
           {/* Which plays, at the end. */}
+          {across ? <span className="flex-1" aria-hidden /> : null}
           <div
             className={`flex shrink-0 border border-border font-semibold ${across ? "flex-row text-[0.625rem]" : "mt-auto w-full flex-col text-[0.5625rem]"}`}
             role="group"
@@ -818,7 +817,10 @@ export function RedZone({
       </div>
 
       {empty ? (
-        feed.loading ? <p className="py-1 text-xs text-ink-muted max-md:px-2">Loading play-by-play…</p> : null
+        <>
+          {redZoneTeams ? <div className="pt-1 max-md:px-2">{redZoneTeams}</div> : null}
+          {feed.loading ? <p className="py-1 text-xs text-ink-muted max-md:px-2">Loading play-by-play…</p> : null}
+        </>
       ) : (
         <div
           data-rz-plays
@@ -827,9 +829,11 @@ export function RedZone({
             onPlayPick ? "[&_li[data-play]]:cursor-pointer" : ""
           }`}
         >
+          {redZoneTeams}
+          <div className={`relative flex min-w-0 flex-col ${fill ? "min-h-0 flex-1" : "md:min-h-0 md:flex-1"}`}>
           {/* The play by a graph's cursor when it isn't among these plays, laid over the top of them (see spotlight). */}
           {pinned ? (
-            <ol aria-label="The play by the graph's cursor" className="absolute left-1.5 right-0 top-1 z-20 bg-page shadow-md max-md:right-2">
+            <ol aria-label="The play by the graph's cursor" className="absolute left-0 right-0 top-0 z-20 bg-page shadow-md">
               <FeedRow key="pinned" entry={pinned} starterById={starterById} legendByLeagueId={legendByLeagueId} arrivedLive={false} index={0} spotlit />
             </ol>
           ) : null}
@@ -877,6 +881,7 @@ export function RedZone({
               {fill ? <ScrollThumb source={box} /> : null}
             </div>
           ) : null}
+          </div>
         </div>
       )}
     </div>
