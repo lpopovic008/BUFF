@@ -30,7 +30,9 @@ export function pendingPlayPoints(
   plays: SeenPlay[],
   candidates: FeedCandidate[],
   sleeperChangedAt: Map<string, number>,
-  now: number
+  now: number,
+  /** Each one's league's scoring, as the Red Zone scores him — standard PPR without one. */
+  scoringOf?: (playerId: string) => Record<string, number> | undefined
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const { play, seenAt } of plays) {
@@ -38,7 +40,8 @@ export function pendingPlayPoints(
     for (const c of playersInPlay(play, candidates)) {
       const changedAt = sleeperChangedAt.get(c.playerId);
       if (changedAt === undefined || seenAt <= changedAt) continue;
-      const delta = pprPointsForPlay(play, c);
+      const scoring = scoringOf?.(c.playerId);
+      const delta = scoring ? scoreStats(statsForPlay(play, c), scoring, c.position) : pprPointsForPlay(play, c);
       if (delta !== 0) out[c.playerId] = Math.round(((out[c.playerId] ?? 0) + delta) * 100) / 100;
     }
   }

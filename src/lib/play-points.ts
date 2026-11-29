@@ -305,6 +305,19 @@ const POINTS_ALLOWED: [number, string][] = [
   [Infinity, "pts_allow_35p"],
 ];
 
+// A defense's yards-allowed brackets, in Sleeper's names, by the most it can have allowed.
+const YARDS_ALLOWED: [number, string][] = [
+  [99, "yds_allow_0_100"],
+  [199, "yds_allow_100_199"],
+  [299, "yds_allow_200_299"],
+  [349, "yds_allow_300_349"],
+  [399, "yds_allow_350_399"],
+  [449, "yds_allow_400_449"],
+  [499, "yds_allow_450_499"],
+  [549, "yds_allow_500_549"],
+  [Infinity, "yds_allow_550p"],
+];
+
 // Stat lines past these marks earn some leagues a bonus, once each.
 const THRESHOLDS: [string, (s: PlayStats) => number, number][] = [
   ["bonus_pass_yd_300", (s) => s.pass_yd ?? 0, 300],
@@ -323,14 +336,14 @@ const THRESHOLDS: [string, (s: PlayStats) => number, number][] = [
  * A stat line's points under a league's own scoring (Sleeper's
  * scoring_settings): every stat it pays for, misses at their own price, its
  * catch bonus by position (a TE premium), any yardage marks passed and — for
- * a defense with `pts_allow` in its line — the points-allowed bracket it's in.
+ * a defense with `pts_allow` (or `yds_allow`) in its line — the points-allowed (yards-allowed) bracket it's in.
  * Score a running total of a player's game and the bonuses land on the play
  * that crossed the mark.
  */
 export function scoreStats(stats: PlayStats, scoring: Record<string, number>, position: string): number {
   let sum = 0;
   for (const [key, n] of Object.entries(stats)) {
-    if (key === "pts_allow") continue;
+    if (key === "pts_allow" || key === "yds_allow") continue;
     const weight = scoring[key];
     if (typeof weight === "number") sum += weight * n;
   }
@@ -341,6 +354,10 @@ export function scoreStats(stats: PlayStats, scoring: Record<string, number>, po
   for (const [key, value, mark] of THRESHOLDS) if (value(stats) >= mark) sum += scoring[key] ?? 0;
   if (typeof stats.pts_allow === "number") {
     const bracket = POINTS_ALLOWED.find(([most]) => stats.pts_allow <= most)?.[1];
+    if (bracket) sum += scoring[bracket] ?? 0;
+  }
+  if (typeof stats.yds_allow === "number") {
+    const bracket = YARDS_ALLOWED.find(([most]) => stats.yds_allow <= most)?.[1];
     if (bracket) sum += scoring[bracket] ?? 0;
   }
   return round2(sum);

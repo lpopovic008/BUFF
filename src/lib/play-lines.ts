@@ -304,13 +304,21 @@ export function statParts(position: string, stats: Record<string, number> | unde
   return joined([...order, ...kicks]);
 }
 
-/** The stats a play's line keeps a running count of that Sleeper's official stat line counts the same way. */
+/** The stats a play's line keeps a running count of that Sleeper's official stat line counts the same way — what a
+ * line's matched to Sleeper's by (see checkAgainstOfficial). */
 const CHECKED_STATS = [
   "pass_att", "pass_cmp", "pass_yd", "pass_td", "pass_int", "pass_2pt",
   "rush_att", "rush_yd", "rush_td", "rush_2pt",
   "rec", "rec_tgt", "rec_yd", "rec_td", "rec_2pt",
   "fum_lost", "fgm", "fga", "xpm", "xpa",
 ];
+
+/**
+ * Whether a stat on Sleeper's line is taken onto a play's line (see checkAgainstOfficial): not the points a defense has
+ * allowed (the score's, ahead of Sleeper's), nor what scoring works out from the rest itself — a bonus, a bracket of
+ * points or yards allowed — nor Sleeper's own points for the line.
+ */
+const TAKEN = (key: string) => key !== "pts_allow" && !/^(?:bonus_|pts_|yds_allow_)/.test(key);
 
 /** How long after a play Sleeper's official stats are taken to have counted it (ms). */
 export const OFFICIAL_LAG_MS = 3 * 60_000;
@@ -321,8 +329,9 @@ export const OFFICIAL_LAG_MS = 3 * 60_000;
  * `OFFICIAL_LAG_MS` ago (by ESPN's time for them, or `seenAt`) are Sleeper's to have counted: where its line says
  * otherwise than they add up to, the difference is made up from the latest of them on — every line of his from there
  * carrying it, its points worked out again — and the plays since go on top. (Where Sleeper's already counted some of
- * those since, from the latest it matches.) Lines are changed in place; `plays` in
- * game order.
+ * those since, from the latest it matches.) Every stat on Sleeper's line is taken, not only those a play's line keeps
+ * — so everything Sleeper scores is there to score — and a defense's too, but for the points it's allowed (the score's
+ * own, ahead of Sleeper's). Lines are changed in place; `plays` in game order.
  */
 export function checkAgainstOfficial(
   plays: GamePlay[],
@@ -337,7 +346,7 @@ export function checkAgainstOfficial(
   for (const play of plays) {
     const counted = (play.at ?? seenAt(play)) <= now - OFFICIAL_LAG_MS;
     for (const line of lines.get(play.id) ?? []) {
-      if (!line.playerId || !line.stats || line.position === "DEF" || !official[line.playerId]) continue;
+      if (!line.playerId || !line.stats || !official[line.playerId]) continue;
       const entry = byPlayer.get(line.playerId) ?? { lines: [], counted: -1 };
       entry.lines.push(line);
       if (counted) entry.counted = entry.lines.length - 1;
@@ -347,30 +356,37 @@ export function checkAgainstOfficial(
   for (const [playerId, { lines: his, counted }] of byPlayer) {
     if (counted < 0) continue;
     const theirs = official[playerId];
-    const offFrom = (i: number) => {
+    // How far his line at `i` is off Sleeper's, stat by stat: in `keys` (every one either has, but the points a
+    // defense has allowed — the score's, which is ahead of Sleeper's).
+    const offFrom = (i: number, keys: Iterable<string>) => {
       const ours = his[i].stats!;
       const off: Record<string, number> = {};
-      for (const key of CHECKED_STATS) {
+      for (const key of keys) {
+        if (!TAKEN(key)) continue;
         const d = Math.round(((theirs[key] ?? 0) - (ours[key] ?? 0)) * 100) / 100;
         if (d !== 0) off[key] = d;
       }
       return off;
     };
     const size = (off: Record<string, number>) => Object.values(off).reduce((sum, d) => sum + Math.abs(d), 0);
-    // Sleeper's may have counted plays since, too: made up from the latest line of his it's nearest — the one it's
-    // caught up to — so a play it's already counted isn't counted again on top of it.
+    // Sleeper's may have counted plays since, too: made up from the latest line of his it's nearest (by what a play's
+    // line counts the same way) — the one it's caught up to — so a play it's already counted isn't counted again on top
+    // of it.
     let from = counted;
-    let off = offFrom(counted);
+    let near = offFrom(counted, CHECKED_STATS);
     for (let i = counted + 1; i < his.length; i++) {
-      const next = offFrom(i);
-      if (size(next) <= size(off)) [from, off] = [i, next];
+      const next = offFrom(i, CHECKED_STATS);
+      if (size(next) <= size(near)) [from, near] = [i, next];
     }
+    // And there, all of it: whatever Sleeper counts that a play's line doesn't show (first downs, return yards, a
+    // defense's yards allowed, Sleeper's own say on a bonus), so his points are scored from what Sleeper's are.
+    const off = offFrom(from, new Set([...Object.keys(theirs), ...Object.keys(his[from].stats!)]));
     if (Object.keys(off).length === 0) continue;
     for (const line of his.slice(from)) {
       const fixed: PlayStats = { ...line.stats };
       for (const [key, d] of Object.entries(off)) fixed[key] = Math.max(0, (fixed[key] ?? 0) + d);
       line.stats = fixed;
-      line.total = pprPoints(fixed);
+      line.total = line.position === "DEF" ? defensePoints(line, PPR_SCORING).total : pprPoints(fixed);
     }
   }
 }

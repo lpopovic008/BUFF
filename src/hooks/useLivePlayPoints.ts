@@ -13,7 +13,12 @@ import { useLiveTick } from "@/hooks/useLiveTick";
  * prompt a re-read (your starters and the ones you face); `listed` is every
  * player shown under each game, whose Sleeper numbers are tracked.
  */
-export function useLivePlayPoints(watched: GameStarters[], listed: GameStarters[]): PendingPoints {
+export function useLivePlayPoints(
+  watched: GameStarters[],
+  listed: GameStarters[],
+  /** Each league's scoring: a player's plays scored under his first league's, as the Red Zone has them. */
+  scoringByLeague?: Map<string, Record<string, number> | undefined>
+): PendingPoints {
   const playsByGame = useGamePlays(watched);
   const tick = useLiveTick();
   /** When each play was first seen — 0 for those already there when its game first loaded. */
@@ -43,13 +48,18 @@ export function useLivePlayPoints(watched: GameStarters[], listed: GameStarters[
         return { play, seenAt: seenAt.current.get(play.id)! };
       });
       const candidates = players.map((p) => ({ playerId: p.playerId, name: p.name, position: p.position, team: p.team }));
+      const leagueOf = new Map(players.map((p) => [p.playerId, p.leagueIds[0]]));
+      const scoringOf = (playerId: string) => {
+        const league = leagueOf.get(playerId);
+        return league ? scoringByLeague?.get(league) : undefined;
+      };
       // Each tagged with the Sleeper number it goes on top of, so it's never added to a newer one.
-      for (const [playerId, points] of Object.entries(pendingPlayPoints(plays, candidates, changedAt, now))) {
+      for (const [playerId, points] of Object.entries(pendingPlayPoints(plays, candidates, changedAt, now, scoringOf))) {
         out[playerId] = { points, basis: sleeper.current.get(playerId)?.points ?? null };
       }
     }
     queueMicrotask(() => setPending(out));
-  }, [listed, playsByGame, tick]);
+  }, [listed, playsByGame, tick, scoringByLeague]);
 
   return pending;
 }

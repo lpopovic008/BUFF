@@ -287,3 +287,33 @@ test("a play Sleeper's official line has already counted isn't counted again on 
   assert.equal(kincaidLine("b").stats!.rec_td, 1);
   assert.equal(kincaidLine("b").total, 2 + 3.1 + 6);
 });
+
+test("Sleeper's whole line is taken once it's had time to count: what a play's line can't show, a defense's too", () => {
+  const now = 10 * 60_000 + OFFICIAL_LAG_MS;
+  const plays = [
+    play({ id: "a", sequence: 1, at: 60_000, type: "Pass Reception", text: "J.Allen pass short left to D.Kincaid to BUF 37 for 12 yards (J.Phillips)." }),
+    play({ id: "s", sequence: 2, at: 2 * 60_000, offense: "MIA", type: "Sack", text: "T.Tagovailoa sacked at MIA 22 for -8 yards (G.Rousseau).", score: { home: 0, away: 7 } }),
+  ];
+  const lines = linesForPlays(plays, ["BUF", "MIA"], pool);
+  const kincaidLine = lines.get("a")!.find((l) => l.name === "Dalton Kincaid")!;
+  const bufDef = lines.get("s")!.find((l) => l.position === "DEF")!;
+  checkAgainstOfficial(
+    plays,
+    lines,
+    {
+      // A kick return the play-by-play here never showed, a bonus Sleeper's worked out, and its own points.
+      [kincaid.playerId]: { rec: 1, rec_tgt: 1, rec_yd: 12, rec_fd: 1, kr_yd: 30, bonus_rec_yd_100: 1, pts_ppr: 5.2 },
+      // Sleeper's yards allowed for the defense — and points allowed behind the score's.
+      BUF: { sack: 1, yds_allow: 150, pts_allow: 0 },
+    },
+    now,
+    () => 0
+  );
+  assert.equal(kincaidLine.stats!.kr_yd, 30);
+  assert.equal(kincaidLine.stats!.bonus_rec_yd_100 ?? 0, 0);
+  assert.equal(kincaidLine.stats!.pts_ppr ?? 0, 0);
+  assert.equal(linePoints(kincaidLine, { rec: 1, rec_yd: 0.1, kr_yd: 0.04 }).total, 3.4); // 1 + 1.2 + 1.2
+  assert.equal(bufDef.stats!.yds_allow, 150);
+  assert.equal(bufDef.stats!.pts_allow, 7);
+  assert.equal(linePoints(bufDef, { sack: 1, pts_allow_7_13: 4, yds_allow_100_199: 3 }).total, 1 + 4 + 3);
+});

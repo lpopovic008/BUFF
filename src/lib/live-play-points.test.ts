@@ -140,3 +140,11 @@ test("paceShare runs from kickoff to about the end, halftime left out", () => {
   // Past the expected end, the game's simply as far along as it can be.
   assert.equal(paceShare(0, [], 200 * MIN, 180 * MIN), 1);
 });
+
+test("pendingPlayPoints scores a play under the player's league's scoring, where it has one", () => {
+  const plays = [{ play: play("2", "J.Allen right end for 20 yards"), seenAt: now - 10_000 }];
+  // 0.2 a rushing yard, and a point for the first down — not standard PPR's 0.1 a yard.
+  const scoring = { rush_yd: 0.2, rush_fd: 1 };
+  const pending = pendingPlayPoints(plays, [allen], new Map([["allen", now - 30_000]]), now, () => scoring);
+  assert.equal(pending.allen, 4);
+});

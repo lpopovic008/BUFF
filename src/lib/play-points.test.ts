@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FeedCandidate, GamePlay } from "./play-by-play";
-import { formatPlayPoints, pprPointsForPlay, statsForPlay } from "./play-points";
+import { formatPlayPoints, pprPointsForPlay, scoreStats, statsForPlay } from "./play-points";
 
 function play(text: string, over: Partial<GamePlay> = {}): GamePlay {
   return { id: "1", gameId: "g", sequence: 1, text, type: "", period: 1, clock: "", offense: "BUF", scoring: false, turnover: false, yards: 0, redZone: false, downDistance: null, at: null, ...over };
@@ -126,4 +126,10 @@ test("the scoreboard's shorthand for a scoring catch: a catch for the receiver, 
   assert.equal(run.rush_att, 1);
   assert.equal(run.rush_yd, 3);
   assert.equal(run.rush_td, 1);
+});
+
+test("scoreStats puts a defense in its yards-allowed bracket, as its points-allowed one", () => {
+  const scoring = { sack: 1, pts_allow_7_13: 4, yds_allow_300_349: -1, yds_allow_0_100: 5 };
+  assert.equal(scoreStats({ sack: 2, pts_allow: 10, yds_allow: 320 }, scoring, "DEF"), 2 + 4 - 1);
+  assert.equal(scoreStats({ pts_allow: 10, yds_allow: 80 }, scoring, "DEF"), 4 + 5);
 });

@@ -565,8 +565,14 @@ export default function DashboardPage() {
   );
   // Everyone a game can list, whose Sleeper numbers the Red Zone points are reconciled against.
   const trackedRaw = useMemo(() => listedRaw.map((g) => ({ game: g.game, players: g.everyone ?? g.players })), [listedRaw]);
-  // Points the Red Zone has seen that Sleeper hasn't counted yet go on top, until Sleeper catches up.
-  const pendingPoints = useLivePlayPoints(watchedGames, trackedRaw);
+  // Each league's scoring, by league id: what a player's points are scored under (his first league's).
+  const scoringByLeague = useMemo(
+    () => new Map((leagues ?? []).map((l) => [l.tracked.leagueId, l.summary.league.scoring_settings])),
+    [leagues]
+  );
+  // Points the Red Zone has seen that Sleeper hasn't counted yet go on top, until Sleeper catches up — scored as the
+  // Red Zone scores them, under his league's scoring.
+  const pendingPoints = useLivePlayPoints(watchedGames, trackedRaw, scoringByLeague);
   const listedGames = useMemo(
     () => startersListGames(weekGames, grouped.games, groupedOpponent.games, livePlayers.lines, projected, pendingPoints),
     [weekGames, grouped.games, groupedOpponent.games, livePlayers, projected, pendingPoints]
@@ -592,10 +598,6 @@ export default function DashboardPage() {
   );
 
   // The graphed players and their games, as they stand now — so a live graph moves with each tick.
-  const scoringByLeague = useMemo(
-    () => new Map((leagues ?? []).map((l) => [l.tracked.leagueId, l.summary.league.scoring_settings])),
-    [leagues]
-  );
   const graphed = useMemo(
     () =>
       graphFor.flatMap((pick) => {
