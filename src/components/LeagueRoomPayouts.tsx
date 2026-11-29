@@ -46,6 +46,9 @@ const INFO_GAP = 16;
 /** On the back wall (see FloorPayouts' `wallInfo`): the gap between its box and the floor's horizon under it, and the
  * most of the room the box takes. */
 const WALL_INFO_GAP = 10;
+/** Kept to the bottom: how far under the wall's box the floor's horizon is, and the board's headings under that (px). */
+const HORIZON_UNDER_WALL = 6;
+const HEADINGS_UNDER_HORIZON = 10;
 const WALL_INFO_MOST = 0.34;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -284,26 +287,36 @@ function FloorPayouts({
   const wallInfo = atBottom;
   const wallBottom = wallInfo ? titleBottom + (infoH > 0 ? infoH + WALL_INFO_GAP : 0) : titleBottom;
   const boardFoot = wallInfo ? floor.bottom : floor.bottom - infoH - INFO_GAP;
-  // Laid back VIEW_TILT, the floor hinged at its horizon as the room's is — nothing of it behind that. The board's back
-  // edge on the hinge, its headings standing up off it (see PayoutBoard) in the room left for them under the title (and,
-  // kept to the bottom, the wall's box), so the horizon's as near under that as they leave it. Kept to the bottom
-  // (`atBottom`, from laptop width up), the board's made smaller to fit between there and the floor's foot, and across
-  // the floor — bigger than its own size, too, where there's the room for it.
+  // Laid back VIEW_TILT, the floor hinged at its horizon as the room's is — nothing of it behind that. On a phone, the
+  // board's back edge on the hinge, its headings standing up off it (see PayoutBoard) in the room left for them under
+  // the title, so the horizon's as near under that as they leave it. Kept to the bottom (`atBottom`), the horizon's
+  // right under the wall's box and the board stands on the floor in front of it, its back edge as far in front of the
+  // hinge as its headings need to stand on the floor too (`lead`, floor px) — made smaller to fit from there to the
+  // floor's foot, and across the floor (unless it `pans`), bigger than its own size, too, where there's the room for it.
   const a = (VIEW_TILT * Math.PI) / 180;
   const [sin, cos] = [Math.sin(a), Math.cos(a)];
   const fullZoom = finalP / (finalP + depth * sin);
-  const fullDeep = depth * fullZoom;
-  const highest = wallBottom + UNDER_TITLE + over * fullZoom * sin;
+  const highest = atBottom ? wallBottom + HORIZON_UNDER_WALL : wallBottom + UNDER_TITLE + over * fullZoom * sin;
+  // How far in front of the hinge a board at `zoom` stands for its headings to clear the horizon, and where on the
+  // screen floor depth `d` shows.
+  const leadAt = (zoom: number) => (atBottom ? (over * zoom * sin + HEADINGS_UNDER_HORIZON) / cos : 0);
+  const floorY = (d: number) => highest + (d * cos * finalP) / (finalP - d * sin);
   let fit = 1;
   if (atBottom) {
-    // How tall (and wide) the board shows at fit m: its near edge m * fullDeep back, seen under finalP.
-    const room = Math.max(40, boardFoot - highest);
-    const byHeight = room / (fullDeep * cos + (room * fullDeep * sin) / finalP);
-    const byWidth = pans ? Infinity : floor.width / (W * fullZoom + (floor.width * fullDeep * sin) / finalP);
-    fit = Math.max(0.45, Math.min(MOST_FIT, byHeight, byWidth));
+    const fitsAt = (m: number) => {
+      const z = fullZoom * m;
+      const front = leadAt(z) + depth * z;
+      const across = W * z * (finalP / (finalP - front * sin));
+      return front * sin < finalP * 0.95 && floorY(front) <= boardFoot && (pans || across <= floor.width);
+    };
+    let [lo, hi] = [0.45, MOST_FIT];
+    if (fitsAt(hi)) lo = hi;
+    else for (let n = 0; n < 24; n++) [lo, hi] = fitsAt((lo + hi) / 2) ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2];
+    fit = lo;
   }
   const zoom = fullZoom * fit;
   const deep = depth * zoom;
+  const lead = leadAt(zoom);
   const finalPose: Pose = { tilt: VIEW_TILT, P: finalP, hinge: highest };
   // How far down the wall reaches: to the top of the board's headings, standing up off the floor's horizon.
   const pose: Pose = { tilt: lerp(FLOOR_TILT, finalPose.tilt, look), P: lerp(PERSPECTIVE_PX, finalPose.P, look), hinge: lerp(RH * from, finalPose.hinge, look) };
@@ -314,7 +327,7 @@ function FloorPayouts({
   // front of it, and uncovered again as it drops back — less, once it's looked down, the room the board's headings
   // stand in over it. What's in the middle of the wall gives way to the payouts' own as it comes to look down, and
   // comes back as it starts to look up again, before the horizon's dropped back far enough to show it.
-  const headings = data ? over * zoom * sin : 0;
+  const headings = data && !atBottom ? over * zoom * sin : 0;
   const wallFoot = Math.round(clipTop - look * headings);
   const wallFade = clamp01((look - WALL_FADE_FROM) / (1 - WALL_FADE_FROM));
   useEffect(() => {
@@ -324,7 +337,7 @@ function FloorPayouts({
 
   // Where the board lies: straight below, in the middle of the screen, if it fits on `floor` at its near edge; else
   // from the floor's left (to be moved along).
-  const near = finalPose.P / (finalPose.P - deep * Math.sin((finalPose.tilt * Math.PI) / 180));
+  const near = finalPose.P / (finalPose.P - (lead + deep) * Math.sin((finalPose.tilt * Math.PI) / 180));
   const onScreen = W * zoom * near;
   const fits = onScreen <= floor.width;
   const home = fits ? 0 : (floor.left - RW / 2) / near + (W * zoom) / 2;
@@ -427,15 +440,15 @@ function FloorPayouts({
   const projector = useCallback(
     (bw: number) =>
       (x: number, y: number, h = 0): [number, number, number] => {
-        const [sx, sy, s] = seen(pose, RW, (x - bw / 2) * zoom + boardX, y * zoom + offD, h * zoom);
+        const [sx, sy, s] = seen(pose, RW, (x - bw / 2) * zoom + boardX, y * zoom + lead + offD, h * zoom);
         return [sx, sy, s * zoom];
       },
     // A new one every frame it moves, as it should.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pose.tilt, pose.P, pose.hinge, boardX, offD, RW, zoom]
+    [pose.tilt, pose.P, pose.hinge, boardX, offD, RW, zoom, lead]
   );
   const cameraX = useCallback((bw: number) => bw / 2 - boardX / zoom, [boardX, zoom]);
-  const nearY = seen(pose, RW, 0, deep + offD)[1];
+  const nearY = seen(pose, RW, 0, lead + deep + offD)[1];
 
   const [stacked, setStacked] = useState(false);
   const board = data

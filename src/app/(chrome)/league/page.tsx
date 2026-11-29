@@ -532,6 +532,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
                 bars={scoreBars.bars}
                 label="Every team's score this week"
                 room={room}
+                share={lineupShare}
                 box={{ left: PANEL_GAP_PX, top: room.height * lineupShare + 4, width: room.width - 2 * PANEL_GAP_PX, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4) }}
                 picked={-1}
                 onPick={() => {}}
@@ -1028,6 +1029,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
                 bars={scoreBars.bars}
                 label="Every team's score this week"
                 room={room}
+                share={lineupShare}
                 box={{ left: middleBox.left, top: room.height * lineupShare + PANEL_GAP_PX, width: middleBox.width, height: Math.max(0, room.height - 12 - room.height * lineupShare - PANEL_GAP_PX) }}
                 picked={-1}
                 onPick={(i) => setPicked({ leagueId, week, id: scoreBars.matchupOf[i] })}

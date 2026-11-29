@@ -2,7 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
-import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
+import { floorDepth, floorPoint, floorScale, HORIZON_SHARE } from "@/lib/grid-room";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { ordinal } from "@/lib/format";
 import type { ResolvedPlayer } from "@/lib/players";
@@ -139,6 +139,7 @@ export function FloorBars({
   most = MOST_SEASONS,
   reserve = 18,
   bare = false,
+  share = HORIZON_SHARE,
 }: {
   bars: FloorBar[];
   room: { width: number; height: number };
@@ -151,6 +152,8 @@ export function FloorBars({
   reserve?: number;
   /** Marked only by their pictures in front of them (see FloorBar's `logo`): no values over them, no names. */
   bare?: boolean;
+  /** Where the room's horizon is that they stand in, a share of its height — seen as anything on its floor is. */
+  share?: number;
 }) {
   const id = useId().replace(/:/g, "");
   const { width: W, height: H } = room;
@@ -163,11 +166,11 @@ export function FloorBars({
   // Their foot on the floor, with room in front for the names and notes (or pictures); their tops up to under the values.
   const LABELS = bare ? 2 * logoR + 8 : narrow && !shown.some((b) => b.note) ? 14 : 26;
   const yBase = box.top + box.height - LABELS;
-  const dFront = floorDepth(yBase, H);
+  const dFront = floorDepth(yBase, H, share);
   const dBack = Math.max(0, dFront - BAR_DEPTH);
   const sF = floorScale(dFront);
   const sB = floorScale(dBack);
-  const yBack = floorPoint(0, dBack, W, H)[1];
+  const yBack = floorPoint(0, dBack, W, H, share)[1];
   const across = (box.left + box.width / 2 - W / 2) / sF;
   const span = (box.width - 12) / sF;
   const slot = span / n;
@@ -467,6 +470,7 @@ export function FloorCareer({
                   bars={seasonBars(list, player.position)}
                   label="Fantasy points by season"
                   room={stage.room}
+                  share={stage.places?.share}
                   box={box}
                   picked={pick}
                   onPick={(i) => setPicked({ playerId: player.playerId, i })}
