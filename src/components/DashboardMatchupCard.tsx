@@ -10,7 +10,7 @@ export type { TeamStanding };
  * they sit on a map-tag plate (a highlighted block), which flips light and
  * dark between themes.
  */
-// Good, middling and bad marks — the middling one a lemon yellow of its own (see --tone-mid), apart from the amber of a
+// Good, middling and bad marks — the middling one a bright orange of its own (see --tone-mid), apart from the amber of a
 // team's standing by its name (STANDING_CLASS).
 const TONE_CLASS = { good: "text-status-good", mid: "text-[var(--tone-mid)]", bad: "text-status-critical" } as const;
 const ON_TAG_TONE_CLASS = {

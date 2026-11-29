@@ -84,7 +84,7 @@ let AVATAR_INK = "rgba(255, 255, 255, 0.85)";
 // The badge's lettering, on its gradient.
 let BADGE_INK = "#ffffff";
 // A rank in the middle of the league's (see rankTone): the app's in-between orange, darker on a light theme.
-let MID_TONE = "#ea580c";
+let MID_TONE = "#ff8c1a";
 
 /** A look for the exported graphic (see RECAP_THEMES): its three accent hues (blended as gradients), its colors, and its type. */
 export interface RecapTheme {
@@ -252,7 +252,7 @@ function applyTheme(id: string | undefined): RecapTheme {
   Object.assign(RANK_METAL, theme.light ? DARK_METAL : LIGHT_METAL);
   AVATAR_INK = theme.avatarInk;
   BADGE_INK = theme.badgeInk;
-  MID_TONE = theme.light ? "#c2410c" : "#ea580c";
+  MID_TONE = theme.light ? "#f57c00" : "#ff8c1a";
   FONT_STACK =
     theme.font === "app" && typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily || SYSTEM_STACK : SYSTEM_STACK;
   return theme;
