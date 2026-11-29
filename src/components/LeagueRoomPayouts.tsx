@@ -43,6 +43,14 @@ const OVER_HINGE = 14;
 const INFO_GAP = 16;
 /** The least it's laid back looking down (degrees from straight down) — as steep as it looks, to fill the floor. */
 const MIN_VIEW_TILT = 30;
+/** The most it's laid back (degrees from straight down), and how far under the wall's box its horizon lies (px). */
+const MAX_VIEW_TILT = 82;
+const HORIZON_UNDER_WALL = 6;
+/** How close the floor's rows get at its horizon (px), looked down (see closeUp). */
+const FAR_APART = 2;
+/** Looked down, rows behind the hinge this far apart (px) and more show whole; closer, they dim, to this at most. */
+const CLEAR_APART = 12;
+const CLOSED_OPACITY = 0.45;
 /** On the back wall (see FloorPayouts' `wallInfo`): the gap between its box and the floor's horizon under it, and the
  * most of the room the box takes. */
 const WALL_INFO_GAP = 10;
@@ -74,6 +82,15 @@ function depthAt(pose: Pose, y: number): number | null {
   const below = y - pose.hinge;
   const under = Math.cos(a) * pose.P + below * Math.sin(a);
   return under > 1e-6 ? (below * pose.P) / under : null;
+}
+
+/**
+ * How far under the floor's vanishing line, laid back (`sin`, `cos`) under perspective `P`, its rows are FAR_APART px
+ * apart: rows a grid square apart close up as the square of how far they are under it, so past that they'd run
+ * together into a band. That's where the floor's seen to meet the wall — its horizon.
+ */
+function closeUp(P: number, sin: number, cos: number): number {
+  return (P / sin) * Math.sqrt((FAR_APART * cos) / GRID_PX);
 }
 
 /** The season's payouts for a league, loaded once it's asked for — the last league's kept while the next one loads. */
@@ -268,9 +285,14 @@ function FloorPayouts({
   const wallInfo = atBottom;
   const wallBottom = wallInfo ? titleBottom + (infoH > 0 ? infoH + WALL_INFO_GAP : 0) : titleBottom;
   const boardFoot = wallInfo ? floor.bottom : floor.bottom - infoH - INFO_GAP;
-  // The board as it's seen laid back `tilt`: its zoom, the room its headings need over its back, and how tall it
-  // shows. Kept to the bottom (`atBottom`), made smaller to fit between the hinge and the floor's foot, and across the
-  // floor — bigger than its own size, too, where there's the room for it.
+  // The board as it's seen laid back `tilt`: its zoom, the room its headings need over its back, how tall it shows,
+  // and where its back edge (the hinge) lies. On a phone, hinged just under the title. Kept to the bottom
+  // (`atBottom`, from laptop width up), the floor runs on back past the board to its own horizon — where the floor
+  // laid back `tilt` under perspective P meets the wall, P / tan(tilt) over the hinge, less the last of it where its rows
+  // would run together (see closeUp) — and that horizon's right under
+  // the wall's box: the hinge as far below it as that, the board between the hinge and the floor's foot, made smaller
+  // to fit there and across the floor (bigger than its own size, too, where there's the room for it).
+  const horizonAt = wallBottom + HORIZON_UNDER_WALL;
   const viewAt = (tilt: number) => {
     const a = (tilt * Math.PI) / 180;
     const [sin, cos] = [Math.sin(a), Math.cos(a)];
@@ -278,42 +300,51 @@ function FloorPayouts({
     const fullDeep = depth * fullZoom;
     // The board's headings stand up off its back (see PayoutBoard): room left for them under what's over it.
     const highest = wallBottom + UNDER_TITLE + over * fullZoom * sin;
+    const hinge = atBottom ? Math.max(highest, horizonAt + (finalP * cos) / sin - closeUp(finalP, sin, cos)) : highest;
     let fit = 1;
+    let byHeight = Infinity;
+    let byWidth = Infinity;
     if (atBottom) {
-      const room = Math.max(40, boardFoot - highest);
-      const byHeight = room / (fullDeep * cos + (room * fullDeep * sin) / finalP);
-      const byWidth = floor.width / (W * fullZoom + (floor.width * fullDeep * sin) / finalP);
+      const room = Math.max(40, boardFoot - hinge);
+      byHeight = room / (fullDeep * cos + (room * fullDeep * sin) / finalP);
+      byWidth = floor.width / (W * fullZoom + (floor.width * fullDeep * sin) / finalP);
       fit = Math.max(0.45, Math.min(MOST_FIT, byHeight, byWidth));
     }
     const zoom = fullZoom * fit;
     const deep = depth * zoom;
     const tall = (deep * cos * finalP) / (finalP - deep * sin);
-    return { tilt, zoom, deep, highest, tall };
+    return { tilt, zoom, deep, highest, hinge, tall, byHeight, byWidth };
   };
-  // Kept to the bottom: looked down on more steeply (less tilted back) as far as it takes for the board — however
-  // wide it's held to — to reach from the horizon right down to the floor's foot, so the horizon stays up against
-  // what's over it.
+  // Kept to the bottom: laid back as far as has the board, as wide as the floor holds it (or as big as it's drawn at
+  // most), reaching from the hinge right down to the floor's foot — laid back further, the hinge rises toward the
+  // horizon and the board's shorter than the room under it; less, the board's too tall for the room and shrinks across.
   let view = viewAt(VIEW_TILT);
-  if (atBottom && view.tall < boardFoot - view.highest - 1) {
-    let [lo, hi] = [MIN_VIEW_TILT, VIEW_TILT];
-    for (let n = 0; n < 24; n++) {
+  if (atBottom) {
+    let [lo, hi] = [MIN_VIEW_TILT, MAX_VIEW_TILT];
+    for (let n = 0; n < 28; n++) {
       const mid = (lo + hi) / 2;
       const v = viewAt(mid);
-      if (v.tall >= boardFoot - v.highest - 1) lo = mid;
-      else hi = mid;
+      if (v.byHeight >= Math.min(v.byWidth, MOST_FIT)) hi = mid;
+      else lo = mid;
     }
-    view = viewAt(lo);
+    view = viewAt(hi);
   }
   const { zoom, deep, highest } = view;
-  const finalPose: Pose = { tilt: view.tilt, P: finalP, hinge: atBottom ? Math.max(highest, boardFoot - view.tall) : highest };
-  // How far down the wall reaches over the board: its headings' room under it (see viewAt), up from the hinge.
-  const wallFoot = data ? Math.round(finalPose.hinge - (highest - wallBottom)) : null;
+  const finalPose: Pose = { tilt: view.tilt, P: finalP, hinge: atBottom ? Math.max(view.hinge, boardFoot - view.tall) : highest };
+  // The floor's horizon looked down: kept to the bottom, right under the wall's box — wherever the hinge settled (the
+  // board's own foot, if it's held short) — where its rows close up to FAR_APART apart (see closeUp); on a phone, the
+  // hinge itself (the floor's only in front of it).
+  const [finalSin, finalCos] = [Math.sin((view.tilt * Math.PI) / 180), Math.cos((view.tilt * Math.PI) / 180)];
+  const finalHorizon = atBottom ? finalPose.hinge - (finalP * finalCos) / finalSin + closeUp(finalP, finalSin, finalCos) : finalPose.hinge - OVER_HINGE;
+  // How far down the wall reaches over the floor: to its horizon (kept to the bottom), else over the board's headings.
+  const wallFoot = data ? Math.round(atBottom ? finalHorizon : finalPose.hinge - (highest - wallBottom)) : null;
   useEffect(() => {
     onWallFoot?.(open ? wallFoot : null);
   }, [onWallFoot, wallFoot, open]);
   useEffect(() => () => onWallFoot?.(null), [onWallFoot]);
   const pose: Pose = { tilt: lerp(FLOOR_TILT, finalPose.tilt, look), P: lerp(PERSPECTIVE_PX, finalPose.P, look), hinge: lerp(RH * HORIZON_SHARE, finalPose.hinge, look) };
-  const clipTop = lerp(RH * HORIZON_SHARE, finalPose.hinge - OVER_HINGE, look);
+  // The floor runs back as far as its horizon: the room's at the start, looked down, its own (see finalHorizon).
+  const clipTop = lerp(RH * HORIZON_SHARE, finalHorizon, look);
 
   // Where the board lies: straight below, in the middle of the screen, if it fits on `floor` at its near edge; else
   // from the floor's left (to be moved along).
@@ -378,14 +409,20 @@ function FloorPayouts({
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
   const wire = 1 / dpr;
   const snap = (y: number) => (Math.floor(y * dpr) + 0.5) / dpr;
-  const dTop = depthAt(pose, clipTop) ?? -10 * GRID_PX;
+  // Rows from the floor's foot back to its horizon, each square as deep as it's wide, closing up toward it and dimming
+  // as they do (see fadeStops) — never closer than a pixel apart, while it's still looking down.
   const dBottom = depthAt(pose, RH) ?? 0;
   const rows: { y: number; first: boolean }[] = [];
-  for (let n = Math.ceil((dTop - offD) / GRID_PX); n * GRID_PX + offD <= dBottom; n++) {
+  for (let n = Math.floor((dBottom - offD) / GRID_PX), last = Infinity; n > -2000; n--) {
     const d = n * GRID_PX + offD;
-    rows.push({ y: seen(pose, RW, 0, d)[1], first: Math.abs(d) < 1e-6 });
+    const y = seen(pose, RW, 0, d)[1];
+    if (y < clipTop || last - y < 1) break;
+    rows.push({ y, first: Math.abs(d) < 1e-6 });
+    last = y;
   }
-  const sTop = seen(pose, RW, 0, dTop)[2];
+  const dTop = depthAt(pose, Math.max(clipTop, rows.length ? rows[rows.length - 1].y : clipTop)) ?? -GRID_PX;
+  // The columns, as many as cross the floor where the rows stop, run on from there to its foot.
+  const sTop = Math.max(0.04, seen(pose, RW, 0, dTop)[2]);
   const columns: string[] = [];
   for (let k = Math.ceil((-RW / 2 / sTop - offX) / GRID_PX - 0.5); k <= Math.floor((RW / 2 / sTop - offX) / GRID_PX - 0.5); k++) {
     const across = (k + 0.5) * GRID_PX + offX;
@@ -396,11 +433,16 @@ function FloorPayouts({
   // Faded toward the horizon as the room's floor is, the haze clearing as it looks down.
   const far = lerp(FAR_OPACITY, 1, look);
   const fullDepth = RH * FULL_DEPTH_SHARE;
-  const fadeStops = Array.from({ length: 9 }, (_, i) => {
-    const d = dTop + ((dBottom - dTop) * i) / 8;
-    const y = seen(pose, RW, 0, d)[1];
-    const opacity = Math.min(1, far + (1 - far) * (Math.max(0, d) / fullDepth));
-    return { offset: clamp01((y - clipTop) / Math.max(1, RH - clipTop)), opacity: LINE_OPACITY * opacity };
+  // Stops even down the screen (the rows behind the hinge crowd up into its top), dimming as the rows close up, so
+  // they haze into the horizon rather than running together into a band.
+  const fadeStops = Array.from({ length: 17 }, (_, i) => {
+    const y = clipTop + ((RH - clipTop) * i) / 16;
+    const d = depthAt(pose, y) ?? dTop;
+    const a = (pose.tilt * Math.PI) / 180;
+    const apart = (GRID_PX * Math.cos(a) * pose.P * pose.P) / Math.pow(pose.P - d * Math.sin(a), 2);
+    const closing = d < 0 ? lerp(1, CLOSED_OPACITY + (1 - CLOSED_OPACITY) * clamp01((apart - 2) / (CLEAR_APART - 2)), look) : 1;
+    const opacity = Math.min(1, far + (1 - far) * (Math.max(0, d) / fullDepth)) * closing;
+    return { offset: i / 16, opacity: LINE_OPACITY * opacity };
   });
   const path =
     rows
@@ -408,6 +450,8 @@ function FloorPayouts({
       .map((r) => `M0 ${snap(r.y).toFixed(2)}H${RW}`)
       .join("") + columns.join("");
   const hingeRow = rows.find((r) => r.first);
+  // The horizon, as faint as the room's at the start, as strong as the grid's lines once it's looked down.
+  const horizonOpacity = lerp(HORIZON_OPACITY, LINE_OPACITY, look);
 
   const projector = useCallback(
     (bw: number) =>
@@ -452,15 +496,15 @@ function FloorPayouts({
           </linearGradient>
           <linearGradient id={`${id}-horizon`} gradientUnits="userSpaceOnUse" x1="0" x2={RW} y1="0" y2="0">
             <stop offset="0" stopColor="var(--ink-primary)" stopOpacity="0" />
-            <stop offset="0.2" stopColor="var(--ink-primary)" stopOpacity={HORIZON_OPACITY} />
-            <stop offset="0.8" stopColor="var(--ink-primary)" stopOpacity={HORIZON_OPACITY} />
+            <stop offset="0.2" stopColor="var(--ink-primary)" stopOpacity={horizonOpacity} />
+            <stop offset="0.8" stopColor="var(--ink-primary)" stopOpacity={horizonOpacity} />
             <stop offset="1" stopColor="var(--ink-primary)" stopOpacity="0" />
           </linearGradient>
         </defs>
         {/* The light at the back of the room (see .grid-room), out of sight as the room looks down. */}
         <rect x={0} y={0} width={RW} height={RH} fill="var(--page)" opacity={look} />
-        {/* The horizon, gone as the room looks down past it; the line across the hinge taking its place. */}
-        <line x1={0} x2={RW} y1={snap(pose.hinge)} y2={snap(pose.hinge)} stroke={`url(#${id}-horizon)`} strokeWidth={wire} opacity={1 - look} />
+        {/* The horizon: the room's at the start, the floor's own as it looks down (see finalHorizon). */}
+        <line x1={0} x2={RW} y1={snap(clipTop)} y2={snap(clipTop)} stroke={`url(#${id}-horizon)`} strokeWidth={wire} />
         <g clipPath={`url(#${id}-clip)`}>
           <path d={path} stroke={`url(#${id}-fade)`} strokeWidth={wire} fill="none" />
           {hingeRow ? (
