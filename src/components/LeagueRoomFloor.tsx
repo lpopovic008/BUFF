@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FLOOR_TILT, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
 
@@ -449,90 +450,78 @@ function FloorButtonsDrawn({
 }
 
 /**
- * The floor's buttons one at a time (on a phone's League page): the one picked standing in the middle of the floor,
- * where the row of them was (the floor no different), swiped along — left for the next, right for the one before,
- * round from the last to the first — and pressed to open it. Swiped anywhere on the page under its header (`anywhere`:
- * the lineups too, a sideways swipe over them), or just on the floor. First, before the buttons, `extra` on the floor
- * in their place, if there's one (the week's scores). Under it all, a dot for each, the one shown lit.
+ * The League Room's views one at a time, on a phone: swiped through — left for the next, right for the one before,
+ * round from the last to the first — the page whose view it is (`page`) told on (`onPage`), as its button would open
+ * it. A sideways swipe anywhere under the header and over the tab bar, whatever it starts over: what's there carries on
+ * as it would (a list still scrolls), left alone only where something moves sideways itself (`data-no-swipe`, the
+ * payouts' floor). Under the tab bar's buttons, a dot for each page, the one shown lit.
  */
-export function FloorButtonSwiper({
-  width,
-  height,
-  row,
+export function FloorPager({
+  pages,
+  page,
+  onPage,
   hidden,
   floorBottom,
-  onPick,
-  anywhere = false,
-  extra,
 }: {
-  width: number;
-  height: number;
-  row: FloorButtonRow;
+  pages: number;
+  page: number;
+  onPage: (page: number) => void;
+  /** No swiping, nor dots (a player's card is up). */
   hidden: boolean;
-  /** The floor's bottom on the screen (above a phone's tab bar): swipes start between it and the horizon. */
+  /** Where the tab bar starts on the screen: swipes start above it. */
   floorBottom: number;
-  onPick: (action: FloorAction) => void;
-  anywhere?: boolean;
-  extra?: React.ReactNode;
 }) {
-  const pages = FLOOR_ACTIONS.length + (extra ? 1 : 0);
-  const [shown, setShown] = useState(0);
+  // The page and its handler as they are when a swipe ends (the listeners kept, not added again for each).
+  const now = useRef({ page, onPage });
+  useEffect(() => {
+    now.current = { page, onPage };
+  }, [page, onPage]);
   useEffect(() => {
     if (hidden) return;
-    const step = (by: number) => setShown((i) => (i + by + pages) % pages);
-    const horizon = height * row.share;
     let start: { x: number; y: number; id: number } | null = null;
     const down = (e: PointerEvent) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (e.clientY > floorBottom || (!anywhere && e.clientY < horizon)) return;
-      if (target?.closest(`a, input, select, textarea, [data-floor-ui], header, nav${anywhere ? "" : ", [data-scroll-list]"}`)) return;
+      if (e.clientY > floorBottom) return;
+      if (target?.closest("a, input, select, textarea, [contenteditable='true'], header, nav, [data-no-swipe]")) return;
       start = { x: e.clientX, y: e.clientY, id: e.pointerId };
-      // Over the lineups (`anywhere`), left to them as well, to scroll up and down — only a sideways swipe's the
-      // floor's. On the floor itself, the floor's alone — nor, with a mouse, a drag selecting text.
-      if (anywhere && target?.closest("[data-scroll-list]")) return;
-      e.stopPropagation();
-      if (e.pointerType === "mouse") e.preventDefault();
-    };
-    const select = (e: Event) => {
-      if (start) e.preventDefault();
     };
     const up = (e: PointerEvent) => {
       if (!start || e.pointerId !== start.id) return;
       const [dx, dy] = [e.clientX - start.x, e.clientY - start.y];
       start = null;
       if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-      step(dx < 0 ? 1 : -1);
-      // A swipe that ends on the button isn't a press of it (the click that follows, if any, swallowed).
+      now.current.onPage((now.current.page + (dx < 0 ? 1 : -1) + pages) % pages);
+      // A swipe that ends on a button isn't a press of it (the click that follows, if any, swallowed).
       const swallow = (c: MouseEvent) => (c.stopPropagation(), c.preventDefault());
       window.addEventListener("click", swallow, { capture: true, once: true });
       window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 300);
     };
+    const cancel = (e: PointerEvent) => {
+      if (start && e.pointerId === start.id) start = null;
+    };
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true);
-    document.addEventListener("selectstart", select, true);
+    window.addEventListener("pointercancel", cancel, true);
     return () => {
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointerup", up, true);
-      document.removeEventListener("selectstart", select, true);
+      window.removeEventListener("pointercancel", cancel, true);
     };
-  }, [hidden, height, row.share, floorBottom, anywhere, pages]);
-  // The page shown: `extra` first (if there's one), then each button.
-  const extraShown = !!extra && shown === 0;
-  const action = FLOOR_ACTIONS[Math.max(0, shown - (extra ? 1 : 0))];
-  return (
-    <>
-      <FloorButtons width={width} height={height} row={row} hidden={hidden || extraShown} only={action.id} onPick={onPick} />
-      {extra ? <div className={`transition-opacity duration-300 ${extraShown && !hidden ? "" : "pointer-events-none opacity-0"}`} inert={!extraShown || hidden}>{extra}</div> : null}
-      <div
-        aria-hidden
-        className={`pointer-events-none fixed inset-x-0 z-[3] flex justify-center gap-1.5 transition-opacity duration-300 ${hidden ? "opacity-0" : ""}`}
-        style={{ top: floorBottom - 10 }}
-      >
-        {Array.from({ length: pages }, (_, i) => (
-          <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === shown ? "bg-ink-primary" : "bg-[color-mix(in_srgb,var(--ink-primary)_25%,transparent)]"}`} />
-        ))}
-      </div>
-    </>
+  }, [hidden, floorBottom, pages]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    // In the strip under the tab bar's buttons: over the home indicator, on a phone with one (its top 13px up the 34px
+    // safe area, the buttons' row 21px up), or along the bar's own foot.
+    <div
+      aria-hidden
+      className={`pointer-events-none fixed inset-x-0 z-[51] flex justify-center gap-1.5 transition-opacity duration-300 md:hidden ${hidden ? "opacity-0" : ""}`}
+      style={{ bottom: "max(3px, calc(env(safe-area-inset-bottom) - 20px))" }}
+    >
+      {Array.from({ length: pages }, (_, i) => (
+        <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === page ? "bg-ink-primary" : "bg-[color-mix(in_srgb,var(--ink-primary)_25%,transparent)]"}`} />
+      ))}
+    </div>,
+    document.body
   );
 }
 

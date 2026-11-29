@@ -489,8 +489,9 @@ function FloorPayouts({
           ) : null}
         </g>
       </svg>
-      {/* Where a drag moves the floor along. */}
+      {/* Where a drag moves the floor along (a sideways one too: not swiping to another of the room's views). */}
       <div
+        data-no-swipe
         className={`fixed z-[5] touch-none ${live ? "" : "pointer-events-none"}`}
         style={{ top: finalPose.hinge - OVER_HINGE, height: Math.max(0, floor.bottom - finalPose.hinge + OVER_HINGE), left: floor.left, width: floor.width }}
         onPointerDown={onPointerDown}
@@ -535,6 +536,7 @@ function FloorPayouts({
       {data && !wallInfo ? (
         <div
           data-floor-ui
+          data-no-swipe
           className={`fixed z-[6] overflow-hidden touch-none ${live ? "" : "pointer-events-none"}`}
           style={{ top: finalPose.hinge - OVER_HINGE, bottom: RH - floor.bottom, left: infoLeft, width: infoWidth, opacity: labels }}
           inert={!live}

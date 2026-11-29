@@ -16,7 +16,7 @@ import { LeagueDropdown, LeagueSwitcher, MIDDLE_OVER_SIDE, RoomLeague, roomTextZ
 import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupProviders, MatchupSlide, MatchupStack, useLineNoteOf, useLineupNumbers, useMatchupHeadToHead } from "@/components/LeagueMatchupCarousel";
 import { RoomBench, RoomGraph, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
-import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, FloorButtonSwiper, floorButtonRow, FrontPanel } from "@/components/LeagueRoomFloor";
+import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, floorButtonRow, FloorPager, FrontPanel } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
 import { FloorBar, FloorBars } from "@/components/FloorCareer";
@@ -390,8 +390,8 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   const [names, setNames] = useState<HTMLDivElement | null>(null);
   // The lineups' reflections, slid along with them.
   const [reflections, setReflections] = useState<HTMLDivElement | null>(null);
-  // The league's name in the header swiped to the next league (or tapped, to pick one); a swipe over the lineups or the
-  // floor steps through the floor's buttons instead (see FloorButtonSwiper).
+  // The league's name in the header swiped to the next league (or tapped, to pick one); a swipe anywhere else steps
+  // through the room's views instead (see FloorPager).
   useSwipePager({
     surfaces: [bar],
     tracks: [panes, names],
@@ -415,10 +415,12 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   // A player's card too: a stage of his own (see PlayerStage).
   const fullStage = action === "bench" || action === "graph" || action === "payouts" || floorAway || cardUp;
   // The horizon low, as the Values page's and the Trade Monitor's are (WALL_SHARE): the lineups on the back wall, most
-  // of the screen, and the floor in front of them a strip, the room's buttons standing on it just in front of the
-  // horizon, as big as it leaves room for (see floorButtonRow).
+  // of the screen, and the floor in front of them a strip, for the week's scores.
   const lineupShare = WALL_SHARE;
-  const buttons = room ? floorButtonRow(room.width, room.height, room.height - tabBar, room.width - 2 * PANEL_GAP_PX, lineupShare) : null;
+  // The room's views, swiped through one at a time (see FloorPager): the lineups (the week's scores on the floor), then
+  // each of what its buttons open, open — swiped to as if pressed.
+  const page = action ? 1 + FLOOR_ACTIONS.findIndex((a) => a.id === action) : 0;
+  const toPage = useCallback((next: number) => (next === 0 ? close() : pick(FLOOR_ACTIONS[next - 1].id)), [close, pick]);
   // A player's card keeps the horizon where it is: his charts on the wall, who he is on the floor in front.
   useShareFor(onShare, lineupShare, (action !== null && !writeups) || floorAway);
   const stagePlaces: StagePlaces | null = room
@@ -495,41 +497,30 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
       {slot
         ? createPortal(<LeagueSwitcher leagues={leagues} selectedId={leagues[index].leagueId} onSelect={onPick} bar={setBar} track={setNames} />, slot)
         : null}
-      {/* The floor's buttons at the front of the room, and the panel one brings up there. */}
+      {/* The room's views, swiped through, and the panel each brings up. */}
       {room ? (
         <>
-          {buttons ? (
-            // One at a time, swiped along the floor (or over the lineups) — the week's scores first.
-            <FloorButtonSwiper
-              width={room.width}
-              height={room.height}
-              row={buttons}
-              hidden={action !== null || cardUp || floorAway}
-              floorBottom={room.height - tabBar}
-              onPick={pick}
-              anywhere
-              extra={
-                scoreBars.bars.length > 0 ? (
-                  <div
-                    data-floor-ui
-                    className="fixed z-[4]"
-                    style={{ top: room.height * lineupShare + 4, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
-                  >
-                    <FloorBars
-                      bars={scoreBars.bars}
-                      label="Every team's score this week"
-                      room={room}
-                      box={{ left: PANEL_GAP_PX, top: room.height * lineupShare + 4, width: room.width - 2 * PANEL_GAP_PX, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4) }}
-                      picked={-1}
-                      onPick={() => {}}
-                      most={scoreBars.bars.length}
-                      slotMin={18}
-                      bare
-                    />
-                  </div>
-                ) : null
-              }
-            />
+          <FloorPager pages={1 + FLOOR_ACTIONS.length} page={page} onPage={toPage} hidden={cardUp} floorBottom={room.height - tabBar} />
+          {/* The lineups' page: every team's score this week as bars on the floor in front of them. */}
+          {scoreBars.bars.length > 0 ? (
+            <div
+              data-floor-ui
+              className={`fixed z-[4] transition-opacity duration-300 ${action === null && !cardUp && !floorAway ? "" : "pointer-events-none opacity-0"}`}
+              inert={action !== null || cardUp || floorAway}
+              style={{ top: room.height * lineupShare + 4, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
+            >
+              <FloorBars
+                bars={scoreBars.bars}
+                label="Every team's score this week"
+                room={room}
+                box={{ left: PANEL_GAP_PX, top: room.height * lineupShare + 4, width: room.width - 2 * PANEL_GAP_PX, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4) }}
+                picked={-1}
+                onPick={() => {}}
+                most={scoreBars.bars.length}
+                slotMin={18}
+                bare
+              />
+            </div>
           ) : null}
           {/* The write-ups: a section at a time on the back wall, from just under the matchups (or, its header dragged
               up, the page's header) down to the horizon — each picked from its tab on the floor. */}
