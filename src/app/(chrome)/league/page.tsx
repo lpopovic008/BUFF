@@ -20,7 +20,7 @@ import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, FloorButtonSwiper
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
 import { FloorBar, FloorBars } from "@/components/FloorCareer";
-import { useLeagueTeams } from "@/hooks/useLeagueTeams";
+import { LeagueTeamOption, useLeagueTeams } from "@/hooks/useLeagueTeams";
 import type { ResolvedMatchupGame } from "@/hooks/useLeagueMatchupCarousel";
 import { weighProjection } from "@/lib/sleeper";
 import { useConfig } from "@/hooks/useConfig";
@@ -97,6 +97,26 @@ function useLeagueRoom(league: RoomLeagueData, week: number | null, userId: stri
     </MatchupProviders>
   );
   return { leagueId, standings, owners, myRosterId, carousel, allTime, providers, weekGames, projectionStats, scoring };
+}
+
+/**
+ * Every team's score in a league's week as a bar for the floor (see FloorBars), highest first, each marked by its
+ * team's logo (`teams`) — and which matchup each team's in.
+ */
+function teamScoreBars(games: ResolvedMatchupGame[], teams: LeagueTeamOption[] | null): { bars: FloorBar[]; matchupOf: number[] } {
+  const logos = new Map((teams ?? []).map((t) => [t.rosterId, t.avatar]));
+  const all = games.flatMap((g) => g.teams.map((t) => ({ team: t, matchupId: g.matchupId })));
+  all.sort((a, b) => b.team.points - a.team.points);
+  return {
+    bars: all.map(({ team }) => ({
+      key: String(team.rosterId),
+      value: team.points,
+      foot: "",
+      label: `${team.teamName}: ${team.points.toFixed(2)}`,
+      logo: logos.get(team.rosterId) ?? null,
+    })),
+    matchupOf: all.map(({ matchupId }) => matchupId),
+  };
 }
 
 /** How long the room takes to look from the lineups to a stage on its floor, or back (ms). */
@@ -365,14 +385,15 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
       window.clearTimeout(late);
     };
   }, []);
-  const [scene, setScene] = useState<HTMLDivElement | null>(null);
   const [panes, setPanes] = useState<HTMLDivElement | null>(null);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [names, setNames] = useState<HTMLDivElement | null>(null);
   // The lineups' reflections, slid along with them.
   const [reflections, setReflections] = useState<HTMLDivElement | null>(null);
+  // The league's name in the header swiped to the next league (or tapped, to pick one); a swipe over the lineups or the
+  // floor steps through the floor's buttons instead (see FloorButtonSwiper).
   useSwipePager({
-    surfaces: [scene, bar],
+    surfaces: [bar],
     tracks: [panes, names],
     follow: reflections,
     count: rooms.length,
@@ -385,6 +406,11 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
     return () => setHeaderBare(false);
   }, []);
   const slot = useHeaderSlot();
+  // Every team's score this week as bars on the floor (see teamScoreBars), the first of what's swiped through there.
+  const shownLeague = leagues[index].leagueId;
+  const [paneGames, setPaneGames] = useState<{ leagueId: string; games: ResolvedMatchupGame[] } | null>(null);
+  const leagueTeams = useLeagueTeams(shownLeague);
+  const scoreBars = useMemo(() => teamScoreBars(paneGames?.leagueId === shownLeague ? paneGames.games : [], leagueTeams), [paneGames, shownLeague, leagueTeams]);
   // The bench's and the score graph's stages: on the back wall where the lineups were (they step aside), and the floor.
   // A player's card too: a stage of his own (see PlayerStage).
   const fullStage = action === "bench" || action === "graph" || action === "payouts" || floorAway || cardUp;
@@ -433,7 +459,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
     : null;
   return (
     <CareerStageContext.Provider value={cardStage}>
-      <div ref={setScene} className="fixed inset-0 touch-none">
+      <div className="fixed inset-0 touch-none">
         <div
           className={`absolute inset-x-0 top-0 overflow-hidden transition-opacity duration-300 ${fullStage ? "pointer-events-none opacity-0" : ""}`}
           inert={fullStage}
@@ -457,6 +483,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
                     brief={writeups}
                     share={lineupShare}
                     onBriefEnd={i === index ? setBriefEnd : undefined}
+                    onGames={i === index ? setPaneGames : undefined}
                   />
                 ) : null}
               </div>
@@ -472,7 +499,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
       {room ? (
         <>
           {buttons ? (
-            // One at a time, swiped along the floor.
+            // One at a time, swiped along the floor (or over the lineups) — the week's scores first.
             <FloorButtonSwiper
               width={room.width}
               height={room.height}
@@ -480,6 +507,28 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
               hidden={action !== null || cardUp || floorAway}
               floorBottom={room.height - tabBar}
               onPick={pick}
+              anywhere
+              extra={
+                scoreBars.bars.length > 0 ? (
+                  <div
+                    data-floor-ui
+                    className="fixed z-[4]"
+                    style={{ top: room.height * lineupShare + 4, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
+                  >
+                    <FloorBars
+                      bars={scoreBars.bars}
+                      label="Every team's score this week"
+                      room={room}
+                      box={{ left: PANEL_GAP_PX, top: room.height * lineupShare + 4, width: room.width - 2 * PANEL_GAP_PX, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4) }}
+                      picked={-1}
+                      onPick={() => {}}
+                      most={scoreBars.bars.length}
+                      slotMin={18}
+                      bare
+                    />
+                  </div>
+                ) : null
+              }
             />
           ) : null}
           {/* The write-ups: a section at a time on the back wall, from just under the matchups (or, its header dragged
@@ -540,6 +589,7 @@ function LeaguePane({
   brief = false,
   share,
   onBriefEnd,
+  onGames,
 }: {
   league: RoomLeagueData;
   week: number | null;
@@ -550,8 +600,13 @@ function LeaguePane({
   /** Where the room's horizon is under the lineups (a share of its height). */
   share: number;
   onBriefEnd?: (y: number) => void;
+  /** Told its league's week's matchups as they come in (and as they're scored, live). */
+  onGames?: (games: { leagueId: string; games: ResolvedMatchupGame[] }) => void;
 }) {
   const { leagueId, standings, owners, myRosterId, carousel, allTime, providers } = useLeagueRoom(league, week, userId);
+  useEffect(() => {
+    if (carousel && carousel.leagueId === leagueId) onGames?.({ leagueId, games: carousel.games });
+  }, [carousel, leagueId, onGames]);
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
   const [briefList, setBriefList] = useState<HTMLDivElement | null>(null);
   useBottom(brief ? briefList : null, onBriefEnd);
@@ -711,20 +766,9 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   // Every team's score this week as a bar on the floor, highest first, each marked by its logo — tapped, its matchup's
   // lineups shown.
   const leagueTeams = useLeagueTeams(leagueId);
-  const scoreBars = useMemo<{ bars: FloorBar[]; matchupOf: number[] }>(() => {
-    const logos = new Map((leagueTeams ?? []).map((t) => [t.rosterId, t.avatar]));
-    const teams = (carousel?.leagueId === leagueId ? carousel.games : []).flatMap((g) => g.teams.map((t) => ({ team: t, matchupId: g.matchupId })));
-    teams.sort((a, b) => b.team.points - a.team.points);
-    return {
-      bars: teams.map(({ team }) => ({
-        key: String(team.rosterId),
-        value: team.points,
-        foot: "",
-        label: `${team.teamName}: ${team.points.toFixed(2)} — show its matchup`,
-        logo: logos.get(team.rosterId) ?? null,
-      })),
-      matchupOf: teams.map(({ matchupId }) => matchupId),
-    };
+  const scoreBars = useMemo(() => {
+    const made = teamScoreBars(carousel?.leagueId === leagueId ? carousel.games : [], leagueTeams);
+    return { ...made, bars: made.bars.map((b) => ({ ...b, label: `${b.label} — show its matchup` })) };
   }, [carousel, leagueId, leagueTeams]);
   const games = carousel?.games ?? [];
   const chosen = picked && picked.leagueId === leagueId && picked.week === week ? games.find((g) => g.matchupId === picked.id) : undefined;

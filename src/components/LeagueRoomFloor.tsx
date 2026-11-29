@@ -450,8 +450,10 @@ function FloorButtonsDrawn({
 
 /**
  * The floor's buttons one at a time (on a phone's League page): the one picked standing in the middle of the floor,
- * where the row of them was (the floor no different), swiped along the floor — left for the next, right for the one
- * before, round from the last to the first — and pressed to open it. Under it, a dot for each, the one shown lit.
+ * where the row of them was (the floor no different), swiped along — left for the next, right for the one before,
+ * round from the last to the first — and pressed to open it. Swiped anywhere on the page under its header (`anywhere`:
+ * the lineups too, a sideways swipe over them), or just on the floor. First, before the buttons, `extra` on the floor
+ * in their place, if there's one (the week's scores). Under it all, a dot for each, the one shown lit.
  */
 export function FloorButtonSwiper({
   width,
@@ -460,6 +462,8 @@ export function FloorButtonSwiper({
   hidden,
   floorBottom,
   onPick,
+  anywhere = false,
+  extra,
 }: {
   width: number;
   height: number;
@@ -468,20 +472,24 @@ export function FloorButtonSwiper({
   /** The floor's bottom on the screen (above a phone's tab bar): swipes start between it and the horizon. */
   floorBottom: number;
   onPick: (action: FloorAction) => void;
+  anywhere?: boolean;
+  extra?: React.ReactNode;
 }) {
+  const pages = FLOOR_ACTIONS.length + (extra ? 1 : 0);
   const [shown, setShown] = useState(0);
-  const step = (by: number) => setShown((i) => (i + by + FLOOR_ACTIONS.length) % FLOOR_ACTIONS.length);
   useEffect(() => {
     if (hidden) return;
+    const step = (by: number) => setShown((i) => (i + by + pages) % pages);
     const horizon = height * row.share;
     let start: { x: number; y: number; id: number } | null = null;
     const down = (e: PointerEvent) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (e.clientY < horizon || e.clientY > floorBottom) return;
-      if (target?.closest("a, input, select, textarea, [data-floor-ui], [data-scroll-list], header, nav")) return;
+      if (e.clientY > floorBottom || (!anywhere && e.clientY < horizon)) return;
+      if (target?.closest(`a, input, select, textarea, [data-floor-ui], header, nav${anywhere ? "" : ", [data-scroll-list]"}`)) return;
       start = { x: e.clientX, y: e.clientY, id: e.pointerId };
-      // The floor's its own to swipe: not the lineups' over it, to the next league — nor, with a mouse, a drag
-      // selecting their text.
+      // Over the lineups (`anywhere`), left to them as well, to scroll up and down — only a sideways swipe's the
+      // floor's. On the floor itself, the floor's alone — nor, with a mouse, a drag selecting text.
+      if (anywhere && target?.closest("[data-scroll-list]")) return;
       e.stopPropagation();
       if (e.pointerType === "mouse") e.preventDefault();
     };
@@ -507,18 +515,21 @@ export function FloorButtonSwiper({
       window.removeEventListener("pointerup", up, true);
       document.removeEventListener("selectstart", select, true);
     };
-  }, [hidden, height, row.share, floorBottom]);
-  const action = FLOOR_ACTIONS[shown];
+  }, [hidden, height, row.share, floorBottom, anywhere, pages]);
+  // The page shown: `extra` first (if there's one), then each button.
+  const extraShown = !!extra && shown === 0;
+  const action = FLOOR_ACTIONS[Math.max(0, shown - (extra ? 1 : 0))];
   return (
     <>
-      <FloorButtons width={width} height={height} row={row} hidden={hidden} only={action.id} onPick={onPick} />
+      <FloorButtons width={width} height={height} row={row} hidden={hidden || extraShown} only={action.id} onPick={onPick} />
+      {extra ? <div className={`transition-opacity duration-300 ${extraShown && !hidden ? "" : "pointer-events-none opacity-0"}`} inert={!extraShown || hidden}>{extra}</div> : null}
       <div
         aria-hidden
         className={`pointer-events-none fixed inset-x-0 z-[3] flex justify-center gap-1.5 transition-opacity duration-300 ${hidden ? "opacity-0" : ""}`}
         style={{ top: floorBottom - 10 }}
       >
-        {FLOOR_ACTIONS.map((a, i) => (
-          <span key={a.id} className={`h-1.5 w-1.5 rounded-full ${i === shown ? "bg-ink-primary" : "bg-[color-mix(in_srgb,var(--ink-primary)_25%,transparent)]"}`} />
+        {Array.from({ length: pages }, (_, i) => (
+          <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === shown ? "bg-ink-primary" : "bg-[color-mix(in_srgb,var(--ink-primary)_25%,transparent)]"}`} />
         ))}
       </div>
     </>

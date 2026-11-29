@@ -893,7 +893,7 @@
   color: var(--status-good, #22c55e);
 }
 .recap-neon .rn-tone-mid {
-  color: var(--tone-mid, #e3d04f);
+  color: var(--tone-mid, #ea580c);
 }
 .recap-neon .rn-tone-bad {
   color: var(--status-critical, #ef4444);

@@ -70,7 +70,7 @@ export function formatCountdown(ms: number): string {
 
 /**
  * A rank's color by where it falls in the league: the top third green, the
- * middle the in-between yellow, the bottom third red. `higherIsWorse` flips it
+ * middle the in-between orange, the bottom third red. `higherIsWorse` flips it
  * for points against, where 1st means the most points scored on you.
  */
 export function rankTone(rank: number, leagueSize: number, higherIsWorse = false): "good" | "mid" | "bad" {
