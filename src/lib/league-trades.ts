@@ -9,6 +9,7 @@ import {
   getLeagueHistoryChain,
   getLeagueRosters,
   getLeagueUsers,
+  getMatchups,
   getTransactions,
   leagueQBFormat,
 } from "./sleeper";
@@ -22,6 +23,8 @@ import { ordinal } from "./format";
 
 /** Sleeper keeps a season's transactions by week; the offseason's land in the first. */
 const WEEKS = Array.from({ length: 19 }, (_, i) => i);
+/** The week a league's playoffs start, where it doesn't say. */
+const DEFAULT_PLAYOFF_START = 15;
 
 /**
  * Each season's finished drafts, newest first — a startup and a rookie draft can share a season, and an empty one
@@ -158,10 +161,13 @@ export async function loadLeagueTrades(leagueId: string, myUserId: string | null
   const [seasons, { results: drafts, picks, becomes, rounds }, idIndex] = await Promise.all([
     Promise.all(
       chain.map(async (league): Promise<TradeSeason & { moves: RosterEvent[]; rosters: Map<number, string[]> }> => {
-        const [rosters, users, weeks] = await Promise.all([
+        // Its regular season's results too, week by week: the standings its trades' picks are read against.
+        const regularWeeks = Math.max(1, (Number(league.settings.playoff_week_start) || DEFAULT_PLAYOFF_START) - 1);
+        const [rosters, users, weeks, results] = await Promise.all([
           getLeagueRosters(league.league_id),
           getLeagueUsers(league.league_id),
           Promise.all(WEEKS.map((w) => getTransactions(league.league_id, w).catch(() => []))),
+          Promise.all(Array.from({ length: regularWeeks }, (_, i) => getMatchups(league.league_id, i + 1, 3600).catch(() => []))),
         ]);
         const userById = new Map(users.map((u) => [u.user_id, u]));
         const teamNames = new Map(
@@ -177,6 +183,7 @@ export async function loadLeagueTrades(leagueId: string, myUserId: string | null
           teamNames,
           myRosterId: mine?.roster_id ?? null,
           trades: weeks.flat().filter((t) => t.type === "trade"),
+          results,
           moves: done.map(moveOf),
           rosters: new Map(rosters.map((r) => [r.roster_id, r.players ?? []])),
         };

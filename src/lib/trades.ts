@@ -3,7 +3,7 @@
 // worth now, and each side's haul week by week since — for the values page's
 // trade analyzer. Pure: the fetching lives in hooks/useLeagueTrades.ts.
 
-import { SleeperTransaction } from "./sleeper";
+import { SleeperMatchup, SleeperTransaction } from "./sleeper";
 import { DAY_MS, dayOf, gridDay, ValueHistory, ValueSeries, valueOn } from "./value-history";
 
 /** One season's trades, with each team's name that season. */
@@ -13,6 +13,51 @@ export interface TradeSeason {
   /** Your roster that season, if you were in the league. */
   myRosterId: number | null;
   trades: SleeperTransaction[];
+  /** Its regular season's matchups, a week to an entry (week 1 first): what its standings at a trade are read from. */
+  results?: SleeperMatchup[][];
+}
+
+/** Where in its round a pick's thought to fall — KTC values each round's early, middle and late picks apart. */
+export type PickTier = "Early" | "Mid" | "Late";
+
+/**
+ * The standings after week `through` of a regular season (`results`, a week to an entry): each roster's place, 1 the
+ * best — by wins (a tie half of one), then points. A week whose games haven't been played (no points either side)
+ * doesn't count. Empty with no game played.
+ */
+export function standingsThrough(results: SleeperMatchup[][], through: number): Map<number, number> {
+  const wins = new Map<number, number>();
+  const points = new Map<number, number>();
+  let played = false;
+  for (const week of results.slice(0, Math.max(0, through))) {
+    const byMatchup = new Map<number, SleeperMatchup[]>();
+    for (const m of week) {
+      if (!wins.has(m.roster_id)) wins.set(m.roster_id, 0);
+      if (m.matchup_id == null) continue;
+      byMatchup.set(m.matchup_id, [...(byMatchup.get(m.matchup_id) ?? []), m]);
+    }
+    for (const pair of byMatchup.values()) {
+      if (pair.length !== 2 || (pair[0].points ?? 0) + (pair[1].points ?? 0) <= 0) continue;
+      played = true;
+      const [a, b] = pair;
+      for (const m of pair) points.set(m.roster_id, (points.get(m.roster_id) ?? 0) + (m.points ?? 0));
+      const [wa, wb] = a.points > b.points ? [1, 0] : a.points < b.points ? [0, 1] : [0.5, 0.5];
+      wins.set(a.roster_id, (wins.get(a.roster_id) ?? 0) + wa);
+      wins.set(b.roster_id, (wins.get(b.roster_id) ?? 0) + wb);
+    }
+  }
+  if (!played) return new Map();
+  const order = [...wins.keys()].sort((a, b) => (wins.get(b)! - wins.get(a)!) || ((points.get(b) ?? 0) - (points.get(a) ?? 0)));
+  return new Map(order.map((rosterId, i) => [rosterId, i + 1]));
+}
+
+/**
+ * A team's pick tier from its place in the standings (1 the best) of `teams`: the worst third early, the best third
+ * late, the rest in the middle — a third as many places as it rounds to (in ten teams, three each end, four between).
+ */
+export function pickTier(place: number, teams: number): PickTier {
+  const third = Math.round(teams / 3);
+  return place > teams - third ? "Early" : place <= third ? "Late" : "Mid";
 }
 
 /** One of a season's drafts: when it was, and the player each team's pick in each round became. */
@@ -352,8 +397,9 @@ function ordinal(n: number): string {
 
 /**
  * Every trade, newest first, weighed in superflex or 1QB values. `bySleeperId` is each player's KTC series by
- * Sleeper id; picks are KTC's "{season} Mid {round}" until drafted — its draft order isn't known when most are
- * traded — then whoever they became.
+ * Sleeper id; picks are KTC's "{season} {Early|Mid|Late} {round}" until drafted — early, middle or late in the round by
+ * where its original team stood when it was traded (see pickTier; middle with nothing to go by) — then whoever they
+ * became.
  */
 export function analyzeTrades(
   seasons: TradeSeason[],
@@ -381,10 +427,23 @@ export function analyzeTrades(
   };
 
   const out: AnalyzedTrade[] = [];
-  for (const { season, teamNames, myRosterId, trades } of seasons) {
+  for (const [seasonAt, { season, teamNames, myRosterId, trades, results }] of seasons.entries()) {
+    // The standings a trade's picks are read against: the season's as they were going into its week — or, before a
+    // game's been played (the offseason), how the season before finished.
+    const before = seasons[seasonAt + 1]?.results;
+    const standingsAt = (week: number) => {
+      const now = results ? standingsThrough(results, week - 1) : new Map<number, number>();
+      return now.size > 0 ? now : before ? standingsThrough(before, before.length) : now;
+    };
     for (const t of trades) {
       if (t.type !== "trade" || t.status !== "complete") continue;
       const day = dayOf(t.created);
+      const standings = standingsAt(t.leg ?? 0);
+      // Where in its round each pick's thought to fall, from its original team's place then — null without one.
+      const tierOf = (rosterId: number): PickTier | null => {
+        const place = standings.get(rosterId);
+        return place === undefined ? null : pickTier(place, standings.size);
+      };
       // Each asset: how it's shown, its value on a day, and whether that's estimated.
       const assets = new Map<number, { asset: TradeAsset; on: (d: number) => number | null; estimated: (d: number) => boolean }[]>();
       const add = (rosterId: number, asset: TradeAsset, valueOnDay: (d: number) => number | null, estimated: (d: number) => boolean = () => false) => {
@@ -400,7 +459,13 @@ export function analyzeTrades(
         );
       }
       for (const pick of t.draft_picks ?? []) {
-        const series = pickSeries.get(`${pick.season} Mid ${ordinal(pick.round)}`);
+        // KTC's values for the pick's tier in its round — or, without one (or a tier it hasn't), its middle pick's. Named
+        // for its tier only where the standings said.
+        const placed = tierOf(pick.roster_id);
+        const tier = placed ?? "Mid";
+        const tierSeries = (year: string | number) =>
+          pickSeries.get(`${year} ${tier} ${ordinal(pick.round)}`) ?? pickSeries.get(`${year} Mid ${ordinal(pick.round)}`);
+        const series = tierSeries(pick.season);
         const key = `${pick.round}-${pick.roster_id}`;
         const seasonDrafts = drafts.get(pick.season) ?? [];
         const draft = seasonDrafts.find((d) => d.players.has(key)) ?? seasonDrafts[0];
@@ -418,7 +483,7 @@ export function analyzeTrades(
           for (let k = 1; k <= LATER_YEARS; k++) {
             const shifted = yearsOn(d, k);
             if (shifted > today) break;
-            const value = on(pickSeries.get(`${Number(pick.season) + k} Mid ${ordinal(pick.round)}`), shifted);
+            const value = on(tierSeries(Number(pick.season) + k), shifted);
             if (value !== null) return value;
           }
           return null;
@@ -450,7 +515,7 @@ export function analyzeTrades(
         add(
           pick.owner_id,
           {
-            label: `${pick.season} ${ordinal(pick.round)}`,
+            label: `${pick.season} ${placed ? `${placed} ` : ""}${ordinal(pick.round)}`,
             position: "PICK",
             pickOf: pick.roster_id !== pick.previous_owner_id ? teamNames.get(pick.roster_id) : undefined,
             became: drafted

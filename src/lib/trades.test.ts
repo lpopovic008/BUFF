@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addedValues, AnalyzedTrade, analyzeTrades, DraftResult, evenValue, filterTrades, nflDraftDay, pickTrends, playerRoute, processedValue, TradeSeason, tradedPlayers, tradeGaps, TradeSide, chartPieces } from "./trades";
+import { addedValues, AnalyzedTrade, analyzeTrades, DraftResult, evenValue, filterTrades, nflDraftDay, pickTrends, playerRoute, processedValue, TradeSeason, tradedPlayers, tradeGaps, TradeSide, chartPieces, pickTier, standingsThrough } from "./trades";
 import { DAY_MS, ValueHistory, ValueSeries, valueOn } from "./value-history";
 import { SleeperTransaction } from "./sleeper";
 
@@ -350,4 +350,50 @@ test("chartPieces makes the same pieces one line, named for how many; anything d
     chartPieces(got).map((a) => a.label),
     ["2027 1st", "2× 2027 2nd", "3× 2028 2nd", "2028 2nd", "2027 1st"]
   );
+});
+
+test("standingsThrough ranks by wins, then points, from the weeks played; pickTier reads a place as early, mid or late", () => {
+  const week = (...games: [number, number, number, number][]) =>
+    games.flatMap(([a, pa, b, pb], i) => [
+      { roster_id: a, matchup_id: i + 1, points: pa },
+      { roster_id: b, matchup_id: i + 1, points: pb },
+    ]);
+  const results = [
+    week([1, 120, 2, 100], [3, 90, 4, 95], [5, 80, 6, 110]),
+    week([1, 130, 3, 100], [2, 105, 5, 99], [4, 70, 6, 140]),
+    // Not played yet: no points either side.
+    week([1, 0, 4, 0], [2, 0, 6, 0], [3, 0, 5, 0]),
+  ];
+  // 1 and 6 are 2-0 (1 on more points), 2 and 4 are 1-1, 3 and 5 are 0-2.
+  assert.deepEqual([...standingsThrough(results, 3).entries()].sort((a, b) => a[1] - b[1]).map(([r]) => r), [1, 6, 2, 4, 3, 5]);
+  assert.equal(standingsThrough(results, 0).size, 0);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((place) => pickTier(place, 6)), ["Late", "Late", "Mid", "Mid", "Early", "Early"]);
+});
+
+test("analyzeTrades values a pick by where its team stood when traded: a bottom team's first is an early one", () => {
+  const tiers: ValueHistory = {
+    ...history,
+    players: {
+      ...history.players,
+      e: { n: "2025 Early 1st", p: "RDP", t: null, sf: [7000, 7100, null, null], q: [6000, 6000, null, null] },
+      l: { n: "2025 Late 1st", p: "RDP", t: null, sf: [3500, 3600, null, null], q: [3000, 3000, null, null] },
+    },
+  };
+  const week = (a: number, pa: number, b: number, pb: number) => [
+    { roster_id: a, matchup_id: 1, points: pa },
+    { roster_id: b, matchup_id: 1, points: pb },
+  ];
+  // Two weeks in, Beta (whose first it is) has lost both: the worst team, its pick early.
+  const results = [week(1, 120, 2, 90), week(1, 110, 2, 95), week(1, 0, 2, 0)];
+  const [t] = analyzeTrades([{ ...seasons[0], trades: [{ ...trade, leg: 3 }], results }], drafts, tiers, bySleeperId, players, true, 1021 * DAY_MS);
+  const [pick] = t.sides[0].got;
+  assert.equal(pick.label, "2025 Early 1st");
+  assert.equal(pick.then, 7000);
+  // Before a game's been played, the season before's standings — here Alpha finished first: its pick late.
+  const before: TradeSeason = { season: "2024", teamNames: seasons[0].teamNames, myRosterId: 1, trades: [], results: [week(1, 120, 2, 80)] };
+  const alphas = { ...trade, leg: 1, draft_picks: [{ season: "2025", round: 1, roster_id: 1, previous_owner_id: 1, owner_id: 2 }] };
+  const [u] = analyzeTrades([{ ...seasons[0], trades: [alphas], results: [] }, before], drafts, tiers, bySleeperId, players, true, 1021 * DAY_MS);
+  const late = u.sides.flatMap((side) => side.got).find((a) => a.position === "PICK")!;
+  assert.equal(late.label, "2025 Late 1st");
+  assert.equal(late.then, 3500);
 });

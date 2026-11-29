@@ -48,9 +48,6 @@ function spreadPx(ys: number[], gap: number, top: number, bottom: number): numbe
   return out;
 }
 
-/** How far into the chart (a share of its width) its lines run in from their names, where the names had to be moved
- * apart to fit, to their first values. */
-const LEAD_IN = 0.07;
 
 /**
  * Where a value's label goes inside the chart beside a point on a line at screen y `at`: just above it or just below —
@@ -274,14 +271,12 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
     // (Room kept over the highest and under the lowest for a value's label beside its line.)
     const py = (v: number) => plot.y + 32 + (1 - (v - lo) / span) * (plot.h - 64);
     // Each line's start and end, and its name's place by its start: moved apart only as far as they'd otherwise
-    // overlap. Where names had to be, each line starts at its name, level with it, and runs in to its first value
-    // over the chart's first stretch (LEAD_IN) — the weeks drawn across the rest.
+    // overlap — its name, never its line, which is drawn as its values were from the chart's left edge.
     const LABEL = 30;
     const startY = lines.map((l) => py(l.points[0]?.value ?? 0));
     const endY = lines.map((l) => py(l.points[l.points.length - 1]?.value ?? 0));
     const lefts = spreadPx(startY, LABEL, plot.y + 12, plot.y + plot.h - 12);
-    const lead = lefts.some((at, i) => Math.abs(at - startY[i]) > 1) ? plot.w * LEAD_IN : 0;
-    const px = (day: number) => (today ? plot.x + lead : plot.x + lead + ((day - first) / (last - first)) * (plot.w - lead));
+    const px = (day: number) => (today ? plot.x : plot.x + ((day - first) / (last - first)) * plot.w);
     // Its edges: a faint line up either side.
     ctx.fillStyle = C.hairline;
     ctx.fillRect(plot.x, plot.y, 2, plot.h);
@@ -292,13 +287,12 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
       if (l.points.length === 0) continue;
       ctx.strokeStyle = l.color;
       ctx.beginPath();
-      // From its name, level with it, in to its first value…
-      const i = lines.indexOf(l);
-      ctx.moveTo(plot.x, lefts[i]);
-      if (lead > 0) ctx.lineTo(plot.x + lead, startY[i]);
-      // …then week by week (or, a trade made today, flat across).
-      if (today || l.points.length < 2) ctx.lineTo(plot.x + plot.w, py(l.points[l.points.length - 1].value));
-      else l.points.forEach((p) => ctx.lineTo(px(p.day), py(p.value)));
+      // Week by week (or, a trade made today, flat across at its value).
+      if (today || l.points.length < 2) {
+        const at = py(l.points[l.points.length - 1].value);
+        ctx.moveTo(plot.x, at);
+        ctx.lineTo(plot.x + plot.w, at);
+      } else l.points.forEach((p, k) => (k === 0 ? ctx.moveTo(px(p.day), py(p.value)) : ctx.lineTo(px(p.day), py(p.value))));
       ctx.stroke();
     }
     // Where each pick became a player.
@@ -363,7 +357,8 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
     };
     const placedStarts: number[] = [];
     lines.forEach((l, i) => {
-      const at = roomForPx(lefts[i], lefts.filter((_, j) => j !== i), placedStarts, H, 6, plot.y, plot.y + plot.h);
+      // (By where its line starts, its first value — not its name, which may have been moved off it.)
+      const at = roomForPx(startY[i], startY.filter((_, j) => j !== i), placedStarts, H, 6, plot.y, plot.y + plot.h);
       placedStarts.push(at);
       type(20, "800");
       ctx.fillStyle = l.color;

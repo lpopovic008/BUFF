@@ -52,9 +52,6 @@ function spread(ys: number[], gap: number): number[] {
   return out;
 }
 
-/** How far into the chart (percent of its width) its lines run in from their names, where the names had to be moved
- * apart to fit, to their first values. */
-const LEAD_IN = 7;
 
 /** The day the sides were closest together, any week since the trade (see tradeGap). */
 function closestDay(trade: AnalyzedTrade): number | null {
@@ -138,15 +135,15 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
   const ends = lines.map((l) => y(lastValue(l)));
   const lefts = spread(starts, gap);
   const rights = spread(ends, gap);
-  // Where names had to be moved apart, each line starts at its name, level with it, and runs in to its first value
-  // over the chart's first stretch (LEAD_IN) — the weeks drawn across the rest.
-  const lead = lefts.some((at, i) => Math.abs(at - starts[i]) > 0.5) ? LEAD_IN : 0;
-  const x = (day: number) => lead + (last > first ? ((day - first) / (last - first)) * (100 - lead) : 0);
+  // Each line as its values were, nothing drawn that wasn't: from its first value at the chart's left edge, week by
+  // week — its name moved apart from the others' where they'd overlap, never its line.
+  const x = (day: number) => (last > first ? ((day - first) / (last - first)) * 100 : 0);
   // The values inside the chart: every line's when traded by its start, and a drafted pick's now by its end.
   const h = (11 / Math.max(1, tall)) * 100;
   const pad = (3 / Math.max(1, tall)) * 100;
   const startAt: number[] = [];
-  lefts.forEach((s, i) => startAt.push(roomFor(s, lefts.filter((_, j) => j !== i), startAt, h, pad)));
+  // (By where each line starts, its first value — not its name, which may have been moved off it.)
+  starts.forEach((s, i) => startAt.push(roomFor(s, starts.filter((_, j) => j !== i), startAt, h, pad)));
   const endAt = new Map<number, number>();
   lines.forEach((l, i) => {
     if (l.asset.became) endAt.set(i, roomFor(ends[i], ends.filter((_, j) => j !== i), [...endAt.values()], h, pad));
@@ -218,13 +215,10 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
           {order.map((i) => {
             const l = lines[i];
             if (l.points.length < 2 && !today) return null;
-            const points = [
-              // From its name, level with it, in to its first value…
-              `0,${lefts[i]}`,
-              ...(lead > 0 ? [`${lead},${starts[i]}`] : []),
-              // …then week by week (or, a trade made today, flat across).
-              ...(today || l.points.length < 2 ? [`100,${y(lastValue(l))}`] : l.points.map((p) => `${x(p.day)},${y(p.value)}`)),
-            ].join(" ");
+            // Week by week (or, a trade made today, flat across at its value).
+            const points = (
+              today || l.points.length < 2 ? [`0,${y(lastValue(l))}`, `100,${y(lastValue(l))}`] : l.points.map((p) => `${x(p.day)},${y(p.value)}`)
+            ).join(" ");
             return (
               <g key={i} {...pickOut(i)} className="cursor-pointer">
                 {/* A wider band along it, unseen, so it's easy to point at. */}
