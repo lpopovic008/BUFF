@@ -324,6 +324,19 @@ export function ExpandVerticalIcon({ inward = false, ...props }: IconProps & { i
   );
 }
 
+/**
+ * A draft pick's face — nobody yet: a person in a plain outline, filling its frame (shoulders to its foot), its lines as
+ * thin however big it's drawn. Wherever a pick stands in for a player (a card, a row, the trade calculator, the floor).
+ */
+export function PickFaceIcon(props: IconProps) {
+  return (
+    <svg {...base({ width: "100%", height: "100%", strokeWidth: 1.25, ...props })}>
+      <circle cx="10" cy="7.5" r="3.5" vectorEffect="non-scaling-stroke" />
+      <path d="M3 19.5c.9-4.2 3.6-6.5 7-6.5s6.1 2.3 7 6.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 export function UserIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

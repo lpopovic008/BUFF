@@ -5,6 +5,7 @@ import { nflLogoUrl } from "@/lib/nfl-logos";
 import { PlayerValue, shownGrade } from "@/lib/player-values";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { playerHeadshotUrl, playerPhotoUrl } from "@/lib/sleeper";
+import { PickFaceIcon } from "@/components/ui/Icon";
 
 // KTC's team codes that differ from everyone else's.
 const KTC_TEAM: Record<string, string> = { GBP: "GB", JAC: "JAX", KCC: "KC", LVR: "LV", NEP: "NE", NOS: "NO", SFO: "SF", TBB: "TB" };
@@ -15,21 +16,16 @@ export function teamOf(player: PlayerValue): string | null {
 }
 
 /**
- * What's in the middle of a card: the player's photo — a defense's logo, a draft pick's year and round — or, with none
- * to be had, their team's logo faintly. `small`: a row's headshot, the photo filling its box, a pick in small type.
+ * What's in the middle of a card: the player's photo — a defense's logo, a draft pick a person in outline (see
+ * PickFaceIcon; its year and round are its name) — or, with none to be had, their team's logo faintly. `small`: a
+ * row's headshot, the photo filling its box.
  */
 export function CardFace({ player, playerId, small = false }: { player: PlayerValue; playerId: string | null; small?: boolean }) {
   // The full-size photo, then the thumbnail, then none.
   const [tries, setTries] = useState(0);
   const team = teamOf(player);
-  const pick = player.position === "RDP" ? /^(\d{4})\s+(.+)$/.exec(player.name) : null;
-  if (pick) {
-    return (
-      <span className="flex flex-col items-center leading-none text-ink-primary">
-        <span className={`${small ? "text-[0.5rem]" : "text-[0.6875rem]"} font-semibold text-ink-muted`}>{pick[1]}</span>
-        <span className={`mt-1 text-center font-bold ${small ? "text-[0.625rem]" : "text-lg"}`}>{pick[2]}</span>
-      </span>
-    );
+  if (player.position === "RDP") {
+    return <PickFaceIcon className={`text-ink-muted ${small ? "h-full w-full" : "h-[70%] w-[70%]"}`} />;
   }
   if (playerId && player.position !== "DST" && tries < 2) {
     return (

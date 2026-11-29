@@ -1,5 +1,6 @@
 "use client";
 
+import { PickFaceIcon } from "@/components/ui/Icon";
 import { createContext, useEffect, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
 import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
@@ -352,8 +353,8 @@ function PieceFace({
   const face = (reflected: boolean) => (
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
       {pick ? (
-        <span className="absolute inset-x-[12%] bottom-[4%] flex aspect-square items-center justify-center rounded-full border-2 border-ink-muted font-bold text-ink-secondary" style={{ fontSize: Math.max(7, w * 0.22) }}>
-          PICK
+        <span className="absolute inset-x-[12%] bottom-[4%] block aspect-square overflow-hidden rounded-full border-2 border-ink-muted text-ink-secondary">
+          <PickFaceIcon />
         </span>
       ) : (
         <>

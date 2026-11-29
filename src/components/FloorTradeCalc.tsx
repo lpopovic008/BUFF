@@ -1,5 +1,6 @@
 "use client";
 
+import { PickFaceIcon } from "@/components/ui/Icon";
 import { createContext, useEffect, useState } from "react";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
@@ -58,7 +59,7 @@ function Rising({ children }: { children: React.ReactNode }) {
  * middle, and each next one beside the one before and a step further back, out toward the side, so the two fan out
  * from the front of the floor. Three or more: each a group of its own across the front, its most valuable piece in
  * front and the rest a step back and out each, to either side by turns, and each piece's tag saying whose it goes to. Each a
- * face (a disc, for a pick) over its name (a player's last) and value; each side named at its front.
+ * face (for a pick, a person in outline) over its name (a player's last) and value; each side named at its front.
  * `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at screen y `bottom`.
  */
 export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width: number; height: number; share: number; bottom: number } }) {
@@ -143,8 +144,8 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
                   <div className="flex flex-col items-center gap-0.5">
                     <span className="block overflow-hidden rounded-full border-2 bg-page" style={{ width: size, height: size, borderColor: ring }}>
                       {pick ? (
-                        <span className="flex h-full w-full items-center justify-center font-bold text-ink-secondary" style={{ fontSize: Math.max(8, size * 0.28) }}>
-                          PICK
+                        <span className="block h-full w-full text-ink-secondary">
+                          <PickFaceIcon />
                         </span>
                       ) : (
                         <PlayerHeadshot playerId={piece.id} size={Math.round(size)} />
