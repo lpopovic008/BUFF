@@ -320,7 +320,7 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
   return (
     <li
       data-play={`${game.id}-${play.id}`}
-      className={`relative flex flex-col gap-1 py-2 pr-1 ${
+      className={`relative flex flex-col gap-1 py-3 pr-1 ${
         spotlit ? "bg-[color-mix(in_srgb,var(--ink-primary)_8%,var(--surface-raised))] outline outline-1 -outline-offset-1 outline-ink-primary" : ""
       }`}
       style={{
@@ -372,7 +372,7 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
       {/* The people in it: with simple descriptions, whoever did something; in full, everyone when the play put points
           on the board for someone, and no one otherwise — a play worth nothing being its line and description. */}
       {shown.length > 0 ? (
-        <ul className="flex flex-col gap-0.5">
+        <ul className="flex flex-col gap-1.5">
           {shown.map((line) => (
             <PlayerLine
               key={line.key}
