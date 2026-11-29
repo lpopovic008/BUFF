@@ -860,7 +860,8 @@ export default function DashboardPage() {
           inert={!redZoneUp}
           // Cut off at the line it comes up out of; its top moving up a step at a time as it's stretched — up to the
           // ticker only once the starters list (on a phone) has sunk out of its way.
-          className={`fixed z-[5] overflow-hidden ${redZoneDragging ? "" : "transition-[top] duration-500 ease-out"} ${
+          // (Over the horizon's line, see FloorGrid, as something standing up out of the floor in front of it is.)
+          className={`fixed z-[6] overflow-hidden ${redZoneDragging ? "" : "transition-[top] duration-500 ease-out"} ${
             // From tablet width up, a column at the screen's left, as wide as the starters list at its right.
             desktop ? "left-4 w-64 lg:w-72" : "inset-x-0"
           } ${redZoneFull && !desktop && !redZoneDragging ? "delay-500" : ""}`}

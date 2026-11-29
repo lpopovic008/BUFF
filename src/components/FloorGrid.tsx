@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { FLOOR_TILT, floorDepth, floorY, gridColumns, gridRows, HOME_CAMERA, HORIZON_SHARE } from "@/lib/grid-room";
 import type { FloorCameraStore } from "@/lib/floor-camera";
 import type { FloorTiltStore } from "@/lib/floor-tilt";
@@ -127,15 +128,7 @@ export function FloorGrid({
                 return <stop key={i} offset={(y - horizon) / (view.height - horizon)} stopColor="var(--ink-primary)" stopOpacity={LINE_OPACITY * opacity} />;
               })}
             </linearGradient>
-            {/* In the screen's px: a straight line's own box has no height for a gradient to fill. */}
-            <linearGradient id="floor-grid-horizon" gradientUnits="userSpaceOnUse" x1="0" x2={view.width} y1="0" y2="0">
-              <stop offset="0" stopColor="var(--ink-primary)" stopOpacity="0" />
-              <stop offset="0.2" stopColor="var(--ink-primary)" stopOpacity={HORIZON_OPACITY} />
-              <stop offset="0.8" stopColor="var(--ink-primary)" stopOpacity={HORIZON_OPACITY} />
-              <stop offset="1" stopColor="var(--ink-primary)" stopOpacity="0" />
-            </linearGradient>
           </defs>
-          <line x1={0} x2={view.width} y1={horizonY} y2={horizonY} stroke="url(#floor-grid-horizon)" strokeWidth={horizonWire} />
           {/* Faded away while something else lines the floor (a play's field, see FloorPlay) — the horizon kept. */}
           <path
             d={d}
@@ -144,6 +137,22 @@ export function FloorGrid({
             fill="none"
             className={`transition-opacity duration-300 ${hidden ? "opacity-0" : ""}`}
           />
+          {/* The horizon over everything on the back wall (its columns, the write-ups — whatever runs down to it), as
+              its own layer over the page: the room behind can't be over anything. Under what stands up out of the floor
+              in front of it (the Red Zone, the floor's own panels), and the header. Faded out at either side. */}
+          {createPortal(
+            <div
+              aria-hidden
+              className="pointer-events-none fixed inset-x-0 z-[5]"
+              style={{
+                top: horizonY - horizonWire / 2,
+                height: horizonWire,
+                visibility: away ? "hidden" : undefined,
+                background: `linear-gradient(to right, transparent, color-mix(in srgb, var(--ink-primary) ${HORIZON_OPACITY * 100}%, transparent) 20%, color-mix(in srgb, var(--ink-primary) ${HORIZON_OPACITY * 100}%, transparent) 80%, transparent)`,
+              }}
+            />,
+            document.body
+          )}
         </>
       ) : null}
     </svg>
