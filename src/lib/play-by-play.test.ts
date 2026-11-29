@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanPlayText, downAndDistance, playAction, playTextActors, FeedCandidate, GamePlay, isBigPlay, parseSummaryPlays, playersInPlay, playTextNamePattern, yardLineLabel } from "./play-by-play";
-import { noteScoreboardSnap, playFromLastPlay, runningClock } from "./play-by-play";
+import { isSamePlay, noteScoreboardSnap, playFromLastPlay, runningClock } from "./play-by-play";
 
 function play(over: Partial<GamePlay>): GamePlay {
   return {
@@ -217,4 +217,13 @@ test("a scoreboard-only play gets the snap the scoreboard showed just before it:
   // A play turning up before any snap was seen still reads the game's time now.
   const first = playFromLastPlay("g10", { ...last, id: "C" }, 0, runningClock("2:00 - OT"));
   assert.deepEqual([first.period, first.clock, first.downDistance], [5, "2:00", null]);
+});
+
+test("isSamePlay knows the scoreboard's own wording of a score, and no other play", () => {
+  const td = play({ id: "401", type: "Passing Touchdown", scoring: true, yards: 19, offense: "BUF", text: "(Shotgun) J.Allen pass short right to D.Kincaid for 19 yards, TOUCHDOWN. T.Bass extra point is GOOD." });
+  const short = play({ id: "9401", type: "Passing Touchdown", scoring: true, offense: "BUF", text: "D.Kincaid 19 yard pass from J.Allen, TOUCHDOWN" });
+  assert.equal(isSamePlay(td, short), true);
+  // Another score by the same two, for other yards; and a catch that wasn't a score.
+  assert.equal(isSamePlay({ ...td, id: "402", yards: 7, text: "J.Allen pass short right to D.Kincaid for 7 yards, TOUCHDOWN." }, short), false);
+  assert.equal(isSamePlay({ ...td, id: "403", scoring: false, text: "J.Allen pass short right to D.Kincaid for 19 yards." }, short), false);
 });

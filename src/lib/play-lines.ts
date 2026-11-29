@@ -296,7 +296,8 @@ export const OFFICIAL_LAG_MS = 3 * 60_000;
  * overturned or changed after it came in doesn't throw his line off for the rest of the game. Plays from at least
  * `OFFICIAL_LAG_MS` ago (by ESPN's time for them, or `seenAt`) are Sleeper's to have counted: where its line says
  * otherwise than they add up to, the difference is made up from the latest of them on — every line of his from there
- * carrying it, its points worked out again — and the plays since go on top. Lines are changed in place; `plays` in
+ * carrying it, its points worked out again — and the plays since go on top. (Where Sleeper's already counted some of
+ * those since, from the latest it matches.) Lines are changed in place; `plays` in
  * game order.
  */
 export function checkAgainstOfficial(
@@ -322,14 +323,26 @@ export function checkAgainstOfficial(
   for (const [playerId, { lines: his, counted }] of byPlayer) {
     if (counted < 0) continue;
     const theirs = official[playerId];
-    const ours = his[counted].stats!;
-    const off: Record<string, number> = {};
-    for (const key of CHECKED_STATS) {
-      const d = Math.round(((theirs[key] ?? 0) - (ours[key] ?? 0)) * 100) / 100;
-      if (d !== 0) off[key] = d;
+    const offFrom = (i: number) => {
+      const ours = his[i].stats!;
+      const off: Record<string, number> = {};
+      for (const key of CHECKED_STATS) {
+        const d = Math.round(((theirs[key] ?? 0) - (ours[key] ?? 0)) * 100) / 100;
+        if (d !== 0) off[key] = d;
+      }
+      return off;
+    };
+    const size = (off: Record<string, number>) => Object.values(off).reduce((sum, d) => sum + Math.abs(d), 0);
+    // Sleeper's may have counted plays since, too: made up from the latest line of his it's nearest — the one it's
+    // caught up to — so a play it's already counted isn't counted again on top of it.
+    let from = counted;
+    let off = offFrom(counted);
+    for (let i = counted + 1; i < his.length; i++) {
+      const next = offFrom(i);
+      if (size(next) <= size(off)) [from, off] = [i, next];
     }
     if (Object.keys(off).length === 0) continue;
-    for (const line of his.slice(counted)) {
+    for (const line of his.slice(from)) {
       const fixed: PlayStats = { ...line.stats };
       for (const [key, d] of Object.entries(off)) fixed[key] = Math.max(0, (fixed[key] ?? 0) + d);
       line.stats = fixed;

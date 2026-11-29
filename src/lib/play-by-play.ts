@@ -313,6 +313,21 @@ export function playTextActors(play: GamePlay): { label: string; candidate: Feed
   return out;
 }
 
+/**
+ * Whether `play` (from the play-by-play) is the one the scoreboard's latest play, `last`, stands for — the same id or
+ * line, or, the scoreboard putting a score its own shorter way ("J.Waddle 20 yard pass from T.Tagovailoa" for "...
+ * pass short right to J.Waddle for 20 yards, TOUCHDOWN"), a score with everyone it names in it, for as many yards.
+ */
+export function isSamePlay(play: GamePlay, last: GamePlay): boolean {
+  if (play.id === last.id || play.text === last.text) return true;
+  if (!last.scoring || !play.scoring) return false;
+  const names = new Set(playTextActors(play).map((a) => a.label));
+  const theirs = playTextActors(last).map((a) => a.label);
+  if (theirs.length === 0 || !theirs.every((label) => names.has(label))) return false;
+  const yards = /(-?\d+) yards?\b/i.exec(playAction(last.text));
+  return !yards || Number(yards[1]) === play.yards || new RegExp(`for ${yards[1]} yards?\\b`, "i").test(play.text);
+}
+
 /** A play's "big play" marks, for the feed's filter and badges. */
 export function isBigPlay(play: GamePlay): boolean {
   return play.scoring || play.turnover || play.yards >= 20 || play.redZone;

@@ -107,6 +107,12 @@ export function statsForPlay(play: GamePlay, player: FeedCandidate): PlayStats {
   const twoPt = split >= 0 ? text.slice(split) : "";
 
   const offenseTd = /TOUCHDOWN/.test(main) && !play.turnover;
+  // The scoreboard's own shorthand for a scoring catch, catcher first — "J.Waddle 20 yard pass from T.Tagovailoa" —
+  // and for a scoring run, "J.Cook 3 yard run": only ever a touchdown's.
+  const shortTd = (offenseTd || play.scoring) && !play.turnover;
+  const caughtShort = new RegExp(`^${name} (\\d+) yard pass from `).exec(main.trim());
+  const thrownShort = new RegExp(`(\\d+) yard pass from ${name}`).exec(main);
+  const ranShort = new RegExp(`^${name} (\\d+) yard run`).exec(main.trim());
 
   // Kicking.
   const fg = new RegExp(`${name} (\\d+) yard field goal is (GOOD|No Good|BLOCKED)`, "i").exec(main);
@@ -140,6 +146,13 @@ export function statsForPlay(play: GamePlay, player: FeedCandidate): PlayStats {
       if (offenseTd) add(stats, "pass_td");
       bonusStats(stats, "pass", yards, offenseTd, firstDown(play, yards, offenseTd));
     }
+  } else if (thrownShort) {
+    const yards = Number(thrownShort[1]);
+    add(stats, "pass_att");
+    add(stats, "pass_cmp");
+    add(stats, "pass_yd", yards);
+    if (shortTd) add(stats, "pass_td");
+    bonusStats(stats, "pass", yards, shortTd, firstDown(play, yards, shortTd));
   }
 
   // Targets: thrown to, caught or not — or picked off on the way.
@@ -153,16 +166,25 @@ export function statsForPlay(play: GamePlay, player: FeedCandidate): PlayStats {
     add(stats, "rec_yd", yards);
     if (offenseTd) add(stats, "rec_td");
     bonusStats(stats, "rec", yards, offenseTd, firstDown(play, yards, offenseTd));
+  } else if (caughtShort) {
+    const yards = Number(caughtShort[1]);
+    add(stats, "rec_tgt");
+    add(stats, "rec");
+    add(stats, "rec_yd", yards);
+    if (shortTd) add(stats, "rec_td");
+    bonusStats(stats, "rec", yards, shortTd, firstDown(play, yards, shortTd));
   }
 
-  // Running: the line opens with the runner, doing anything but passing, being sacked or kicking.
-  const run = new RegExp(`^${name} (?!pass|sacked|kicks|punts|\\d+ yard field goal|extra point|spiked)`).exec(main.trim());
+  // Running: the line opens with the runner, doing anything but passing, being sacked or kicking — or catching, in the
+  // scoreboard's shorthand.
+  const run = new RegExp(`^${name} (?!pass|sacked|kicks|punts|\\d+ yard field goal|\\d+ yard pass from|extra point|spiked)`).exec(main.trim());
   if (run && !pass) {
     add(stats, "rush_att");
-    const yards = yardsAfter(main.trim(), 0) ?? play.yards;
+    const yards = yardsAfter(main.trim(), 0) ?? (ranShort ? Number(ranShort[1]) : play.yards);
+    const td = ranShort ? shortTd : offenseTd;
     add(stats, "rush_yd", yards);
-    if (offenseTd) add(stats, "rush_td");
-    bonusStats(stats, "rush", yards, offenseTd, firstDown(play, yards, offenseTd));
+    if (td) add(stats, "rush_td");
+    bonusStats(stats, "rush", yards, td, firstDown(play, yards, td));
   }
 
   // Sacked: the passer, dropped before he threw.

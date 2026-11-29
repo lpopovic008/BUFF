@@ -265,3 +265,19 @@ test("a player's running line is kept to Sleeper's official one once it's had ti
   // What a play itself did is left alone.
   assert.equal(kincaidLine("c").did!.rec_yd, 10);
 });
+
+test("a play Sleeper's official line has already counted isn't counted again on top of it", () => {
+  const now = 10 * 60_000 + OFFICIAL_LAG_MS;
+  const plays = [
+    play({ id: "a", sequence: 1, at: 60_000, type: "Pass Reception", text: "J.Allen pass short left to D.Kincaid to BUF 37 for 12 yards (J.Phillips)." }),
+    // New, but Sleeper's already got it.
+    play({ id: "b", sequence: 2, at: now - 30_000, type: "Passing Touchdown", scoring: true, text: "J.Allen pass short right to D.Kincaid for 19 yards, TOUCHDOWN. T.Bass extra point is GOOD." }),
+  ];
+  const lines = linesForPlays(plays, ["BUF", "MIA"], pool);
+  const kincaidLine = (id: string) => lines.get(id)!.find((l) => l.name === "Dalton Kincaid")!;
+  checkAgainstOfficial(plays, lines, { [kincaid.playerId]: { rec: 2, rec_tgt: 2, rec_yd: 31, rec_td: 1 } }, now, () => 0);
+  assert.equal(kincaidLine("b").stats!.rec, 2);
+  assert.equal(kincaidLine("b").stats!.rec_yd, 31);
+  assert.equal(kincaidLine("b").stats!.rec_td, 1);
+  assert.equal(kincaidLine("b").total, 2 + 3.1 + 6);
+});

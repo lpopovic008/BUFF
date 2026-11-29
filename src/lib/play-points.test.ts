@@ -107,3 +107,23 @@ test("linemen reporting in as eligible aren't credited with the play", () => {
   assert.deepEqual(statsForPlay(play(text), who("Larry Borom", "OL")), {});
   assert.equal(statsForPlay(play(text), who("Jake Bates", "K")).fgm, 1);
 });
+
+test("the scoreboard's shorthand for a scoring catch: a catch for the receiver, a completion for the passer, no run", () => {
+  const kincaid = who("Dalton Kincaid", "TE");
+  const p = play("D.Kincaid 19 yard pass from J.Allen, TOUCHDOWN", { scoring: true });
+  const caught = statsForPlay(p, kincaid);
+  assert.equal(caught.rush_att ?? 0, 0);
+  assert.equal(caught.rec, 1);
+  assert.equal(caught.rec_yd, 19);
+  assert.equal(caught.rec_td, 1);
+  assert.equal(pprPointsForPlay(p, kincaid), 1 + 1.9 + 6);
+  const thrown = statsForPlay(p, allen);
+  assert.equal(thrown.pass_cmp, 1);
+  assert.equal(thrown.pass_yd, 19);
+  assert.equal(thrown.pass_td, 1);
+  // Its scoring run: the yards it names, and the touchdown.
+  const run = statsForPlay(play("J.Cook 3 yard run", { scoring: true }), cook);
+  assert.equal(run.rush_att, 1);
+  assert.equal(run.rush_yd, 3);
+  assert.equal(run.rush_td, 1);
+});

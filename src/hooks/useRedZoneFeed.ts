@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GameStarters, GroupedStarter } from "@/lib/my-starters";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { LIVE_TTL_SECONDS } from "@/lib/live-clock";
-import { FeedCandidate, GamePlay, getGamePlays, noteScoreboardSnap, playFirstSeenAt, playFromLastPlay, playersInPlay, runningClock } from "@/lib/play-by-play";
+import { FeedCandidate, GamePlay, getGamePlays, isSamePlay, noteScoreboardSnap, playFirstSeenAt, playFromLastPlay, playersInPlay, runningClock } from "@/lib/play-by-play";
 import { checkAgainstOfficial, LinePlayer, linesForPlays, PlayLine } from "@/lib/play-lines";
 
 /** A play — with whichever of your starters were part of it (none, in the all-plays view, for most) — and everyone in it, a line each. */
@@ -37,6 +37,8 @@ export interface RedZoneFeed {
 // play that one of your starters was in, or a score — and otherwise at most
 // this often, so the plays in between still fill in.
 const BACKFILL_MS = 60_000;
+/** How many of the play-by-play's latest plays the scoreboard's latest is looked for among, worded its own way. */
+const SAME_PLAY_REACH = 4;
 
 function candidatesOf(players: GroupedStarter[]): FeedCandidate[] {
   return players.map((p) => ({ playerId: p.playerId, name: p.name, position: p.position, team: p.team }));
@@ -61,7 +63,9 @@ export function withScoreboardPlay(game: NFLGame, plays: GamePlay[]): GamePlay[]
   const last = live?.lastPlay;
   if (!last) return plays;
   const synthetic = playFromLastPlay(game.id, last, playFirstSeenAt(last.id), now);
-  return plays.some((p) => p.id === synthetic.id || p.text === synthetic.text) ? plays : [...plays, synthetic];
+  // Caught up to: the same play, though the scoreboard may word a score its own way (see isSamePlay) — among the last
+  // few, a score's try and the kickoff after it maybe in by then too.
+  return plays.slice(-SAME_PLAY_REACH).some((p) => isSamePlay(p, synthetic)) || plays.some((p) => p.id === synthetic.id) ? plays : [...plays, synthetic];
 }
 
 /**
