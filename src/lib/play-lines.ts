@@ -3,7 +3,7 @@
 // earned them, and how their game is going.
 
 import { FeedCandidate, GamePlay, playTextActors } from "./play-by-play";
-import { PlayStats, pprPoints, scoreStats, statsForPlay } from "./play-points";
+import { PlayStats, pprPoints, PPR_SCORING, scoreStats, statsForPlay } from "./play-points";
 
 /** A player a play's names can be matched to. */
 export interface LinePlayer {
@@ -33,6 +33,8 @@ export interface PlayLine {
   stats: PlayStats | null;
   /** What they did on this play alone (null alongside a null delta) — see playAction. */
   did: PlayStats | null;
+  /** A defense's: the points it had allowed before this play, where the score's known (its bracket before the play). */
+  allowedBefore?: number;
 }
 
 const SUFFIXES = new Set(["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"]);
@@ -92,7 +94,11 @@ export function linesForPlays(
   const [home, away] = teams;
   let score: GamePlay["score"];
   const out = new Map<string, PlayLine[]>();
+  // What the other side had scored, home's or away's, as of a score.
+  const allowedBy = (defense: string, at: GamePlay["score"]) =>
+    at ? (defense === home ? at.away : defense === away ? at.home : undefined) : undefined;
   for (const play of plays) {
+    const scoreBefore = score;
     score = play.score ?? score;
     const lines: PlayLine[] = [];
     const seen = new Set<string>();
@@ -127,21 +133,25 @@ export function linesForPlays(
     if (defense) {
       const playStats = statsForPlay(play, { playerId: defense, name: `${defense} D/ST`, position: "DEF", team: defense });
       const stats = addUp(defense, playStats);
-      const delta = pprPoints(playStats);
-      if (delta !== 0 || keepDefenses.has(defense)) {
-        const allowed = score ? (defense === home ? score.away : defense === away ? score.home : undefined) : undefined;
-        lines.push({
+      if (pprPoints(playStats) !== 0 || keepDefenses.has(defense)) {
+        const allowed = allowedBy(defense, score);
+        const line: PlayLine = {
           key: defense,
           playerId: defense,
           name: `${defense} D/ST`,
           label: null,
           position: "DEF",
           team: defense,
-          delta,
-          total: pprPoints(stats),
+          delta: null,
+          total: null,
           stats: allowed === undefined ? stats : { ...stats, pts_allow: allowed },
           did: playStats,
-        });
+          // Before the first score's known, none allowed yet.
+          ...(allowed === undefined ? {} : { allowedBefore: allowedBy(defense, scoreBefore) ?? 0 }),
+        };
+        // Its points as the starters list has them: what it's done, and the bracket of what it's allowed.
+        Object.assign(line, defensePoints(line, PPR_SCORING));
+        lines.push(line);
       }
     }
     out.set(play.id, lines);
@@ -150,12 +160,26 @@ export function linesForPlays(
 }
 
 /**
+ * A defense's points through a play under `scoring`: what it's done (sacks, takeaways, scores) and the bracket of the
+ * points it's allowed — and what the play added, the bracket moving with a score against it among it.
+ */
+function defensePoints(line: PlayLine, scoring: Record<string, number>): { delta: number | null; total: number | null } {
+  if (!line.stats || !line.did) return { delta: line.delta, total: line.total };
+  const total = scoreStats(line.stats, scoring, "DEF");
+  const before: PlayStats = { ...line.stats };
+  for (const [key, value] of Object.entries(line.did)) before[key] = (before[key] ?? 0) - value;
+  if (line.allowedBefore !== undefined) before.pts_allow = line.allowedBefore;
+  return { delta: Math.round((total - scoreStats(before, scoring, "DEF")) * 100) / 100, total };
+}
+
+/**
  * A line's points under a league's own scoring (see scoreStats): its game total through the play, and what the
  * play added — worked out from ESPN's play-by-play alone, the same way the player graphs score it. Standard PPR (the
- * line's own) without a league's scoring, and for a defense, whose points hang on what it's allowed.
+ * line's own) without a league's scoring. A defense's with the bracket of the points it's allowed (see defensePoints).
  */
 export function linePoints(line: PlayLine, scoring?: Record<string, number>): { delta: number | null; total: number | null } {
-  if (!scoring || !line.stats || !line.did || line.position === "DEF") return { delta: line.delta, total: line.total };
+  if (!scoring || !line.stats || !line.did) return { delta: line.delta, total: line.total };
+  if (line.position === "DEF") return defensePoints(line, scoring);
   const before: PlayStats = { ...line.stats };
   for (const [key, value] of Object.entries(line.did)) before[key] = (before[key] ?? 0) - value;
   const total = scoreStats(line.stats, scoring, line.position);

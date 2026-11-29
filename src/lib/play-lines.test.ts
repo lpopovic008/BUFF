@@ -169,7 +169,13 @@ test("a defense's stat line counts its takeaways and the points allowed so far",
   assert.equal(statLine("DEF", def("a").stats!), "1 SCK · 3 PA");
   // A play without a score keeps the last one known.
   assert.equal(statLine("DEF", def("b").stats!), "1 SCK · 1 INT · 3 PA");
-  assert.equal(def("b").total, 3);
+  // A sack and an interception (1 + 2), and 3 allowed — 1 to 6, 7 more.
+  assert.equal(def("b").total, 10);
+  assert.equal(def("b").delta, 2);
+  // The sack's play had the 3 against it on the board too: +1, and the shutout's 10 down to 7.
+  assert.equal(def("a").delta, -2);
+  // A league's own scoring, its brackets its own.
+  assert.deepEqual(linePoints(def("b"), { sack: 1, int: 2, pts_allow_0: 5, pts_allow_1_6: 4 }), { delta: 2, total: 7 });
 });
 
 test("playAction says what someone did on the play", () => {
