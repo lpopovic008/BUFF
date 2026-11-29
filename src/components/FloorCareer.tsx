@@ -117,6 +117,8 @@ export interface FloorBar {
   noteClassName?: string;
   /** Read out for it, as a button. */
   label: string;
+  /** A picture marking it on the floor in front of it (a team's logo) — `bare` bars, in place of their name. */
+  logo?: string | null;
 }
 
 /**
@@ -136,6 +138,7 @@ export function FloorBars({
   slotMin = SLOT_MIN_PX,
   most = MOST_SEASONS,
   reserve = 18,
+  bare = false,
 }: {
   bars: FloorBar[];
   room: { width: number; height: number };
@@ -146,6 +149,8 @@ export function FloorBars({
   slotMin?: number;
   most?: number;
   reserve?: number;
+  /** Marked only by their pictures in front of them (see FloorBar's `logo`): no values over them, no names. */
+  bare?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
   const { width: W, height: H } = room;
@@ -153,8 +158,10 @@ export function FloorBars({
   const first = all.length - n;
   const shown = all.slice(first);
   const narrow = box.width / n < 34;
-  // Their foot on the floor, with room in front for the names and notes; their tops up to under the values.
-  const LABELS = narrow && !shown.some((b) => b.note) ? 14 : 26;
+  // Bare: each one's picture in front of it, as big as its slot allows.
+  const logoR = Math.max(6, Math.min(12, (box.width / n) * 0.32));
+  // Their foot on the floor, with room in front for the names and notes (or pictures); their tops up to under the values.
+  const LABELS = bare ? 2 * logoR + 8 : narrow && !shown.some((b) => b.note) ? 14 : 26;
   const yBase = box.top + box.height - LABELS;
   const dFront = floorDepth(yBase, H);
   const dBack = Math.max(0, dFront - BAR_DEPTH);
@@ -171,7 +178,7 @@ export function FloorBars({
   const yF = yBase - box.top;
   const yB = yBack - box.top;
   // As tall as leaves the tallest's value (over its top's far edge too) clear of what's kept across the top.
-  const clear = reserve + 14;
+  const clear = bare ? 8 : reserve + 14;
   const tallest = Math.max(4, Math.min(yF - clear, (yB - clear) / (sB / sF)));
   const bars = shown.map((bar, i) => {
     const mid = across - span / 2 + slot * (i + 0.5);
@@ -267,6 +274,31 @@ export function FloorBars({
               strokeDasharray="3 3"
               className="opacity-0 group-focus-visible:opacity-100"
             />
+            {bare ? (
+              // Its picture on the floor in front of it, round — its initial, with none.
+              <g className="floor-bar-label" style={{ animationDelay: `${FLOOR_RISE_MS * 0.6 + k * 70 + 450}ms` }}>
+                <clipPath id={`${id}-logo${b.i}`}>
+                  <circle cx={b.cx} cy={yF + 5 + logoR} r={logoR} />
+                </clipPath>
+                <circle cx={b.cx} cy={yF + 5 + logoR} r={logoR} fill="var(--page)" stroke="var(--ink-secondary)" strokeOpacity={0.5} />
+                {b.bar.logo ? (
+                  <image
+                    href={b.bar.logo}
+                    x={b.cx - logoR}
+                    y={yF + 5}
+                    width={2 * logoR}
+                    height={2 * logoR}
+                    preserveAspectRatio="xMidYMid slice"
+                    clipPath={`url(#${id}-logo${b.i})`}
+                  />
+                ) : (
+                  <text x={b.cx} y={yF + 5 + logoR} textAnchor="middle" dominantBaseline="central" className="fill-[var(--ink-secondary)] font-bold" style={{ fontSize: logoR }}>
+                    {b.bar.label.charAt(0).toUpperCase()}
+                  </text>
+                )}
+              </g>
+            ) : null}
+            {bare ? null : (
             <text
               x={b.cx}
               y={b.labelY}
@@ -277,10 +309,13 @@ export function FloorBars({
               {b.bar.value === best && b.bar.value > 0 ? "★" : ""}
               {narrow && b.bar.value >= 10 ? String(Math.round(b.bar.value)) : barPoints(b.bar.value)}
             </text>
+            )}
+            {bare ? null : (
             <text x={b.cx} y={yF + 11} textAnchor="middle" className={lit ? "fill-[var(--ink-primary)] font-bold" : "fill-[var(--ink-muted)] font-semibold"} style={{ fontSize: "0.5625rem" }}>
               {b.bar.foot}
             </text>
-            {LABELS > 14 && b.bar.note ? (
+            )}
+            {!bare && LABELS > 14 && b.bar.note ? (
               <text x={b.cx} y={yF + 22} textAnchor="middle" className={`fill-current font-bold ${b.bar.noteClassName ?? "text-ink-secondary"}`} style={{ fontSize: "0.5625rem" }}>
                 {b.bar.note}
               </text>

@@ -19,6 +19,8 @@ import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
 import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, FloorButtonSwiper, floorButtonRow, FrontPanel } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
+import { FloorBar, FloorBars } from "@/components/FloorCareer";
+import { useLeagueTeams } from "@/hooks/useLeagueTeams";
 import type { ResolvedMatchupGame } from "@/hooks/useLeagueMatchupCarousel";
 import { weighProjection } from "@/lib/sleeper";
 import { useConfig } from "@/hooks/useConfig";
@@ -702,6 +704,24 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   const { leagueId, standings, owners, myRosterId, carousel, allTime, providers } = useLeagueRoom(rooms[index], week, userId);
   // The matchup whose lineups are in the middle: yours, until another's picked — in that league, that week.
   const [picked, setPicked] = useState<{ leagueId: string; week: number | null; id: number } | null>(null);
+  // Every team's score this week as a bar on the floor, highest first, each marked by its logo — tapped, its matchup's
+  // lineups shown.
+  const leagueTeams = useLeagueTeams(leagueId);
+  const scoreBars = useMemo<{ bars: FloorBar[]; matchupOf: number[] }>(() => {
+    const logos = new Map((leagueTeams ?? []).map((t) => [t.rosterId, t.avatar]));
+    const teams = (carousel?.leagueId === leagueId ? carousel.games : []).flatMap((g) => g.teams.map((t) => ({ team: t, matchupId: g.matchupId })));
+    teams.sort((a, b) => b.team.points - a.team.points);
+    return {
+      bars: teams.map(({ team }) => ({
+        key: String(team.rosterId),
+        value: team.points,
+        foot: "",
+        label: `${team.teamName}: ${team.points.toFixed(2)} — show its matchup`,
+        logo: logos.get(team.rosterId) ?? null,
+      })),
+      matchupOf: teams.map(({ matchupId }) => matchupId),
+    };
+  }, [carousel, leagueId, leagueTeams]);
   const games = carousel?.games ?? [];
   const chosen = picked && picked.leagueId === leagueId && picked.week === week ? games.find((g) => g.matchupId === picked.id) : undefined;
   const shownGame = chosen ?? games.find((g) => g.teams.some((t) => t.rosterId === myRosterId)) ?? games[0];
@@ -921,6 +941,27 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
                 matchupId={shownGame?.matchupId}
               />
             </>
+          ) : null}
+          {/* Every team's score on the floor in front of the lineups (see scoreBars) — out of the way of whatever else
+              has the floor (the payouts, a player's card). */}
+          {middleBox && !fullStage && scoreBars.bars.length > 0 ? (
+            <div
+              data-floor-ui
+              className="fixed z-[4] animate-[fade-in_0.3s_ease-out]"
+              style={{ top: room.height * lineupShare + PANEL_GAP_PX, height: Math.max(0, room.height - 12 - room.height * lineupShare - PANEL_GAP_PX), left: middleBox.left, width: middleBox.width }}
+            >
+              <FloorBars
+                bars={scoreBars.bars}
+                label="Every team's score this week"
+                room={room}
+                box={{ left: middleBox.left, top: room.height * lineupShare + PANEL_GAP_PX, width: middleBox.width, height: Math.max(0, room.height - 12 - room.height * lineupShare - PANEL_GAP_PX) }}
+                picked={-1}
+                onPick={(i) => setPicked({ leagueId, week, id: scoreBars.matchupOf[i] })}
+                most={scoreBars.bars.length}
+                slotMin={22}
+                bare
+              />
+            </div>
           ) : null}
           {middleBox ? (
             <PayoutStage
