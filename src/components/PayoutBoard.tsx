@@ -492,7 +492,8 @@ export function PayoutBoard({
   const amountsShown = 1 - clamp01((stack - 0.3) / 0.1);
   const weeksShown = clamp01((stack - 0.4) / 0.1);
   const onTop = (text: string, room: number) => Math.min(CUBE_FONT, (room - 2 * FACE_PAD) / textWidth(text, 1));
-  // A cube's words: on its top in a box of its own; on the floor, upright across its front face.
+  // A cube's words on its top: in a box of its own, facing you; on the floor, lying flat on it, foreshortened as the
+  // top is — no deeper than the top leaves room for.
   const onCube = (
     p: { x: number; y: number; d: number },
     bottom: number,
@@ -502,9 +503,14 @@ export function PayoutBoard({
     props: React.SVGProps<SVGTextElement>
   ) => {
     if (!onFloor) return label(p.x, p.y, bottom + h, text, size, props);
-    // As big as the face leaves room for, centred up it (label scales both by FLOOR_TEXT).
-    const shown = Math.min(size, h * 0.62);
-    return label(p.x, p.y + p.d / 2, bottom, text, shown / FLOOR_TEXT, props, (h - shown * 0.72) / 2 / FLOOR_TEXT);
+    const [sx, sy, s] = project(p.x, p.y, bottom + h);
+    // How far down the screen a px back to front across the top shows here.
+    const across = Math.max(0.05, project(p.x, p.y + 1, bottom + h)[1] - sy);
+    return (
+      <text transform={`translate(${sx.toFixed(1)} ${sy.toFixed(1)}) scale(${s.toFixed(4)} ${across.toFixed(4)})`} x={0} y={0} fontSize={Math.min(size, p.d * 0.62)} dominantBaseline="central" {...props}>
+        {text}
+      </text>
+    );
   };
   const standing = rows.map((r, i) => {
     const order = [...geometry[i].pieces].sort((a, b) => Math.abs(b.x - center) - Math.abs(a.x - center));

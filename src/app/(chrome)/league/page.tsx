@@ -733,16 +733,32 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   // (The lineups kept out of sight while a carried card's on its way, so they don't flash up between the two.)
   const carryPending = carry !== null;
   const fullStage = action === "payouts" || floorAway || cardUp || carryPending;
-  // While the payouts have the floor: how far down the back wall reaches over their board (see PayoutStage) — the side
-  // columns standing on down to it.
-  const [payoutWall, setPayoutWall] = useState<number | null>(null);
-  const columnsHeight = floorAway && payoutWall !== null ? `${payoutWall - 8}px` : `calc(var(--room-h, 100vh) * ${share} - ${OVER_HORIZON})`;
+  // While the payouts have the floor, as it swings up and back down: how far down the back wall shows (see
+  // PayoutStage) — the columns standing down to it, the lineups' under it hidden behind the floor — and how far the
+  // lineups have given way to what the payouts put in the middle of the wall. Set on the columns as it moves, every
+  // frame, rather than drawn anew each time.
+  const [wallBox, setWallBox] = useState<HTMLDivElement | null>(null);
+  const onPayoutWall = useCallback(
+    (wall: { foot: number; fade: number } | null) => {
+      if (!wallBox) return;
+      if (wall) {
+        wallBox.style.setProperty("--payout-foot", `${wall.foot - 8}px`);
+        wallBox.style.setProperty("--payout-fade", String(wall.fade));
+      } else {
+        wallBox.style.removeProperty("--payout-foot");
+        wallBox.style.removeProperty("--payout-fade");
+      }
+    },
+    [wallBox]
+  );
+  const columnsHeight = `var(--payout-foot, calc(var(--room-h, 100vh) * ${share} - ${OVER_HORIZON}))`;
   // The room's horizon where it's always been with the lineups up: just high enough over the columns' foot for the
   // floor to show a row of the floor's buttons (see floorButtonRow) — the floor as it was, with them up in the right-hand
   // column now. Up where the home page's is only while the payouts have the floor, or a player's card's up.
   const lineupShare = room && middleBox ? floorButtonRow(room.width, room.height, room.height - FOOT_PX, middleBox.width).share : HORIZON_SHARE;
-  // A player's card keeps the horizon where it is: his charts on the wall, who he is on the floor in front.
-  useShareFor(onShare, lineupShare, floorAway);
+  // A player's card keeps the horizon where it is: his charts on the wall, who he is on the floor in front. So do the
+  // payouts: they swing the floor up from it, and back down to it (see PayoutStage's `from`).
+  useShareFor(onShare, lineupShare, false);
   // The columns' contents drawn bigger as the middle one's wider than its lineups are made for — all three by as much,
   // so their text is the same size side to side (inside what each list moves, so its scrolling, and its reflection's
   // copy, go on as they were).
@@ -862,7 +878,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   return (
     <CareerStageContext.Provider value={cardStage}>
       {/* On the back wall, down to just over the horizon wherever it is — each column scrolling to what's below. */}
-      <div className="fixed inset-x-0 top-0 flex gap-4 px-4 transition-[height] duration-700 ease-out" style={{ height: columnsHeight }}>
+      <div ref={setWallBox} className={`fixed inset-x-0 top-0 flex gap-4 px-4 ${floorAway ? "" : "transition-[height] duration-700 ease-out"}`} style={{ height: columnsHeight }}>
         {/* Your leagues in a dropdown, picking the one shown, its matchups under it (with the write-ups up, the
             write-up's contents instead). With the payouts up, standing on down to where the wall meets their board. */}
         <div className="relative min-w-0" style={{ flex: `${SIDE_SHARE} 1 0%` }}>
@@ -885,9 +901,14 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
             buttons. Nothing, with the write-ups up over it. */}
         <div
           ref={setMiddle}
-          className={`relative min-w-0 self-start transition-opacity duration-300 ${fullStage ? "pointer-events-none opacity-0" : ""}`}
+          className={`relative min-w-0 self-start ${floorAway ? "pointer-events-none" : `transition-opacity duration-300 ${fullStage ? "pointer-events-none opacity-0" : ""}`}`}
           inert={fullStage}
-          style={{ flex: `${MIDDLE_SHARE} 1 0%`, height: `calc(var(--room-h, 100vh) * ${lineupShare})` }}
+          style={{
+            flex: `${MIDDLE_SHARE} 1 0%`,
+            height: `calc(var(--room-h, 100vh) * ${lineupShare})`,
+            // While the payouts have the floor: behind it under its horizon, giving way to theirs once it's looked down.
+            ...(floorAway ? { clipPath: "inset(0 0 calc(100% - var(--payout-foot, 100%)) 0)", opacity: "calc(1 - var(--payout-fade, 0))" } : {}),
+          }}
         >
           <div ref={setLineupColumn} data-scroll-list className={`${column} !pb-0`} style={columnPad}>
             <div>
@@ -1013,7 +1034,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
               atBottom
               onClose={close}
               onAway={onFloorAway}
-              onWallFoot={setPayoutWall}
+              onWall={onPayoutWall}
+              from={lineupShare}
             />
           ) : null}
         </>

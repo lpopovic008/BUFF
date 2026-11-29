@@ -26,9 +26,11 @@ const OPEN_MS = 3000;
 const CLOSE_MS = 1400;
 /** How far through coming in it's looked down — where it waits until the payouts have loaded. */
 const LOOKED = 0.4;
+/** How far through looking down (0 to 1) what's in the middle of the back wall starts to give way to the payouts'. */
+const WALL_FADE_FROM = 0.55;
 /** How far the floor's laid back from upright once it's looked down (the room's is FLOOR_TILT): angled well back,
  * not seen flat on. */
-const VIEW_TILT = 68;
+const VIEW_TILT = 60;
 /** The perspective once it's looked down, for the board's depth (board px) — no weaker than the least. */
 const PERSPECTIVE_PER_DEPTH = 1.5;
 const LEAST_PERSPECTIVE = 700;
@@ -126,7 +128,8 @@ export function PayoutStage({
   atBottom,
   onClose,
   onAway,
-  onWallFoot,
+  onWall,
+  from = HORIZON_SHARE,
 }: {
   open: boolean;
   leagueId: string;
@@ -139,9 +142,13 @@ export function PayoutStage({
   atBottom?: boolean;
   onClose: () => void;
   onAway: (away: boolean) => void;
-  /** Told how far down the back wall reaches over the board (screen y — the board's headings stand under it), for
-   * what else stands on the wall to come down to it — null once it's put away. */
-  onWallFoot?: (y: number | null) => void;
+  /** Told, as it moves, how far down the back wall shows (`foot`, screen y: over the floor's horizon, and once it's
+   * looked down, the board's headings standing up off it) for what else stands on the wall to come down to it, and how
+   * far what's in the middle of the wall's given way to what the payouts put there (`fade`, 0 to 1) — null once it's put
+   * away. */
+  onWall?: (wall: { foot: number; fade: number } | null) => void;
+  /** Where the room's horizon is to start from (and goes back to), as a share of its height. */
+  from?: number;
 }) {
   const { shown, plan, ledger, ready, onPlanChange } = usePayouts(leagueId, open);
 
@@ -183,7 +190,8 @@ export function PayoutStage({
       back={back}
       atBottom={atBottom}
       onClose={onClose}
-      onWallFoot={onWallFoot}
+      onWall={onWall}
+      from={from}
       currentWeek={currentWeek}
       data={shown && plan && ledger ? { season: shown, plan, ledger, onPlanChange } : null}
     />
@@ -199,7 +207,8 @@ function FloorPayouts({
   back,
   atBottom = false,
   onClose,
-  onWallFoot,
+  onWall,
+  from,
   currentWeek,
   data,
 }: {
@@ -211,7 +220,8 @@ function FloorPayouts({
   back?: boolean;
   atBottom?: boolean;
   onClose: () => void;
-  onWallFoot?: (y: number | null) => void;
+  onWall?: (wall: { foot: number; fade: number } | null) => void;
+  from: number;
   currentWeek: number | null;
   data: { season: LeagueSeason; plan: PayoutPlan; ledger: ReturnType<typeof computePlanLedger>; onPlanChange: (plan: PayoutPlan) => void } | null;
 }) {
@@ -289,15 +299,21 @@ function FloorPayouts({
   const deep = depth * zoom;
   const finalPose: Pose = { tilt: VIEW_TILT, P: finalP, hinge: highest };
   // How far down the wall reaches: to the top of the board's headings, standing up off the floor's horizon.
-  const wallFoot = data ? Math.round(finalPose.hinge - over * zoom * sin) : null;
-  useEffect(() => {
-    onWallFoot?.(open ? wallFoot : null);
-  }, [onWallFoot, wallFoot, open]);
-  useEffect(() => () => onWallFoot?.(null), [onWallFoot]);
-  const pose: Pose = { tilt: lerp(FLOOR_TILT, finalPose.tilt, look), P: lerp(PERSPECTIVE_PX, finalPose.P, look), hinge: lerp(RH * HORIZON_SHARE, finalPose.hinge, look) };
+  const pose: Pose = { tilt: lerp(FLOOR_TILT, finalPose.tilt, look), P: lerp(PERSPECTIVE_PX, finalPose.P, look), hinge: lerp(RH * from, finalPose.hinge, look) };
   // The floor runs back as far as its horizon, its hinge — the room's at the start. (On a phone, looked down, it stops
   // just over it, the board's headings standing over the floor's back.)
-  const clipTop = lerp(RH * HORIZON_SHARE, atBottom ? finalPose.hinge : finalPose.hinge - OVER_HINGE, look);
+  const clipTop = lerp(RH * from, atBottom ? finalPose.hinge : finalPose.hinge - OVER_HINGE, look);
+  // What's on the back wall shows down to the floor's horizon as it swings up and back down — covered as it rises in
+  // front of it, and uncovered again as it drops back — less, once it's looked down, the room the board's headings
+  // stand in over it. What's in the middle of the wall gives way to the payouts' own as it comes to look down, and
+  // comes back as it starts to look up again, before the horizon's dropped back far enough to show it.
+  const headings = data ? over * zoom * sin : 0;
+  const wallFoot = Math.round(clipTop - look * headings);
+  const wallFade = clamp01((look - WALL_FADE_FROM) / (1 - WALL_FADE_FROM));
+  useEffect(() => {
+    onWall?.({ foot: wallFoot, fade: wallFade });
+  }, [onWall, wallFoot, wallFade]);
+  useEffect(() => () => onWall?.(null), [onWall]);
 
   // Where the board lies: straight below, in the middle of the screen, if it fits on `floor` at its near edge; else
   // from the floor's left (to be moved along).
