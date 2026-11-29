@@ -22,7 +22,6 @@ import {
   MoreMatchup,
   MoreMatchupText,
   withLeagueData,
-  isSectionIncluded,
 } from "@/lib/recap-model";
 import {
   formatBowlResultLine,
@@ -554,11 +553,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
       }
     }
   };
-  // A section left out of the write-up (or put back in), from its row in the contents.
-  const toggleSection = (key: RecapSectionKey) => {
-    if (!model) return;
-    setModel({ ...model, include: { ...model.include, [key]: !isSectionIncluded(model, key) } });
-  };
   const removeSection = (key: RecapSectionKey) => {
     if (!model) return;
     changeLayout(recapLayout(model).filter((k) => k !== key));
@@ -665,7 +659,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
         onMove: moveSection,
         onRemove: removeSection,
         onAdd: addSection,
-        onToggleIncluded: toggleSection,
       }
     : null;
   return { isPreseason, header, model, recapData, money, error, ready, actions, googleClientId, editorProps, contentsProps };

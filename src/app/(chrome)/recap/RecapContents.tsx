@@ -87,7 +87,6 @@ export function RecapContents({
   onMove,
   onRemove,
   onAdd,
-  onToggleIncluded,
   room = false,
   scroller = null,
 }: {
@@ -99,11 +98,8 @@ export function RecapContents({
   onMove?: (key: RecapSectionKey, by: -1 | 1) => void;
   onRemove?: (key: RecapSectionKey) => void;
   onAdd?: (key: RecapSectionKey) => void;
-  /** Leaves a section out of the write-up, or puts it back — in the League Room (`room`), where its own box has no button for it. */
-  onToggleIncluded?: (key: RecapSectionKey) => void;
   /**
-   * In the League Room (by its write-ups, on the back wall): see-through, in the room's smaller type, each section's
-   * row with its box to leave it out.
+   * In the League Room (by its write-ups, on the back wall): see-through, in the room's smaller type.
    */
   room?: boolean;
   /** What the write-up's scrolled in, when it isn't the page (the League Room's write-ups panel). */
@@ -187,17 +183,6 @@ export function RecapContents({
                 </button>
                 {entry.section && onMove && onRemove ? (
                   <span className="flex shrink-0 items-center">
-                    {room && onToggleIncluded ? (
-                      <label className="flex h-6 w-6 shrink-0 items-center justify-center" title={entry.included ? `Leave ${entry.label} out` : `Put ${entry.label} back in`}>
-                        <input
-                          type="checkbox"
-                          checked={entry.included}
-                          onChange={() => onToggleIncluded(entry.section!)}
-                          aria-label={entry.included ? `Leave ${entry.label} out` : `Put ${entry.label} back in`}
-                          className="h-3.5 w-3.5 accent-[var(--ink-primary)]"
-                        />
-                      </label>
-                    ) : null}
                     <RowButton label={`Move ${entry.label} up`} onClick={() => onMove(entry.section!, -1)} disabled={at <= 0}>
                       ↑
                     </RowButton>

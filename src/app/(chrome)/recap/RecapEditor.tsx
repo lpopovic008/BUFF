@@ -179,8 +179,6 @@ export function RecapEditor({
       only={only}
     />
   );
-  // In the League Room, plain text: as wide as it's given, nothing scaled.
-  if (room) return sections;
   return (
     // Scaled to fit — the graphic replica below has a fixed authored width
     // (see GRAPHIC_WIDTH above and recap-neon.css) instead of a responsive

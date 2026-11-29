@@ -843,229 +843,200 @@
   outline-offset: 2px;
 }
 
-/* ---------- in the League Room's write-ups panel: plain text ----------
-   The write-up's own words, section after section, as little room as they
-   take: a section's name over its lines, a hairline between sections, and
-   what's to be picked or written plain boxes. No pictures, no display type. */
-.recap-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--ink-primary);
-}
-.recap-text .rn-badge,
-.recap-text .rn-underline,
-.recap-text .rn-divider,
-.recap-text .rn-avatar,
-.recap-text .rn-trailer {
-  display: none;
-}
-.recap-text input,
-.recap-text textarea,
-.recap-text select {
+/* ---------- in the League Room's write-ups panel: as it exports, see-through ----------
+   The graphic as "Copy graphic" draws it in the app's own look (recap-graphic.ts's "app" theme): its badge, title
+   and underline, its rounded cards with their centred "emoji name emoji" headers, the bowls' posters, the podium,
+   the bars and stacks — in the page's own ink, so it reads in light and dark alike, and with no ground of its own:
+   the room shows through it, its cards just a tint over it. */
+.recap-neon.recap-room {
   width: 100%;
-  min-width: 0;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  padding: 2px 6px;
-  outline: none;
+  padding: 0 0 8px;
+  background: none;
+  border-radius: 0;
+  --neon-pink: var(--ink-primary);
+  --neon-blue: var(--ink-secondary);
+  --neon-green: var(--ink-muted);
+  --rn-card: color-mix(in srgb, var(--ink-primary) 5%, transparent);
+  --rn-primary: var(--ink-primary);
+  --rn-secondary: var(--ink-secondary);
+  --rn-muted: var(--ink-muted);
+  --rn-hairline: var(--border);
+  --rn-win: var(--status-good);
+  --rn-loss: var(--status-critical);
 }
-.recap-text input:focus,
-.recap-text textarea:focus,
-.recap-text select:focus {
+.recap-neon.recap-room,
+.recap-neon.recap-room * {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+.recap-room .rn-badge {
+  color: var(--page);
+}
+.recap-room .rn-poster-card {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ink-primary) 10%, transparent),
+    color-mix(in srgb, var(--ink-secondary) 7%, transparent) 50%,
+    color-mix(in srgb, var(--ink-muted) 4%, transparent)
+  );
+}
+.recap-room .rn-bowl-name-input,
+.recap-room .rn-upcoming-title {
+  font-weight: 800;
+}
+.recap-room .rn-avatar {
+  background: color-mix(in srgb, var(--ink-primary) 14%, transparent);
+  color: var(--ink-secondary);
+}
+.recap-room .rn-lastweek-row {
+  background: color-mix(in srgb, var(--ink-primary) 4%, transparent);
+}
+.recap-room .rn-bill {
+  color: color-mix(in srgb, var(--page) 70%, transparent);
+}
+/* Medals as solid colors that read on light and dark alike. */
+.recap-room .rn-rank-label.rn-gold {
+  background: none;
+  color: #c99a06;
+}
+.recap-room .rn-rank-label.rn-bronze {
+  background: none;
+  color: #b06a3b;
+}
+.recap-room .rn-generate-button {
+  border-color: var(--ink-primary);
+  background: transparent;
+}
+.recap-room .rn-generate-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink-primary) 10%, transparent);
   border-color: var(--ink-primary);
 }
-.recap-text textarea {
-  resize: vertical;
+.recap-room .rn-generate-error {
+  color: var(--status-critical);
 }
-.recap-text .rn-title-row {
-  padding-bottom: 6px;
+.recap-room .rn-team-select {
+  background: transparent;
 }
-.recap-text .rn-title-input {
-  font-weight: 700;
-  font-size: 0.9375rem;
+.recap-room .rn-team-select option {
+  background: var(--page);
+  color: var(--ink-primary);
 }
-.recap-text .rn-card {
-  position: relative;
-  border-top: 1px solid var(--border);
-  padding: 8px 0;
+.recap-room .rn-include-toggle {
+  accent-color: var(--ink-primary);
 }
-/* Room for its own buttons at the top right, where it has them. */
-.recap-text .rn-card:has(> .rn-include-toggle-wrap) {
-  padding-right: 4.25rem;
+.recap-room .rn-detail-toggle {
+  background: var(--page);
 }
-/* A section's title: its emoji and its name, bigger and bolder than what it shows — typed over to rename it. */
-.recap-text .rn-room-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 1rem;
-  font-weight: 800;
-  line-height: 1.25;
+
+/* A section's name, typed over to rename it: as wide as what's in it (its unseen copy sizing the box), so the emojis
+   either side stay hugging it as the graphic draws them. */
+.recap-room .rn-label-edit {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
 }
-.recap-text .rn-room-title input {
-  flex: 1;
-  border-color: transparent;
-  padding: 1px 4px;
-  margin-left: -4px;
-  font-weight: 800;
+.recap-room .rn-label-edit::after,
+.recap-room .rn-label-edit input {
+  grid-area: 1 / 1;
+  font: inherit;
+  padding: 0 2px;
 }
-.recap-text .rn-room-title input:hover {
-  border-color: var(--border);
+.recap-room .rn-label-edit::after {
+  content: attr(data-value);
+  visibility: hidden;
+  white-space: pre;
+  overflow: hidden;
 }
-.recap-text .rn-room-title input::placeholder {
+.recap-room .rn-label-edit input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  border-bottom: 2px dashed transparent;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  text-align: center;
+}
+.recap-room .rn-label-edit input:hover,
+.recap-room .rn-label-edit input:focus {
+  border-bottom-color: var(--ink-secondary);
+}
+.recap-room .rn-label-edit input::placeholder {
   color: var(--ink-muted);
-  font-weight: 700;
 }
-/* Its Details: a smaller grey line under what it shows, as tall as what's written in it. */
-.recap-text .rn-room-details {
+
+/* Its Details: the graphic's Detail text once written in (centred on a poster, as it's drawn), until then a small
+   grey "Add details…" — as tall as what's in it. */
+.recap-room .rn-room-details {
   display: block;
   resize: none;
   overflow: hidden;
-  border-color: transparent;
-  padding: 1px 4px;
-  margin-left: -4px;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--ink-secondary);
+  min-height: 0;
 }
-.recap-text .rn-room-details:hover {
-  border-color: var(--border);
+.recap-room .rn-room-details:placeholder-shown {
+  font-size: 13px;
+  font-weight: 500;
 }
-.recap-text .rn-room-details::placeholder {
-  color: var(--ink-muted);
+.recap-room .rn-poster-card .rn-room-details {
+  text-align: center;
 }
-.recap-text .rn-card.rn-excluded .rn-card-body {
-  opacity: 0.4;
+
+/* The winner's ring, as the graphic draws it: a band of ink a gap out from the logo. */
+.recap-room .rn-avatar.rn-ring {
+  overflow: visible;
+  outline: 4px solid var(--ink-primary);
+  outline-offset: 3px;
 }
-.recap-text .rn-card-body {
-  gap: 4px !important;
+.recap-room .rn-avatar.rn-ring::before {
+  content: none;
 }
-.recap-text .rn-card-main {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.recap-room .rn-avatar.rn-ring img {
+  border-radius: 50%;
 }
-.recap-text .rn-section-header {
-  display: flex;
-  gap: 4px;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink-secondary);
+/* Rows the graphic draws side by side stay side by side, however narrow: the podium beside its players, and every
+   winner in one row. */
+.recap-room .rn-podium {
+  flex-wrap: nowrap;
 }
-.recap-text .rn-section-header > span:last-child {
-  display: none;
-}
-.recap-text .rn-bowl-name-input {
-  font-weight: 700;
-}
-.recap-text .rn-text {
-  margin: 0;
-  white-space: pre-line;
-}
-.recap-text .rn-caption {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-}
-.recap-text .rn-include-toggle-wrap {
-  position: absolute;
-  top: 7px;
-  right: 2.75rem;
-}
-.recap-text .rn-include-toggle {
-  width: 14px;
-  height: 14px;
-  accent-color: var(--ink-primary);
-}
-.recap-text .rn-detail-toggle {
-  position: absolute;
-  top: 5px;
-  right: 1.375rem;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--border);
-  font-size: 0.75rem;
-  line-height: 1;
-  color: var(--ink-secondary);
-}
-.recap-text .rn-detail-toggle.rn-remove-section {
-  right: 0;
-}
-.recap-text .rn-detail-toggle:hover {
-  color: var(--ink-primary);
-  border-color: var(--ink-primary);
-}
-.recap-text .rn-team-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: start;
-  gap: 6px;
-}
-.recap-text .rn-team-pick {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.recap-room .rn-podium-teams,
+.recap-room .rn-player-triangle {
+  flex: 1 1 0;
   min-width: 0;
 }
-.recap-text .rn-vs-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+.recap-room .rn-podium-teams {
+  gap: 12px;
 }
-.recap-text .rn-vs {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: var(--ink-muted);
-  padding-top: 3px;
-}
-.recap-text .rn-team-stats,
-.recap-text .rn-alltime {
-  font-size: 0.6875rem;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.recap-text .rn-drop-over {
-  outline: 1px dashed var(--ink-primary);
-  outline-offset: -1px;
-}
-.recap-text .rn-upcoming-title {
-  margin: 10px 0 2px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.recap-text .rn-generate-button {
-  border: 1px solid var(--map-tag);
-  background: var(--map-tag);
-  color: var(--map-tag-ink);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  padding: 2px 8px;
-}
-.recap-text .rn-generate-error {
-  font-size: 0.75rem;
-  color: var(--status-critical);
-}
-.recap-text .rn-add-section > span {
-  white-space: nowrap;
-}
-.recap-text .rn-add-section {
-  display: flex;
-  align-items: center;
+.recap-room .rn-winners-row {
+  flex-wrap: nowrap;
   gap: 8px;
-  margin-top: 8px;
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-  font-size: 0.75rem;
-  color: var(--ink-secondary);
+}
+.recap-room .rn-winner {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.recap-room .rn-winner .rn-team-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recap-room .rn-standings-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.recap-room .rn-standing {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.recap-room .rn-bill-stack {
+  width: 100%;
+  max-width: 46px;
+}
+.recap-room .rn-bill {
+  width: 100%;
+}
+.recap-room .rn-standing-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -119,17 +119,22 @@ function GrowingTextarea({ value, onChange, placeholder, className }: { value: s
   return <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={1} className={className} />;
 }
 
-/** In the League Room, a section's own Details: a grey line under what it shows, growing with what's written in it. */
+/** In the League Room, a section's own Details: always there under what it shows, a small grey "Add details…" until
+ * it's written in — then the graphic's own Detail text — as tall as what's written in it. */
 function RoomDetails({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <GrowingTextarea value={value} onChange={onChange} placeholder="Add details…" className="rn-room-details" />;
+  return <GrowingTextarea value={value} onChange={onChange} placeholder="Add details…" className="rn-detail-textarea rn-room-details" />;
 }
 
-/** In the League Room, a section's title: its emoji, and its name in bigger, bolder type — to rename it, typed over. */
-function RoomTitle({ emoji, value, placeholder, onChange }: { emoji: string; value: string; placeholder: string; onChange: (v: string) => void }) {
+/** In the League Room, a section's title as the graphic draws it — its emoji either side of its name — the name typed
+ * over to rename it, its box as wide as what's in it so the emojis stay hugging it. */
+function EditableHeader({ emoji, value, placeholder, onChange }: { emoji: string; value: string; placeholder: string; onChange: (v: string) => void }) {
   return (
-    <div className="rn-room-title">
+    <div className="rn-section-header">
       <span aria-hidden>{emoji}</span>
-      <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label="Section title" />
+      <span className="rn-label rn-label-edit" data-value={value || placeholder}>
+        <input type="text" size={1} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label="Section title" />
+      </span>
+      <span aria-hidden>{emoji}</span>
     </div>
   );
 }
@@ -529,18 +534,10 @@ function ExtraBody({ value, onChange, section }: { value: string; onChange: (v: 
   );
 }
 
-/** A section as the write-up's own words (the League Room's, see `text`): its lines as they're written, each pair of a
- * name and its points (`pairs`) on one line. */
-function TextLines({ value, pairs = false }: { value: string; pairs?: boolean }) {
-  const lines = value.split("\n").filter((l) => l.trim() !== "");
-  const shown = pairs ? Array.from({ length: Math.ceil(lines.length / 2) }, (_, i) => lines.slice(2 * i, 2 * i + 2).join("  ")) : lines;
-  return <p className="rn-text">{shown.join("\n")}</p>;
-}
-
 /**
- * How the sections are laid out: in the League Room (`room`), each its title, what it shows and its Details line one
- * under another, the Details always there to write in; and whether each has its own buttons (`controls`: leave it out,
- * take it out) — not where the contents beside it has them.
+ * How the sections are laid out: in the League Room (`room`), each one's Details always there to write in, with no
+ * "+" to open them; and whether each has its own buttons (`controls`: leave it out, take it out) — not where the
+ * contents beside it has them.
  */
 const SectionMode = createContext({ room: false, controls: true });
 
@@ -612,7 +609,7 @@ function SectionBox({
       ) : null}
       <div className="rn-card-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {header}
-        {/* What it shows (laid out as part of the body, except in the League Room, where it fills the box: see .rn-room). */}
+        {/* What it shows (laid out as part of the body). */}
         <div className="rn-card-main">{children}</div>
         {/* Its Details — in the League Room always there, a line to write in. */}
         {detail && (detailShown || room) ? detail : null}
@@ -685,8 +682,8 @@ export function RecapSectionsEditor({
   onRemoveSection?: (key: RecapSectionKey) => void;
   onAddSection?: (key: RecapSectionKey) => void;
   /**
-   * In the League Room's write-ups panel: the write-up as plain text (see `text`), see-through, its sections one over
-   * another, and a section to add at the bottom on any screen (there's no contents down the side there).
+   * In the League Room's write-ups panel: laid out as the graphic exports it but see-through (see .recap-room), every
+   * section's Details there to write in, and a section to add at the bottom on any screen.
    */
   room?: boolean;
   /** Each section's own buttons — to leave it out, to take it out — for where there's no contents beside it to do it. */
@@ -697,9 +694,6 @@ export function RecapSectionsEditor({
    */
   only?: string;
 }) {
-  // In the League Room, the write-up as plain text (see .recap-text in recap-neon.css): each section's words alone,
-  // one after another, as little room as they take — what's to be picked or written, plain boxes.
-  const text = room;
   const set = <K extends FieldKey>(key: K, value: RecapModel[K]) => onChange({ ...model, [key]: value });
   const toggleIncluded = (key: RecapSectionKey) =>
     onChange({ ...model, include: { ...model.include, [key]: !isSectionIncluded(model, key) } });
@@ -708,12 +702,12 @@ export function RecapSectionsEditor({
   const toggleDetail = (key: RecapSectionKey) =>
     onChange({ ...model, detailShown: { ...model.detailShown, [key]: !isDetailShown(model, key) } });
   const live: LiveWeekData = { recapData, ledger, week, teams };
-  // A section's title: in the League Room, its name to type over (a blank one goes back to its own, see sectionTitle);
-  // elsewhere, its header as the graphic draws it.
+  // A section's title as the graphic draws it — in the League Room, its name to type over (a blank one goes back to its
+  // own, see sectionTitle).
   const head = (key: TitledSection) => {
     const { emoji, label } = sectionTitle(model, key);
-    return text ? (
-      <RoomTitle
+    return room ? (
+      <EditableHeader
         emoji={emoji}
         value={model.titles?.[key] ?? label}
         placeholder={sectionTitle(null, key).label}
@@ -723,9 +717,9 @@ export function RecapSectionsEditor({
       <SectionHeader emoji={emoji} label={label} />
     );
   };
-  // Its Details: in the League Room, the grey line under it; elsewhere, the box behind its "+".
+  // Its Details: in the League Room, always there under it; elsewhere, the box behind its "+".
   const details = (value: string, onDetail: (v: string) => void) =>
-    text ? <RoomDetails value={value} onChange={onDetail} /> : <DetailField value={value} onChange={onDetail} />;
+    room ? <RoomDetails value={value} onChange={onDetail} /> : <DetailField value={value} onChange={onDetail} />;
 
   // A Matchup of the Week's Detail, wherever it's kept: a field of its own for the first two, `more` for the rest.
   const matchupDetail = (key: RecapSectionKey): string => {
@@ -753,28 +747,17 @@ export function RecapSectionsEditor({
         included={included(key)}
         onToggleIncluded={() => toggleIncluded(key)}
         header={
-          text ? (
-            <RoomTitle
-              emoji={matchupTitle(n, false).emoji}
-              value={pickAt(matchups.resultPicks, n).name}
-              placeholder={`Name the ${matchupTitle(n, false).label}…`}
-              onChange={(name) => matchups.onRenameResult(n, name)}
-            />
-          ) : (
-            <BowlNameInput
-              value={pickAt(matchups.resultPicks, n).name}
-              placeholder={`Name the ${matchupTitle(n, false).label}…`}
-              onRename={(name) => matchups.onRenameResult(n, name)}
-            />
-          )
+          <BowlNameInput
+            value={pickAt(matchups.resultPicks, n).name}
+            placeholder={`Name the ${matchupTitle(n, false).label}…`}
+            onRename={(name) => matchups.onRenameResult(n, name)}
+          />
         }
         detailShown={detailShown(key)}
         onToggleDetail={() => toggleDetail(key)}
         detail={details(matchupDetail(key), (v) => setMatchupDetail(key, v))}
       >
-        {text ? (
-          <TextLines value={n === 1 ? model.bowlResult : n === 2 ? model.honorableResult : (model.more?.[n as MoreMatchup]?.result ?? "")} />
-        ) : decidedMatchupFor(teams, result) ? (
+        {decidedMatchupFor(teams, result) ? (
           <DecidedMatchupBody matchup={result} teams={teams} />
         ) : (
           <p className="rn-caption">Calculated from live scores — not editable.</p>
@@ -795,23 +778,14 @@ export function RecapSectionsEditor({
         onToggleIncluded={() => toggleIncluded(key)}
         onDropTeams={matchups.onSetUpcomingTeams ? (ids) => matchups.onSetUpcomingTeams!(n, ids) : undefined}
         header={
-          text ? (
-            <RoomTitle
-              emoji={emoji}
+          <>
+            <SectionHeader emoji={emoji} label={label} />
+            <BowlNameInput
               value={pickAt(matchups.upcomingPicks, n).name}
               placeholder={`Name next week's ${label}…`}
-              onChange={(name) => matchups.onRenameUpcoming(n, name)}
+              onRename={(name) => matchups.onRenameUpcoming(n, name)}
             />
-          ) : (
-            <>
-              <SectionHeader emoji={emoji} label={label} />
-              <BowlNameInput
-                value={pickAt(matchups.upcomingPicks, n).name}
-                placeholder={`Name next week's ${label}…`}
-                onRename={(name) => matchups.onRenameUpcoming(n, name)}
-              />
-            </>
-          )
+          </>
         }
         detailShown={detailShown(key)}
         onToggleDetail={() => toggleDetail(key)}
@@ -865,14 +839,8 @@ export function RecapSectionsEditor({
         onToggleDetail={() => toggleDetail("highScorer")}
         detail={details(model.highScorerDetail, (v) => set("highScorerDetail", v))}
       >
-        {text ? (
-          <TextLines value={model.highScorer} />
-        ) : (
-          <>
-            <HighScorerBody {...live} playerNames={playerNames} />
-            <HighScorerSentence {...live} playerNames={playerNames} />
-          </>
-        )}
+        <HighScorerBody {...live} playerNames={playerNames} />
+        <HighScorerSentence {...live} playerNames={playerNames} />
       </SectionBox>
     ),
     winners: (
@@ -886,7 +854,7 @@ export function RecapSectionsEditor({
         onToggleDetail={() => toggleDetail("winners")}
         detail={details(model.winnersDetail, (v) => set("winnersDetail", v))}
       >
-        {text ? <TextLines value={model.winners} /> : <WinnersBody {...live} />}
+        <WinnersBody {...live} />
       </SectionBox>
     ),
     lastWeek: (
@@ -900,7 +868,7 @@ export function RecapSectionsEditor({
         onToggleDetail={() => toggleDetail("lastWeek")}
         detail={details(model.lastWeekDetail, (v) => set("lastWeekDetail", v))}
       >
-        {text ? <TextLines value={model.lastWeek} pairs /> : <LastWeekBody {...live} />}
+        <LastWeekBody {...live} />
       </SectionBox>
     ),
     standings: (
@@ -914,7 +882,7 @@ export function RecapSectionsEditor({
         onToggleDetail={() => toggleDetail("standings")}
         detail={details(model.standingsDetail, (v) => set("standingsDetail", v))}
       >
-        {text ? <TextLines value={model.standings} /> : <StandingsBody {...live} />}
+        <StandingsBody {...live} />
       </SectionBox>
     ),
     records: (
@@ -928,7 +896,7 @@ export function RecapSectionsEditor({
         onToggleDetail={() => toggleDetail("records")}
         detail={details(model.recordsDetail, (v) => set("recordsDetail", v))}
       >
-        {text ? <TextLines value={model.records} /> : <RecordsStandingsBody recapData={recapData} teams={teams} />}
+        <RecordsStandingsBody recapData={recapData} teams={teams} />
       </SectionBox>
     ),
     upcomingBowl: previewCard(1),
@@ -955,8 +923,8 @@ export function RecapSectionsEditor({
   const missing = addableSections(layout, maxMatchups);
 
   return (
-    <SectionMode.Provider value={{ room: text, controls }}>
-    <div className={text ? "recap-text" : "recap-neon app-theme"}>
+    <SectionMode.Provider value={{ room, controls }}>
+    <div className={room ? "recap-neon recap-room" : "recap-neon app-theme"}>
       {only === undefined ? <span className="rn-badge">Commi$h</span> : null}
       {only === undefined || only === "title" ? (
         <div data-recap-section="title" className="rn-title-row">
@@ -973,7 +941,7 @@ export function RecapSectionsEditor({
             {key === firstUpcoming && only === undefined ? (
               <>
                 <div className="rn-divider" />
-                <p data-recap-section="upcoming" className={`${text ? "" : recapDisplayFont.className} rn-upcoming-title`}>
+                <p data-recap-section="upcoming" className={`${recapDisplayFont.className} rn-upcoming-title`}>
                   {upcomingWeekLabel(model.upcomingWeek)}
                 </p>
               </>
