@@ -15,7 +15,7 @@ import { PlayerMark, visibleLeagues } from "@/lib/localStore";
 import rawSnapshot from "@/data/player-values.json";
 import { LeagueFormat, PlayerValue, PlayerValuesSnapshot, TEPremium, valueFor, valueGrade } from "@/lib/player-values";
 import { teamOf } from "@/components/PlayerCard";
-import { statAppliesTo, useTableScroll, ValueTableBody, ValueTableHead } from "@/components/ValueRows";
+import { sortsUp, statAppliesTo, TableSort, useTableScroll, ValueTableBody, ValueTableHead } from "@/components/ValueRows";
 import { loadPlayerIdIndex } from "@/lib/players";
 import { normalizeName } from "@/lib/name-match";
 import { RoomCard, RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
@@ -272,6 +272,9 @@ export default function ValuesPage() {
   const [deselectedPositions, setDeselectedPositions] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<string | null>(null);
+  // The table sorted by one of the player's own columns (rank, position, name, team) — or, with none and no stat,
+  // by value — and which way (a stat's, too).
+  const [order, setOrder] = useState<{ key: string | null; asc: boolean }>({ key: null, asc: false });
   const [statFilters, setStatFilters] = useState<StatFilter[]>([]);
   // On a phone, the filters folded away till they're wanted.
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -343,17 +346,10 @@ export default function ValuesPage() {
       .map((player) => ({ player, grade: valueGrade(valueFor(player, leagueFormat, tep)) }))
       .sort((a, b) => b.grade - a.grade)
       .map((row, i) => ({ ...row, rank: i + 1 }));
-    // Sorted by a stat: most first, those without any of it last.
-    // (A stat that isn't one for a player's position counts as none of it: a receiver's few carries don't rank him on
-    // yards a carry.)
-    if (sortMetric) {
-      const of = (p: PlayerValue) => (statAppliesTo(sortMetric.id, p.position) ? (statValue(sortMetric, idOf(p)) ?? -Infinity) : -Infinity);
-      listed.sort((a, b) => of(b.player) - of(a.player));
-    }
     return listed;
     // (The stat helpers are the filters' and stats': listed below.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullList, deselectedPositions, query, leagueFormat, tep, idIndex, stats, statFilters, sortBy]);
+  }, [fullList, deselectedPositions, query, leagueFormat, tep, idIndex, stats, statFilters]);
 
   // Each player's rank at his position by value, as the cards are valued (for his player card).
   const positionRanks = useMemo(() => {
@@ -368,6 +364,54 @@ export default function ValuesPage() {
       });
     return ranks;
   }, [fullList, leagueFormat, tep]);
+
+  // The table's order: by the stat or player column picked, either way — by value (most first) to start.
+  const tableSort: TableSort = { key: sortBy ?? order.key ?? "value", asc: order.asc };
+  const sortTable = (key: string) => {
+    const asc = key === tableSort.key ? !tableSort.asc : sortsUp(key);
+    const metric = metrics.some((m) => m.id === key);
+    setSortBy(metric ? key : null);
+    setOrder({ key: metric || key === "value" ? null : key, asc });
+  };
+  // Picked in the filters' "Sort by": that stat, most first.
+  const sortByStat = (id: string | null) => {
+    setSortBy(id);
+    setOrder({ key: null, asc: false });
+  };
+  const sorted = useMemo(() => {
+    const list = [...rows];
+    const dir = tableSort.asc ? 1 : -1;
+    const { key } = tableSort;
+    if (sortMetric) {
+      // A stat: those without any of it — or whose position it isn't one for (a receiver's few carries don't rank
+      // him on yards a carry) — last, whichever way.
+      const of = (p: PlayerValue) => (statAppliesTo(sortMetric.id, p.position) ? statValue(sortMetric, idOf(p)) : null);
+      return list.sort((a, b) => {
+        const [x, y] = [of(a.player), of(b.player)];
+        if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+        return (x - y) * dir;
+      });
+    }
+    const positions = ["QB", "RB", "WR", "TE"];
+    const posOf = (p: PlayerValue) => (positions.includes(p.position) ? positions.indexOf(p.position) : positions.length);
+    const by: Record<string, (a: (typeof list)[number], b: (typeof list)[number]) => number> = {
+      rank: (a, b) => a.rank - b.rank,
+      value: (a, b) => a.grade - b.grade,
+      pos: (a, b) => posOf(a.player) - posOf(b.player) || a.player.position.localeCompare(b.player.position) || (positionRanks.get(a.player) ?? 0) - (positionRanks.get(b.player) ?? 0),
+      name: (a, b) => a.player.name.localeCompare(b.player.name),
+    };
+    if (key === "team") {
+      // A free agent's (or a pick's) none, last whichever way.
+      return list.sort((a, b) => {
+        const [x, y] = [teamOf(a.player), teamOf(b.player)];
+        if (!x || !y) return !x ? (!y ? a.rank - b.rank : 1) : -1;
+        return x.localeCompare(y) * dir || a.rank - b.rank;
+      });
+    }
+    return list.sort((a, b) => (by[key] ?? by.value)(a, b) * dir || a.rank - b.rank);
+    // (The stat helpers are the filters' and stats': listed above.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, sortBy, order, positionRanks, stats, idIndex]);
 
   // The NFL's season now, which a player's card counts his career through.
   const [season, setSeason] = useState(() => new Date().getFullYear());
@@ -475,7 +519,7 @@ export default function ValuesPage() {
           </button>
         ) : null}
       </div>
-      <StatFilters metrics={metrics} stats={stats} sortBy={sortBy} onSort={setSortBy} filters={statFilters} onFilters={setStatFilters} />
+      <StatFilters metrics={metrics} stats={stats} sortBy={sortBy} onSort={sortByStat} filters={statFilters} onFilters={setStatFilters} />
     </div>
   );
 
@@ -491,7 +535,7 @@ export default function ValuesPage() {
   const tableHead = tableShown ? (
     <div className="flex flex-col gap-1">
       <SectionTitle title={sortMetric ? `${valuesLabel} · by ${sortMetric.label.toLowerCase()}` : valuesLabel} aside={<span className="tabular-nums">{rows.length}</span>} />
-      <ValueTableHead metrics={metrics} sortMetric={sortMetric} onSort={setSortBy} scroll={tableScroll.head} />
+      <ValueTableHead metrics={metrics} sort={tableSort} wide={desktop} onSort={sortTable} scroll={tableScroll.head} />
     </div>
   ) : null;
   const main = picked ? (
@@ -509,12 +553,13 @@ export default function ValuesPage() {
   ) : (
     <div className="flex flex-col gap-2">
       <ValueTableBody
-        rows={rows.slice(0, MOST_CARDS).map((row) => ({ ...row, positionRank: positionRanks.get(row.player) ?? null }))}
+        rows={sorted.slice(0, MOST_CARDS).map((row) => ({ ...row, positionRank: positionRanks.get(row.player) ?? null }))}
         idOf={idOf}
         onOpen={openCard}
         metrics={metrics}
         totalsOf={totalsOf}
-        sortMetric={sortMetric}
+        sort={tableSort}
+        wide={desktop}
         marks={marks}
         scroll={tableScroll.body}
       />

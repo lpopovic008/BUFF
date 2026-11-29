@@ -82,6 +82,7 @@ export const STAT_METRICS: StatMetric[] = [
   metric({ id: "tds", label: "Total touchdowns", short: "TD", group: "Usage", format: "whole", needs: ["rush_td", "rec_td"], of: (t) => get(t, "rush_td") + get(t, "rec_td") }),
   metric({ id: "apg", label: "Carries a game", short: "ATT/G", group: "Rushing", format: "decimal", needs: ["rush_att"], of: perGame("rush_att") }),
   metric({ id: "ypc", label: "Yards a carry", short: "YPC", group: "Rushing", format: "decimal", needs: ["rush_att", "rush_yd"], of: (t) => per(get(t, "rush_yd"), get(t, "rush_att")) }),
+  metric({ id: "rfd", label: "Rushing first downs a carry (running efficiency)", short: "RUSH 1D%", group: "Rushing", format: "percent", needs: ["rush_att", "rush_fd"], of: (t) => per(get(t, "rush_fd"), get(t, "rush_att")) }),
   metric({ id: "rypg", label: "Rushing yards a game", short: "RUSH/G", group: "Rushing", format: "decimal", needs: ["rush_yd"], of: perGame("rush_yd") }),
   metric({ id: "rtd", label: "Rushing touchdowns", short: "RUSH TD", group: "Rushing", format: "whole", needs: ["rush_td"], of: (t) => get(t, "rush_td") }),
   metric({ id: "rza", label: "Red-zone carries", short: "RZ ATT", group: "Rushing", format: "whole", needs: ["rush_rz_att"], of: (t) => get(t, "rush_rz_att") }),
