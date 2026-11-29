@@ -500,6 +500,8 @@ export function nextSnap(scene: PlayScene, place: (scene: PlayScene) => FieldPla
 }
 
 const yds = (n: number) => `${Math.abs(n)} yard${Math.abs(n) === 1 ? "" : "s"}`;
+/** A flag's name as the labels give it: pass interference, either side's, just "PI". */
+const flagName = (name: string) => name.replace(/(?:(?:Defensive|Offensive)\s+)?Pass\s+Interference/i, "PI");
 
 /** What a play was, in a few words: "12 yard pass", "Pick six", "45 yard field goal · good", "Flag · False Start". */
 export function playLabel(scene: PlayScene): string {
@@ -557,11 +559,11 @@ export function playLabel(scene: PlayScene): string {
       break;
     case "penalty":
     default:
-      return s.penalty ? `Flag · ${s.penalty.name}${s.penalty.declined ? " · declined" : ""}` : "Flag";
+      return s.penalty ? `Flag · ${flagName(s.penalty.name)}${s.penalty.declined ? " · declined" : ""}` : "Flag";
   }
   if (s.fumble && s.kind !== "fumble") label += s.fumble.lost ? " · fumble lost" : " · fumble";
   if (s.safety && s.kind !== "sack") label += " · safety";
-  if (s.penalty) label += ` · flag: ${s.penalty.name}${s.penalty.declined ? " (declined)" : s.penalty.noPlay ? " (no play)" : ""}`;
+  if (s.penalty) label += ` · flag: ${flagName(s.penalty.name)}${s.penalty.declined ? " (declined)" : ""}`;
   if (s.review?.called) label += s.review.reversed ? " · challenged" : " · challenge: call stands";
   if (s.review && !s.review.called) label = `Overturned: ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   return label;

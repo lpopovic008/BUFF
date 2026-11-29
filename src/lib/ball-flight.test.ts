@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ballAt, FieldPlace, Flight, flightFor, HOLD_S, nextSnap } from "./ball-flight";
+import { ballAt, FieldPlace, Flight, flightFor, HOLD_S, nextSnap, playLabel } from "./ball-flight";
 import { GamePlay } from "./play-by-play";
 import { PlayScene, sceneFor } from "./play-scene";
 
@@ -239,4 +239,14 @@ test("nextSnap: where the next play's snapped once this one's over, and who has 
   assert.deepEqual(after("M.Araiza punts 52 yards to BUF 18, Center-J.Winchester. Touchback."), { x: 80, team: "BUF" });
   // A score: the try (or a kickoff) is next, not a snap.
   assert.equal(after("P.Mahomes pass short right to T.Kelce for 70 yards, TOUCHDOWN.", { yards: 70, scoring: true }), null);
+});
+
+test("playLabel: pass interference is just PI, and a flag that wiped the play out isn't marked (no play)", () => {
+  const label = (text: string, over: Partial<GamePlay> = {}) => playLabel(sceneFor(play(text, over), teams)!);
+  const pi = label("P.Mahomes pass deep left intended for X.Worthy. PENALTY on BUF-C.Benford, Defensive Pass Interference, 32 yards, enforced at KC 30 - No Play.", { yardsToEndzone: 70 });
+  assert.match(pi, /\bPI\b/);
+  assert.doesNotMatch(pi, /Pass Interference|no play/i);
+  const shift = label("(Shotgun) P.Mahomes pass short right to T.Kelce for 6 yards. PENALTY on KC-R.Rice, Illegal Shift, 5 yards, enforced at KC 30 - No Play.", { yardsToEndzone: 70 });
+  assert.match(shift, /flag: Illegal Shift/);
+  assert.doesNotMatch(shift, /no play/i);
 });
