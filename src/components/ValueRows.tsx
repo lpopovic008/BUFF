@@ -102,23 +102,25 @@ interface TableProps {
 }
 
 const columnsOf = (metrics: StatMetric[]) => COLUMNS.flatMap((c) => metrics.filter((m) => m.id === c.id).map((m) => ({ metric: m, positions: c.positions })));
-const template = (metrics: StatMetric[]) => [NAME_COL, VALUE_COL, ...columnsOf(metrics).map((c) => statWidth(c.metric))].join(" ");
-// The pinned columns over what scrolls under them: the page's own color, a little see-through.
-const PINNED = "sticky z-10 bg-[color-mix(in_srgb,var(--page)_88%,transparent)] backdrop-blur-sm";
+const statTemplate = (metrics: StatMetric[]) => columnsOf(metrics).map((c) => statWidth(c.metric)).join(" ");
+// The player and his value: a column of their own at the left, beside the stats (which scroll across on their own,
+// never under it — so there's nothing behind it, the room showing through as everywhere else).
+const PINNED_TEMPLATE = `${NAME_COL} ${VALUE_COL}`;
+const PINNED_WIDTH = `calc(${NAME_COL} + ${VALUE_COL})`;
 
 /**
  * The table's header: every column's name, tapped to sort by it (tapped again, back to by value) — the one sorted by
- * lit, with its arrow. A stat for one position alone named in that position's color. Scrolled across with the rows
- * (see useTableScroll), its scrollbar under it.
+ * lit, with its arrow. A stat for one position alone named in that position's color. The stats' names scrolled across
+ * with the rows' (see useTableScroll), their scrollbar under them.
  */
 export function ValueTableHead({ metrics, sortMetric, onSort, scroll }: TableProps & { onSort: (id: string | null) => void; scroll: (el: HTMLDivElement | null) => void }) {
-  const head = (label: string, title: string, on: boolean, onClick: () => void, color = "", align = "text-right") => (
+  const head = (label: string, title: string, on: boolean, onClick: () => void, color = "") => (
     <button
       type="button"
       onClick={onClick}
       title={title}
       aria-pressed={on}
-      className={`truncate px-1 py-1 text-[0.5625rem] font-bold uppercase tracking-wide transition-colors ${align} ${
+      className={`truncate px-1 py-1 text-right text-[0.5625rem] font-bold uppercase tracking-wide transition-colors ${
         on ? "text-ink-primary underline decoration-2 underline-offset-4" : `${color || "text-ink-muted"} hover:text-ink-primary`
       }`}
     >
@@ -127,30 +129,33 @@ export function ValueTableHead({ metrics, sortMetric, onSort, scroll }: TablePro
     </button>
   );
   return (
-    <div ref={scroll} className={`overflow-x-auto border-b border-ink-primary/60 [scrollbar-width:thin] ${NAME_COL_VAR}`}>
-      <div className="grid w-max min-w-full items-end" style={{ gridTemplateColumns: template(metrics) }}>
-        <span className={`${PINNED} left-0 px-1 py-1 text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted`}>Player</span>
-        <span className={`${PINNED} grid`} style={{ left: NAME_COL }}>
-          {head("Value", "Sort by value", sortMetric === null, () => onSort(null))}
-        </span>
-        {columnsOf(metrics).map(({ metric, positions }) => {
-          const on = sortMetric?.id === metric.id;
-          const only = positions?.length === 1 ? POSITION_TEXT_COLOR[positions[0]] : "";
-          return (
-            <span key={metric.id} className="grid">
-              {head(metric.short, `${metric.label}${positions ? ` (${positions.join(", ")})` : ""} — sort by it`, on, () => onSort(on ? null : metric.id), only)}
-            </span>
-          );
-        })}
+    <div className={`flex items-end border-b border-ink-primary/60 ${NAME_COL_VAR}`}>
+      <div className="grid shrink-0 items-end" style={{ gridTemplateColumns: PINNED_TEMPLATE, width: PINNED_WIDTH }}>
+        <span className="px-1 py-1 text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Player</span>
+        {head("Value", "Sort by value", sortMetric === null, () => onSort(null))}
+      </div>
+      <div ref={scroll} className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:thin]">
+        <div className="grid w-max min-w-full items-end" style={{ gridTemplateColumns: statTemplate(metrics) }}>
+          {columnsOf(metrics).map(({ metric, positions }) => {
+            const on = sortMetric?.id === metric.id;
+            const only = positions?.length === 1 ? POSITION_TEXT_COLOR[positions[0]] : "";
+            return (
+              <span key={metric.id} className="grid">
+                {head(metric.short, `${metric.label}${positions ? ` (${positions.join(", ")})` : ""} — sort by it`, on, () => onSort(on ? null : metric.id), only)}
+              </span>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
 }
 
 /**
- * The players one to a line, every stat in line with him, scrolled across past what fits (see useTableScroll): his
- * rank, headshot and name (his position and rank there, and team, with it) and his value pinned at the left, then a
- * cell for each stat — empty where it isn't one for his position, a dash where it is but he has none of it.
+ * The players one to a line, every stat in line with him: at the left, his rank, headshot and name (his position and
+ * rank there, and team, with it) and his value; beside them a cell for each stat — empty where it isn't one for his
+ * position, a dash where it is but he has none of it — scrolled across past what fits (see useTableScroll). Either
+ * half of his line opens his card.
  */
 export function ValueTableBody({
   rows,
@@ -173,71 +178,92 @@ export function ValueTableBody({
     return <p className="py-8 text-center text-sm text-ink-secondary">No players match.</p>;
   }
   const columns = columnsOf(metrics);
-  const cols = template(metrics);
+  const stats = statTemplate(metrics);
+  // A half of a player's line: his card opened from it, where Sleeper knows him (tabbed to once, by his name's half).
+  const line = (row: ValueRow, playerId: string | null, template: string, cells: React.ReactNode, tabbed: boolean) => {
+    const className = "grid h-8 w-full items-center border-b border-border text-left";
+    return playerId ? (
+      <button type="button" tabIndex={tabbed ? undefined : -1} onClick={() => onOpen(row, playerId)} className={className} style={{ gridTemplateColumns: template }}>
+        {cells}
+      </button>
+    ) : (
+      <div className={className} style={{ gridTemplateColumns: template }}>
+        {cells}
+      </div>
+    );
+  };
+  const keyOf = (row: ValueRow) => `${row.player.position}-${row.player.name}`;
   return (
-    <div ref={scroll} className={`overflow-x-auto [scrollbar-width:none] [touch-action:pan-x_pan-y] [&::-webkit-scrollbar]:hidden ${NAME_COL_VAR}`}>
-      <ul className="flex w-max min-w-full flex-col">
+    <div className={`flex ${NAME_COL_VAR}`}>
+      <ul className="flex shrink-0 flex-col" style={{ width: PINNED_WIDTH }}>
         {rows.map((row) => {
           const { player, grade, rank, positionRank } = row;
           const playerId = idOf(player);
           const team = teamOf(player);
-          const totals = totalsOf(playerId);
           const mark = playerId ? (marks[playerId] ?? null) : null;
-          const cells = (
-            <>
-              <span className={`${PINNED} left-0 flex h-full min-w-0 items-center gap-1.5 pr-1`}>
-                <span className="w-5 shrink-0 text-right text-[0.625rem] tabular-nums text-ink-muted">{rank}</span>
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden border border-border">
-                  <CardFace player={player} playerId={playerId} small />
-                </span>
-                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink-primary">{player.name}</span>
-                <span className={`shrink-0 text-[0.625rem] font-bold tabular-nums ${POSITION_TEXT_COLOR[player.position] ?? "text-ink-secondary"}`}>
-                  {player.position}
-                  {positionRank ?? ""}
-                </span>
-                {mark ? (
-                  <span className={`shrink-0 text-[0.5625rem] font-extrabold uppercase ${mark === "buy" ? "text-status-good" : "text-status-critical"}`}>{mark}</span>
-                ) : team ? (
-                  <span className="w-7 shrink-0 text-[0.5625rem] text-ink-muted">{team}</span>
-                ) : (
-                  <span className="w-7 shrink-0" />
-                )}
-              </span>
-              <span
-                className={`${PINNED} flex h-full items-center justify-end px-1 text-base font-extrabold tabular-nums leading-none text-ink-primary`}
-                style={{ left: NAME_COL }}
-                title={grade.toFixed(2)}
-              >
-                {shownGrade(grade)}
-              </span>
-              {columns.map(({ metric }) => {
-                const applies = statAppliesTo(metric.id, player.position);
-                const v = applies && totals ? metric.of(totals) : null;
-                const lit = metric.id === sortMetric?.id;
-                return (
-                  <span key={metric.id} className={`px-1 text-right text-xs tabular-nums ${lit ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>
-                    {!applies ? "" : v === null ? "–" : formatStat(metric, v)}
-                  </span>
-                );
-              })}
-            </>
-          );
-          const rowClass = "grid h-8 w-full items-center border-b border-border text-left";
           return (
-            <li key={`${player.position}-${player.name}`} title={`${player.name} · ${player.position}${team ? ` · ${team}` : ""} · ${grade.toFixed(2)}`}>
-              {playerId ? (
-                <button type="button" onClick={() => onOpen(row, playerId)} className={`${rowClass} transition-colors hover:bg-ink-primary/5`} style={{ gridTemplateColumns: cols }}>
-                  {cells}
-                </button>
-              ) : (
-                <div className={rowClass} style={{ gridTemplateColumns: cols }}>
-                  {cells}
-                </div>
+            <li key={keyOf(row)} title={`${player.name} · ${player.position}${team ? ` · ${team}` : ""} · ${grade.toFixed(2)}`}>
+              {line(
+                row,
+                playerId,
+                PINNED_TEMPLATE,
+                <>
+                  <span className="flex h-full min-w-0 items-center gap-1.5 pr-1">
+                    <span className="w-5 shrink-0 text-right text-[0.625rem] tabular-nums text-ink-muted">{rank}</span>
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden border border-border">
+                      <CardFace player={player} playerId={playerId} small />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink-primary">{player.name}</span>
+                    <span className={`shrink-0 text-[0.625rem] font-bold tabular-nums ${POSITION_TEXT_COLOR[player.position] ?? "text-ink-secondary"}`}>
+                      {player.position}
+                      {positionRank ?? ""}
+                    </span>
+                    {mark ? (
+                      <span className={`shrink-0 text-[0.5625rem] font-extrabold uppercase ${mark === "buy" ? "text-status-good" : "text-status-critical"}`}>{mark}</span>
+                    ) : team ? (
+                      <span className="w-7 shrink-0 text-[0.5625rem] text-ink-muted">{team}</span>
+                    ) : (
+                      <span className="w-7 shrink-0" />
+                    )}
+                  </span>
+                  <span className="flex h-full items-center justify-end px-1 text-base font-extrabold tabular-nums leading-none text-ink-primary" title={grade.toFixed(2)}>
+                    {shownGrade(grade)}
+                  </span>
+                </>,
+                true
               )}
             </li>
           );
         })}
       </ul>
+      <div ref={scroll} className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [touch-action:pan-x_pan-y] [&::-webkit-scrollbar]:hidden">
+        <ul className="flex w-max min-w-full flex-col">
+          {rows.map((row) => {
+            const playerId = idOf(row.player);
+            const totals = totalsOf(playerId);
+            return (
+              <li key={keyOf(row)}>
+                {line(
+                  row,
+                  playerId,
+                  stats,
+                  columns.map(({ metric }) => {
+                    const applies = statAppliesTo(metric.id, row.player.position);
+                    const v = applies && totals ? metric.of(totals) : null;
+                    const lit = metric.id === sortMetric?.id;
+                    return (
+                      <span key={metric.id} className={`px-1 text-right text-xs tabular-nums ${lit ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>
+                        {!applies ? "" : v === null ? "–" : formatStat(metric, v)}
+                      </span>
+                    );
+                  }),
+                  false
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }
