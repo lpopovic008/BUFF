@@ -15,7 +15,7 @@ import { myId } from "@/lib/sites/teams";
 import { yahooClientId, yahooSignInUrl } from "@/lib/sites/yahoo";
 import { DiscoverForm } from "./DiscoverForm";
 
-const FIELD = "w-full min-w-0 border border-border bg-page px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary";
+const FIELD = "w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary";
 const LINK_BUTTON =
   "flex h-9 w-9 shrink-0 items-center justify-center border border-border text-ink-secondary transition-all duration-150 hover:bg-page hover:text-ink-primary active:scale-90";
 
@@ -272,7 +272,7 @@ function TeamPicker({ league, onChange }: { league: TrackedLeague; onChange: () 
           setMyTeam(league.leagueId, e.target.value || null);
           onChange();
         }}
-        className="min-w-0 truncate border border-border bg-page px-2 py-1 text-xs font-bold text-ink-primary outline-none focus:border-ink-primary"
+        className="min-w-0 truncate border border-border bg-transparent px-2 py-1 text-xs font-bold text-ink-primary outline-none focus:border-ink-primary"
       >
         <option value="">Pick yours…</option>
         {teams.map((t) => (

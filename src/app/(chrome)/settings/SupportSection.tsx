@@ -47,7 +47,7 @@ export function SupportSection() {
             maxLength={SUGGESTION_MAX}
             rows={4}
             placeholder="An idea, something that bugs you, a feature you'd use…"
-            className="w-full resize-y border border-border bg-page px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted"
+            className="w-full resize-y border border-border bg-transparent px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted"
           />
           <div className="flex items-center justify-between gap-2">
             <span className={`text-xs ${state === "failed" ? "text-status-critical" : "text-ink-muted"}`} aria-live="polite">

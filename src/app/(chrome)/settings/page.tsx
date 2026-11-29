@@ -2,7 +2,6 @@
 
 import { useIsNativeApp } from "@/lib/native";
 import { useEffect, useRef } from "react";
-import { Card } from "@/components/ui/Card";
 import { IconButton } from "@/components/ui/IconButton";
 import { DownloadIcon, UploadIcon } from "@/components/ui/Icon";
 import { useConfig } from "@/hooks/useConfig";
@@ -18,12 +17,12 @@ import { RedZoneSection } from "./RedZoneSection";
 import { ScoresSection } from "./ScoresSection";
 import { SupportSection } from "./SupportSection";
 import { NotificationsSection } from "./NotificationsSection";
-import { TitleWithHistory } from "@/components/HistoryButtons";
-import { PlateCard } from "@/components/ui/PlateCard";
+import { RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
 
 export default function SettingsPage() {
   const { config, loaded, refresh } = useConfig();
   const native = useIsNativeApp();
+  const wide = useWideRoom();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Commissioner marks come straight from each league's site (Sleeper's is_owner, and the like elsewhere), re-checked
@@ -68,77 +67,103 @@ export default function SettingsPage() {
   }
 
   if (!loaded) {
-    return <Card className="p-12 text-center text-sm text-ink-secondary">Loading…</Card>;
+    return (
+      <WallRoom title="Settings">
+        <RoomColumn label="Settings" className="flex-1">
+          <p className="text-sm text-ink-secondary">Loading…</p>
+        </RoomColumn>
+      </WallRoom>
+    );
   }
 
+  const leagues = (
+    <Section title="Leagues">
+      <LeaguesSection config={config} defaultSeason={defaultSeason()} onChange={refresh} />
+    </Section>
+  );
+  const rest = (
+    <>
+      <Section title="Account">
+        <AccountSection />
+        <div className="mt-4 flex items-center justify-between gap-2 border-t border-grid pt-4">
+          <span className="text-sm font-medium text-ink-secondary">Backup</span>
+          <div className="flex gap-2">
+            <IconButton icon={<DownloadIcon />} label="Export backup" onClick={handleExport} />
+            <IconButton icon={<UploadIcon />} label="Import backup" onClick={() => fileInputRef.current?.click()} />
+            <input ref={fileInputRef} type="file" accept="application/json" onChange={handleImport} className="hidden" />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Appearance">
+        <AppearanceSection />
+      </Section>
+
+      {/* The write-up's exported graphic: its look. */}
+      <Section title="Export">
+        <ExportSection />
+      </Section>
+
+      <Section title="Scores">
+        <ScoresSection />
+      </Section>
+
+      {/* (Push notifications are the app's: a web browser here has none.) */}
+      {native ? (
+        <Section title="Notifications">
+          <NotificationsSection />
+        </Section>
+      ) : null}
+
+      <Section title="Red Zone">
+        <RedZoneSection />
+      </Section>
+
+      {/* (Google's sign-in for Docs only works in a web browser, not in the app.) */}
+      {native ? null : (
+        <Section title="Google Docs">
+          <GoogleDocsSection config={config} onChange={refresh} />
+        </Section>
+      )}
+
+      <Section title="Suggest an improvement">
+        <SupportSection />
+      </Section>
+    </>
+  );
+
+  // A room, as the League Room, Values and Trades are: the room showing through behind every section, nothing of
+  // its own behind them. From laptop width up, the leagues in a column on the left and this device and account in
+  // one on the right, each scrolling on its own; on a phone, one column, the leagues first.
   return (
-    <div className="flex flex-col gap-6 animate-[rise_0.5s_ease-out_backwards]">
-      <TitleWithHistory>
-        <h1 className="text-2xl font-semibold text-ink-primary">Settings</h1>
-      </TitleWithHistory>
-
-      {/* Leagues on the left; this device and account on the right. One column on phones. */}
-      {/* minmax(0, 1fr) columns, so a long URL or ID can't stretch the page past the screen. */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Section title="Leagues">
-            <LeaguesSection config={config} defaultSeason={defaultSeason()} onChange={refresh} />
-          </Section>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-6">
-          <Section title="Account">
-            <AccountSection />
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-grid pt-4">
-              <span className="text-sm font-medium text-ink-secondary">Backup</span>
-              <div className="flex gap-2">
-                <IconButton icon={<DownloadIcon />} label="Export backup" onClick={handleExport} />
-                <IconButton icon={<UploadIcon />} label="Import backup" onClick={() => fileInputRef.current?.click()} />
-                <input ref={fileInputRef} type="file" accept="application/json" onChange={handleImport} className="hidden" />
-              </div>
-            </div>
-          </Section>
-
-          <Section title="Appearance">
-            <AppearanceSection />
-          </Section>
-
-          {/* The write-up's exported graphic: its look. */}
-          <Section title="Export">
-            <ExportSection />
-          </Section>
-
-          <Section title="Scores">
-            <ScoresSection />
-          </Section>
-
-          {/* (Push notifications are the app's: a web browser here has none.) */}
-          {native ? (
-            <Section title="Notifications">
-              <NotificationsSection />
-            </Section>
-          ) : null}
-
-          <Section title="Red Zone">
-            <RedZoneSection />
-          </Section>
-
-          {/* (Google's sign-in for Docs only works in a web browser, not in the app.) */}
-          {native ? null : (
-            <Section title="Google Docs">
-              <GoogleDocsSection config={config} onChange={refresh} />
-            </Section>
-          )}
-
-          <Section title="Suggest an improvement">
-            <SupportSection />
-          </Section>
-        </div>
-      </div>
-    </div>
+    <WallRoom title="Settings">
+      {wide ? (
+        <>
+          <RoomColumn label="Leagues" style={{ flex: "1 1 0%" }}>
+            <div className="flex flex-col gap-6">{leagues}</div>
+          </RoomColumn>
+          <RoomColumn label="Account and this device" style={{ flex: "1 1 0%" }}>
+            <div className="flex flex-col gap-6">{rest}</div>
+          </RoomColumn>
+        </>
+      ) : (
+        <RoomColumn label="Settings" className="flex-1">
+          <div className="flex flex-col gap-6">
+            {leagues}
+            {rest}
+          </div>
+        </RoomColumn>
+      )}
+    </WallRoom>
   );
 }
 
+/** A section, see-through as the room's columns are: its name over what it sets, a line under the name. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <PlateCard title={title}>{children}</PlateCard>;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="border-b border-ink-primary/60 pb-1 text-xs font-bold uppercase tracking-wide text-ink-primary">{title}</h2>
+      <div>{children}</div>
+    </section>
+  );
 }

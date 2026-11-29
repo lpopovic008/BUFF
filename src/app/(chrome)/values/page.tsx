@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { SearchIcon, CrownIcon, CalendarIcon, SuperflexIcon, OneQBIcon, PlusCircleIcon, DotIcon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { HeaderLeagueSwitcher, RoomLeagueList } from "@/components/LeagueSwitcher";
+import { HeaderLeagueSwitcher, LeagueDropdown } from "@/components/LeagueSwitcher";
 import { AssetRow } from "@/components/AssetRow";
 import { useConfig } from "@/hooks/useConfig";
 import { useMyLeagues } from "@/hooks/useMyLeagues";
@@ -451,9 +451,9 @@ export default function ValuesPage() {
       return next;
     });
 
-  // All players and each of your leagues, to pick from.
+  // All players and each of your leagues, to pick from: from laptop width up, a dropdown at the top of the left column.
   const roomLeagues = [{ leagueId: ALL_PLAYERS, name: "All players", logo: null }, ...(myLeagues ?? []).map((l) => ({ leagueId: l.leagueId, name: l.leagueName, logo: l.logo }))];
-  const leagues = <RoomLeagueList leagues={roomLeagues} selectedId={picked?.leagueId ?? ALL_PLAYERS} onSelect={setPickedId} label="All players and each of your leagues" />;
+  const leagues = <LeagueDropdown leagues={roomLeagues} selectedId={picked?.leagueId ?? ALL_PLAYERS} onSelect={setPickedId} label="All players and each of your leagues" />;
 
   // What the players are filtered by: the search, each pair of toggles under the name of what it sets (for every
   // player's card: a league's lists are in its own values), the positions, and the stats.
@@ -549,8 +549,8 @@ export default function ValuesPage() {
         {desktop ? (
           // Three columns, as the League Room's: the leagues, the players, and what they're filtered by.
           <>
-            <RoomColumn label="All players and your leagues" style={{ flex: "1 1 0%" }}>
-              {leagues}
+            <RoomColumn label="All players and your leagues" style={{ flex: "1 1 0%" }} head={leagues}>
+              {null}
             </RoomColumn>
             <RoomColumn label={picked ? `${picked.leagueName}: who to buy and sell` : "Players"} style={{ flex: "1.6 1 0%" }} stage>
               {main}

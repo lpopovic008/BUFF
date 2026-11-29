@@ -21,7 +21,7 @@ export function appPages(pathname: string, home = false) {
 }
 
 /** The pages standing in the room, whose floor runs right under the tab bar to the screen's bottom. */
-const ROOM_PAGES = new Set(["/", "/league", "/values", "/monitor"]);
+const ROOM_PAGES = new Set(["/", "/league", "/values", "/monitor", "/settings"]);
 
 // Each button is its whole column of the bar, to tap; the one you're on lit by just a small square of the theme's
 // tag color around its icon, not the whole column.

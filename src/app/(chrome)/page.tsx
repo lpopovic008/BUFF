@@ -359,8 +359,8 @@ export default function DashboardPage() {
     projector: ProjectorPlace;
     /** The line on the floor the Red Zone comes up out of (see redZoneStage). */
     redZoneLine: number;
-    /** Where the Red Zone stands while it's up: on that line from tablet width up; on a phone, down on the tab bar's
-     * top, reflected from there. */
+    /** Where the Red Zone stands while it's up: from tablet width up, the screen's bottom (as the starters list does);
+     * on a phone, down on the tab bar's top, reflected from there. */
     redZoneFoot: number;
     /** The floor live games' fields are laid on (see FloorFields): across, and from its front back to its back. */
     fields: { left: number; right: number; front: number; back: number; centered?: boolean };
@@ -402,7 +402,7 @@ export default function DashboardPage() {
       setStand({
         room: height,
         redZoneLine,
-        redZoneFoot: desk ? redZoneLine : height - tabBar,
+        redZoneFoot: desk ? height : height - tabBar,
         // From tablet width up, centered north to south on the floor, the nearest row's outermost end lines on the Red
         // Zone's column's edge and the starters list's (each a column 1rem in from the screen's side, see layCentered);
         // on a phone, across the screen, down to the Red Zone's switch.
@@ -885,8 +885,9 @@ export default function DashboardPage() {
             {redZoneView}
           </div>
         </div>
-        {/* Its reflection coming down out of the floor as its plays come in, and going back up as they go. */}
-        {redZoneUp || redZoneSinking ? (
+        {/* On a phone, its reflection coming down out of the floor as its plays come in, and going back up as they go.
+            (From tablet width up it runs to the screen's bottom, as the starters list does: nothing to reflect.) */}
+        {(redZoneUp || redZoneSinking) && !desktop ? (
           <FloorReflection
             source={redZoneBox}
             rise={{ delayMs: RED_ZONE_PLAYS_AT_MS, ms: RED_ZONE_PLAYS_MS }}
@@ -925,7 +926,7 @@ export default function DashboardPage() {
     );
   // The room's height; how far up from its bottom the floor's lowest grid line is, and the Red Zone's foot.
   const standVars = stand
-    ? { ["--room-h" as string]: `${stand.room}px`, ["--stand" as string]: `${stand.on}px`, ["--rz-foot" as string]: `${stand.room - stand.redZoneLine}px` }
+    ? { ["--room-h" as string]: `${stand.room}px`, ["--stand" as string]: `${stand.on}px`, ["--rz-foot" as string]: `${stand.room - stand.redZoneFoot}px` }
     : undefined;
   // Moving the floor from wherever it's bare (the page's own wrappers, data-floor, touched nowhere else).
   const floorControls = mapShown ? (
@@ -1024,8 +1025,8 @@ export default function DashboardPage() {
 
       {/* Columns standing in the room with no backgrounds of their own — the room behind them: the player graphs at
           its back, angled in toward the middle (turned on their outer edge, so however wide they are that edge stays on
-          the screen), and the starters list, its foot level with the Red Zone's (--rz-foot). The Red Zone stands at the
-          left as a column of its own, as wide as the starters list (see redZoneStage). */}
+          the screen), and the starters list, down to the screen's bottom. The Red Zone stands at the left as a column of
+          its own, as wide as the starters list and as tall (see redZoneStage). */}
       {/* The graphs from the screen's left edge (the Red Zone's column, while it's up) right up to the starters list —
           in front of the live games' fields on the floor, as the Red Zone is: they run on behind the columns, seen
           through them, their writing over them. Nothing between the columns stops a tap or a drag from reaching what's
@@ -1045,15 +1046,11 @@ export default function DashboardPage() {
 
         {/* Starters by game, with its own scroll, so a long list here doesn't push the left column around or vice versa.
             As wide as its rows need (in rem, so it shrinks with the text when the browser zooms out), the map's column
-            taking the rest. It stands upright on the floor, its foot level with the Red Zone's (--rz-foot), facing you square on, as
-            something standing on a line across the floor does — from where it sits under the ticker (past the gap and
-            the row's padding, 0.625rem), so its foot is on the line whether or not it's stuck. Like a phone's, it runs
-            right down to the floor, reflected in it — just what meets the floor, mirrored, as it scrolls — and up behind
-            the see-through ticker and header, scrolled up under them. */}
-        {/* Its foot level with the Red Zone's, so the two are reflected in the floor from the same line. */}
+            taking the rest. It stands upright, facing you square on, from where it sits under the ticker (past the gap and
+            the row's padding, 0.625rem) right down to the screen's bottom, as the Red Zone does (--rz-foot, nothing
+            from tablet width up) — and up behind the see-through ticker and header, scrolled up under them. */}
         <div className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] h-[calc(var(--room-h,100vh)-var(--header-h,0px)-var(--ticker-h,0px)-0.625rem-var(--rz-foot,0px))] w-64 shrink-0 lg:w-72">
-          {/* Its scrollbar hidden (its reflection's copy has none, so they'd not line up), a thin thumb up as it scrolls;
-              scrolled by the page, so its reflection moves with it exactly (see useListScroll). */}
+          {/* Its scrollbar hidden, a thin thumb up as it scrolls; scrolled as an iPhone scrolls (see useListScroll). */}
           <div
             ref={setStartersList}
             data-scroll-list
@@ -1068,8 +1065,6 @@ export default function DashboardPage() {
       {mapOut ? (
         <FloorProjectionTags place={stand.projector} games={projectedGames} map={mapCamera} floor={floorCamera} />
       ) : null}
-      {/* Its reflection: what's at its foot, in the floor. */}
-      <FloorReflection source={startersList} className="pb-16" style={{ paddingTop: `calc(${UNDER_TICKER})` }} />
       {/* The games being played, a field each, on the floor between the Red Zone and the starters list. */}
       {stand && fieldsFloor ? (
         <FloorFields

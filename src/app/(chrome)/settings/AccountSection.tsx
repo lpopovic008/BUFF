@@ -114,7 +114,7 @@ function DeleteAccount() {
         onChange={(e) => setTyped(e.target.value)}
         aria-label="Type DELETE to confirm"
         autoCapitalize="characters"
-        className="w-full min-w-0 border border-border bg-page px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
+        className="w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
       />
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -158,7 +158,7 @@ const PROVIDERS: { id: OAuthProvider; label: string; className: string; logo?: (
   ...(APPLE_SIGN_IN
     ? [{ id: "apple" as const, label: "Sign in with Apple", className: "flex items-center gap-2 bg-ink-primary px-4 py-2 text-sm font-semibold text-page", logo: AppleLogo }]
     : []),
-  { id: "google", label: "Sign in with Google", className: "border border-border bg-page px-4 py-2 text-sm font-medium text-ink-primary transition-colors hover:bg-border/20" },
+  { id: "google", label: "Sign in with Google", className: "border border-border bg-transparent px-4 py-2 text-sm font-medium text-ink-primary transition-colors hover:bg-border/20" },
 ];
 
 function SignedOutView() {
@@ -232,7 +232,7 @@ function SignedOutView() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="w-full min-w-0 border border-border bg-page px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
+            className="w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
           />
         </label>
         <label className="flex min-w-0 flex-1 flex-col gap-1">
@@ -243,7 +243,7 @@ function SignedOutView() {
             onChange={(e) => setPassword(e.target.value)}
             required
             minLength={6}
-            className="w-full min-w-0 border border-border bg-page px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
+            className="w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
           />
         </label>
         <IconButton

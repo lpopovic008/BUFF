@@ -12,7 +12,7 @@ import { FloorReflection } from "@/components/FloorReflection";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { useSwipePager } from "@/hooks/useSwipePager";
 import { LIST_MOVE, useListScroll } from "@/hooks/useListScroll";
-import { LeagueSwitcher, LeagueTitle, MIDDLE_OVER_SIDE, RoomLeague, roomTextZoom } from "@/components/LeagueSwitcher";
+import { LeagueDropdown, LeagueSwitcher, MIDDLE_OVER_SIDE, RoomLeague, roomTextZoom } from "@/components/LeagueSwitcher";
 import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupProviders, MatchupSlide, MatchupStack, useLineNoteOf, useLineupNumbers, useMatchupHeadToHead } from "@/components/LeagueMatchupCarousel";
 import { RoomBench, RoomGraph, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
@@ -705,12 +705,9 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   const games = carousel?.games ?? [];
   const chosen = picked && picked.leagueId === leagueId && picked.week === week ? games.find((g) => g.matchupId === picked.id) : undefined;
   const shownGame = chosen ?? games.find((g) => g.teams.some((t) => t.rosterId === myRosterId)) ?? games[0];
-  // The league shown, folded away under its name (or open, its matchups under it): one open at a time — another
-  // picked opens, this one folding.
-  const [folded, setFolded] = useState(false);
+  // Another league picked: its matchups under the dropdown, any player's card carried on to it.
   const openLeague = (id: string) => {
-    if (id === leagueId) return setFolded((was) => !was);
-    setFolded(false);
+    if (id === leagueId) return;
     setCarry(cardUp && cardPlayer ? { player: cardPlayer, leagueId: id } : null);
     onPick(id);
   };
@@ -798,7 +795,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
     <CareerStageContext.Provider value={cardStage}>
       {/* On the back wall, down to just over the horizon wherever it is — each column scrolling to what's below. */}
       <div className="fixed inset-x-0 top-0 flex gap-4 px-4" style={{ height: `calc(var(--room-h, 100vh) * ${share} - ${OVER_HORIZON})` }}>
-        {/* Your leagues by name, picking the one shown — lit like the header's page tabs (with the write-ups up, the
+        {/* Your leagues in a dropdown, picking the one shown, its matchups under it (with the write-ups up, the
             write-up's contents instead). Stepping aside while the payouts have the floor, so their board can lie in the
             middle of it. */}
         <div
@@ -809,33 +806,12 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           <div ref={setLeagueColumn} data-scroll-list className={column} style={columnPad}>
             <div>
             <div style={{ zoom: middleZoom }}>
-            <ul className="flex flex-col gap-1" aria-label="Your leagues">
-              {leagues.map((league) => {
-                const on = league.leagueId === leagueId;
-                const open = on && !folded;
-                return (
-                  <li key={league.leagueId}>
-                    {/* Its name, a header: folding its matchups away under it, or opening them (and it, picked). */}
-                    <button
-                      type="button"
-                      aria-current={on || undefined}
-                      aria-expanded={open}
-                      onClick={() => openLeague(league.leagueId)}
-                      className={`flex w-full items-center gap-2 px-3 py-2 transition-colors ${
-                        on ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : "text-ink-secondary hover:text-ink-primary"
-                      }`}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <LeagueTitle league={league} start />
-                      </span>
-                    </button>
-                    {/* Its matchups, picking the one whose lineups are in the middle — each team's PF and PA ranks and
-                        projected total under it. */}
-                    {open ? <div className="pb-2 pt-1">{matchups()}</div> : null}
-                  </li>
-                );
-              })}
-            </ul>
+            {/* The league shown, picked from a dropdown — and under it its matchups, picking the one whose lineups are in
+                the middle, each team's PF and PA ranks and projected total under it. */}
+            <div className="flex flex-col gap-2">
+              <LeagueDropdown leagues={leagues} selectedId={leagueId} onSelect={openLeague} label="Your leagues" />
+              {matchups()}
+            </div>
             </div>
             </div>
           </div>

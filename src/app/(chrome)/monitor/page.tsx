@@ -189,7 +189,7 @@ export default function MonitorPage() {
           ? (room: Parameters<typeof FloorTradeCalc>[0]["room"]) => <FloorTradeMove key={floorMove.key} move={floorMove} room={room} />
           : null;
 
-  // Your leagues to pick from: from laptop width up, dropped down from the top of the middle column, over the trades;
+  // Your leagues to pick from: from laptop width up, a dropdown at the top of the left column, over the calculator;
   // on a phone, switched in the page header (see HeaderLeagueSwitcher), as the League Room's are.
   const roomLeagues = (myLeagues ?? []).map((l) => ({ leagueId: l.leagueId, name: l.leagueName, logo: l.logo }));
   const leagues =
@@ -215,14 +215,11 @@ export default function MonitorPage() {
               />
             ) : wide ? (
               <>
-                <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }}>
+                <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }} head={leagues}>
                   {null}
                 </RoomColumn>
                 <RoomColumn label="Trades" style={{ flex: "1.6 1 0%" }}>
-                  <div className="flex flex-col gap-3">
-                    {leagues}
-                    {waiting}
-                  </div>
+                  {waiting}
                 </RoomColumn>
                 <RoomColumn label="Where the league stands" style={{ flex: "1 1 0%" }}>
                   {null}
@@ -286,22 +283,13 @@ function LeagueMonitor({
         if (wide) {
           return (
             <>
-              {/* The calculator a column of its own, the first team's side over the second's. */}
-              <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }}>
-                {stackedCalc}
+              {/* The league picked staying put at the top, the calculator a column of its own under it, the first team's
+                  side over the second's. */}
+              <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }} head={leagues}>
+                <div className="pt-3">{stackedCalc}</div>
               </RoomColumn>
-              {/* The league picked staying put over its trades, scrolled through under it. */}
-              <RoomColumn
-                label="Trades"
-                style={{ flex: "1.6 1 0%" }}
-                stage
-                head={
-                  <div className="flex flex-col gap-3">
-                    {leagues}
-                    {tradesHead}
-                  </div>
-                }
-              >
+              {/* The count and filters staying put over the trades, scrolled through under them. */}
+              <RoomColumn label="Trades" style={{ flex: "1.6 1 0%" }} stage head={tradesHead}>
                 {cards}
               </RoomColumn>
               <RoomColumn label="Where the league stands" style={{ flex: "1 1 0%" }}>
