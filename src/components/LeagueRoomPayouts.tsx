@@ -42,6 +42,9 @@ const UNDER_TITLE = 18;
 const OVER_HINGE = 14;
 /** The gap between the board's near edge and what's under it (px). */
 const INFO_GAP = 16;
+/** On the back wall (see FloorPayouts' `wallInfo`): the box's gap under the title, and the most of the room it takes. */
+const WALL_INFO_GAP = 10;
+const WALL_INFO_MOST = 0.34;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -254,9 +257,14 @@ function FloorPayouts({
   // smaller to fit there, between it and the title, and across the floor — and whatever room's left over above it.
   const VIEW_COS = Math.cos((VIEW_TILT * Math.PI) / 180);
   const fullDeep = depth * fullZoom;
-  // The board's headings stand up off its back (see PayoutBoard): room left for them under the title.
-  const highest = titleBottom + UNDER_TITLE + over * fullZoom * VIEW_SIN;
-  const boardFoot = floor.bottom - infoH - INFO_GAP;
+  // Kept to the bottom (from laptop width up), what's under the board — the legend, the totals, the rules — stands on
+  // the back wall under the title instead, the floor hinged under it, so the board's all that's on the floor.
+  const wallInfo = atBottom;
+  const wallBottom = titleBottom + (wallInfo && infoH > 0 ? WALL_INFO_GAP + infoH : 0);
+  // The board's headings stand up off its back (see PayoutBoard): room left for them under the title (and the wall's
+  // box).
+  const highest = wallBottom + UNDER_TITLE + over * fullZoom * VIEW_SIN;
+  const boardFoot = wallInfo ? floor.bottom : floor.bottom - infoH - INFO_GAP;
   let fit = 1;
   if (atBottom) {
     // How tall (and wide) the board shows at fit m: its near edge m * fullDeep back, seen under finalP.
@@ -452,8 +460,31 @@ function FloorPayouts({
       <div data-floor-ui className="fixed z-[7]" style={{ top: title.top, left: title.left, width: title.width, opacity: titleIn }} ref={setTitleBox}>
         <FloorTitle title="Payouts" onClose={onClose} back={back} />
       </div>
-      {/* On the floor in front of the board: the legend, the totals, the rules' editor — moved along with it. */}
-      {data ? (
+      {/* Kept to the bottom (from laptop width up): the legend, the totals, the rules' editor on the back wall under the
+          title, as wide as it, scrolling within it past what fits. */}
+      {data && wallInfo ? (
+        <div
+          ref={setInfo}
+          data-floor-ui
+          className={`fixed z-[7] flex flex-col gap-4 overflow-y-auto overscroll-contain ${live ? "" : "pointer-events-none"}`}
+          style={{ top: titleBottom + WALL_INFO_GAP, left: title.left, width: title.width, maxHeight: RH * WALL_INFO_MOST, opacity: labels, transform: `translateY(${(1 - labels) * 8}px)` }}
+          inert={!live}
+        >
+          <PayoutLegend ledger={data.ledger} plan={data.plan} regularSeasonWeeks={data.season.results.regularSeasonWeeks} />
+          <div className="border-t border-grid pt-3">
+            <PayoutTotals
+              season={data.season}
+              plan={data.plan}
+              ledger={data.ledger}
+              stacked={stacked}
+              onStack={() => setStacked((s) => !s)}
+              onPlanChange={data.onPlanChange}
+            />
+          </div>
+        </div>
+      ) : null}
+      {/* On the floor in front of the board (on a phone): the legend, the totals, the rules' editor — moved along with it. */}
+      {data && !wallInfo ? (
         <div
           data-floor-ui
           className={`fixed z-[6] overflow-hidden touch-none ${live ? "" : "pointer-events-none"}`}
@@ -486,7 +517,7 @@ function FloorPayouts({
             </div>
           </div>
         </div>
-      ) : open && p >= LOOKED - 0.001 ? (
+      ) : !data && open && p >= LOOKED - 0.001 ? (
         <p className="fixed z-[6] text-sm text-ink-secondary" style={{ top: finalPose.hinge + 8, left: floor.left, width: floor.width }}>
           Loading payouts…
         </p>

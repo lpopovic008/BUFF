@@ -137,11 +137,14 @@ export interface BoardOnFloor {
   onLayout?: (width: number, depth: number, over: number) => void;
 }
 
-/** On the floor, a dot where a cube would stand: its radius (board px). */
-const DOT_R = 1.8;
-/** How strong the team names' reflections in the floor are, and how far down they reach (a share of the name's height). */
+/** On the floor, a little ball where a cube would stand, floating at the middle of where it would be: its radius (board px). */
+const DOT_R = 1.6;
+/** How strong the team names' reflections in the floor are, and how far down they reach (a share of the name's height:
+ * all of it, the mirror image of what stands over the floor). */
 const NAME_REFLECTION = 0.2;
-const REFLECTION_REACH = 0.75;
+const REFLECTION_REACH = 1;
+/** The widest the manager column gets (board px): a name longer than fits is cut short with "…". */
+const MOST_MANAGER = 220;
 
 export function PayoutBoard({
   rows,
@@ -164,7 +167,9 @@ export function PayoutBoard({
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [managerCol, setManagerCol] = useState(MIN_MANAGER);
-  const namesKey = rows.map((r) => r.name).join("\n");
+  // Each team's name and username as they fit the manager column (cut short with "…" past its widest).
+  const [fittedNames, setFittedNames] = useState<Record<string, { name: string; username: string }>>({});
+  const namesKey = rows.map((r) => `${r.name}\t${r.username}`).join("\n");
   // The board's width follows its box; the manager column fits the longest team name.
   const floorWidth = onFloor ? Math.round(onFloor.width) : null;
   useLayoutEffect(() => {
@@ -174,9 +179,27 @@ export function PayoutBoard({
     const measure = () => {
       setWidth(floorWidth ?? Math.round(el.clientWidth));
       if (!ctx) return;
-      ctx.font = `600 ${FONT.name}px ${getComputedStyle(el).fontFamily}`;
-      const widest = Math.max(0, ...namesKey.split("\n").map((n) => ctx.measureText(n).width));
-      setManagerCol(Math.min(Math.max(MIN_MANAGER, Math.ceil(widest) + 14), 220));
+      // As big as they're drawn: on the floor, standing up FLOOR_TEXT times their size (see label).
+      const grow = floorWidth != null ? FLOOR_TEXT : 1;
+      const family = getComputedStyle(el).fontFamily;
+      const nameFont = `600 ${FONT.name * grow}px ${family}`;
+      const userFont = `${FONT.username * grow}px ${family}`;
+      const widthOf = (text: string, font: string) => {
+        ctx.font = font;
+        return ctx.measureText(text).width;
+      };
+      const pairs = namesKey ? namesKey.split("\n").map((l) => l.split("\t") as [string, string]) : [];
+      const widest = Math.max(0, ...pairs.map(([n, u]) => Math.max(widthOf(n, nameFont), widthOf(u ?? "", userFont))));
+      const col = Math.min(Math.max(MIN_MANAGER, Math.ceil(widest) + 14), MOST_MANAGER);
+      setManagerCol(col);
+      // Cut short, a letter at a time, to the column less its gap — never into the first week's.
+      const fit = (text: string, font: string) => {
+        if (widthOf(text, font) <= col - 14) return text;
+        let t = text;
+        while (t.length > 1 && widthOf(`${t}…`, font) > col - 14) t = t.slice(0, -1);
+        return `${t.trimEnd()}…`;
+      };
+      setFittedNames(Object.fromEntries(pairs.map(([n, u]) => [`${n}\t${u}`, { name: fit(n, nameFont), username: fit(u ?? "", userFont) }])));
     };
     if (floorWidth != null) {
       measure();
@@ -549,21 +572,24 @@ export function PayoutBoard({
       {rows.map((r, i) => {
         const y = rowY(i);
         const { pieces, end } = geometry[i];
+        const fitted = fittedNames[`${r.name}\t${r.username}`] ?? { name: r.name, username: r.username };
         return (
           <g key={r.key}>
             {onFloor ? (
               <>
-                {/* The team's name reflected in the floor, upside down just under where it stands. */}
+                {/* The team's name and username reflected in the floor: the mirror image of them standing over it, each
+                    as far under the floor as it stands over it, upside down. */}
                 <g style={{ opacity: NAME_REFLECTION }}>
-                  {label(4, y + rowDepth * FRONT, 0, r.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)" } }, 0, true)}
+                  {label(4, y + rowDepth * FRONT, 0, fitted.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)" } }, FONT.username + 2, true)}
+                  {label(4, y + rowDepth * FRONT, 0, fitted.username, FONT.username, { style: { fill: "var(--color-ink-muted)" } }, 0, true)}
                 </g>
-                {label(4, y + rowDepth * FRONT, 0, r.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)", ...halo } }, FONT.username + 2)}
-                {label(4, y + rowDepth * FRONT, 0, r.username, FONT.username, { style: { fill: "var(--color-ink-muted)", ...halo } })}
+                {label(4, y + rowDepth * FRONT, 0, fitted.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)", ...halo } }, FONT.username + 2)}
+                {label(4, y + rowDepth * FRONT, 0, fitted.username, FONT.username, { style: { fill: "var(--color-ink-muted)", ...halo } })}
               </>
             ) : (
               <>
-                {label(4, y + rowDepth * 0.36, 0, r.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)", ...halo } })}
-                {label(4, y + rowDepth * 0.72, 0, r.username, FONT.username, { style: { fill: "var(--color-ink-muted)", ...halo } })}
+                {label(4, y + rowDepth * 0.36, 0, fitted.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)", ...halo } })}
+                {label(4, y + rowDepth * 0.72, 0, fitted.username, FONT.username, { style: { fill: "var(--color-ink-muted)", ...halo } })}
               </>
             )}
             {label(totalX + TOTAL_COL / 2, y + rowDepth * mid, 0, money(r.total), FONT.label, {
@@ -597,15 +623,15 @@ export function PayoutBoard({
   );
 
   if (onFloor) {
-    // A dot on the floor where a cube would stand on every square none does — where the middle of one its row's
-    // smallest size would be — gone as the cubes stack.
-    const dotBack = (sides.length ? Math.min(...sides) : MAX_CUBE / 2) / 2;
+    // A little ball on every square no cube stands on, floating at the very middle of where its row's smallest cube
+    // would stand there (rising with the cubes), flat — no shading — as big as it shows at that spot; gone as the
+    // cubes stack.
+    const half = (sides.length ? Math.min(...sides) : MAX_CUBE / 2) / 2;
     const dots = rows.flatMap((r, i) =>
       [...r.weeks, ...(r.season ? [r.season] : [])].flatMap((c, k) => {
         if (c.amount > 0) return [];
-        const [cx, cy] = [cellX(k), frontY(i) - dotBack];
-        const ring = Array.from({ length: 12 }, (_, n) => pt(cx + DOT_R * Math.cos((n / 12) * 2 * Math.PI), cy + DOT_R * Math.sin((n / 12) * 2 * Math.PI)));
-        return [<polygon key={`${r.key}-${k}`} points={ring.join(" ")} />];
+        const [sx, sy, sc] = project(cellX(k), frontY(i) - half, half * onFloor.rise);
+        return [<circle key={`${r.key}-${k}`} cx={sx} cy={sy} r={Math.max(0.6, DOT_R * sc)} />];
       })
     );
     return width > 0 ? (
