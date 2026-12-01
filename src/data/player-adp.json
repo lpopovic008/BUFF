@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-29T21:15:47.317Z",
+  "updatedAt": "2026-12-01T03:46:22.763Z",
   "source": "yafsb",
   "dynastyOneQB": [
     {
@@ -1299,12 +1299,6 @@
       "adp": 214.9
     },
     {
-      "name": "Aaron Rodgers",
-      "position": "QB",
-      "team": "PIT",
-      "adp": 215
-    },
-    {
       "name": "Mason Taylor",
       "position": "TE",
       "team": "NYJ",
@@ -1527,6 +1521,12 @@
       "adp": 238.6
     },
     {
+      "name": "Brandon Aiyuk",
+      "position": "WR",
+      "team": "WAS",
+      "adp": 238.6
+    },
+    {
       "name": "Michael Penix Jr.",
       "position": "QB",
       "team": "ATL",
@@ -1573,12 +1573,6 @@
       "position": "WR",
       "team": "NE",
       "adp": 241.6
-    },
-    {
-      "name": "Tua Tagovailoa",
-      "position": "QB",
-      "team": "ATL",
-      "adp": 242.1
     },
     {
       "name": "Oscar Delp",
@@ -3041,12 +3035,6 @@
       "adp": 192.3
     },
     {
-      "name": "Aaron Rodgers",
-      "position": "QB",
-      "team": "PIT",
-      "adp": 192.3
-    },
-    {
       "name": "Demond Claiborne",
       "position": "RB",
       "team": "MIN",
@@ -3087,12 +3075,6 @@
       "position": "WR",
       "team": "LV",
       "adp": 198.8
-    },
-    {
-      "name": "Tua Tagovailoa",
-      "position": "QB",
-      "team": "ATL",
-      "adp": 201
     },
     {
       "name": "Tank Dell",
@@ -3583,7 +3565,7 @@
     {
       "name": "Brandon Aiyuk",
       "position": "WR",
-      "team": "SF",
+      "team": "WAS",
       "adp": 267.5
     },
     {
@@ -3651,12 +3633,6 @@
       "position": "QB",
       "team": "TB",
       "adp": 271.8
-    },
-    {
-      "name": "Miller Moss",
-      "position": "QB",
-      "team": "CHI",
-      "adp": 274.6
     },
     {
       "name": "Emanuel Wilson",
@@ -6243,12 +6219,6 @@
       "adp": 132.9
     },
     {
-      "name": "Aaron Rodgers",
-      "position": "QB",
-      "team": "PIT",
-      "adp": 134.4
-    },
-    {
       "name": "Xavier Worthy",
       "position": "WR",
       "team": "KC",
@@ -6487,12 +6457,6 @@
       "position": "DEF",
       "team": "NE",
       "adp": 167.5
-    },
-    {
-      "name": "Tua Tagovailoa",
-      "position": "QB",
-      "team": "ATL",
-      "adp": 169
     },
     {
       "name": "DAL",
