@@ -24,7 +24,7 @@ import {
 import { PayoutReading, readPayoutDescription } from "@/lib/payout-ai";
 
 const FIELD =
-  "border border-border bg-page px-2 py-1.5 text-sm text-ink-primary outline-none focus:border-series-1";
+  "border border-border bg-page px-2 py-1.5 text-sm text-ink-primary outline-none focus:border-accent-2";
 const LABEL =
   "text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-muted";
 
@@ -116,7 +116,7 @@ function BuyIns({
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="pb-1.5 text-sm font-medium text-series-1 hover:underline"
+          className="pb-1.5 text-sm font-medium text-accent-2 hover:underline"
           aria-expanded={open}
         >
           {open ? "Hide each manager’s buy-in" : "Set each manager’s buy-in"}

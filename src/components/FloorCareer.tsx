@@ -62,7 +62,7 @@ export function LineupTiles({ position, numbers }: { position: string; numbers: 
       label: "Season rank",
       value: `${position}${seasonRank}`,
       sub: "in points",
-      className: "text-series-1",
+      className: "text-accent-2",
       said: `Season rank: ${ordinal(seasonRank)} among ${position}s in points this season`,
     });
   if (ppg !== null) tiles.push({ label: "A game", value: ppg.toFixed(1), sub: "points this season", className: "text-ink-primary", said: `${ppg.toFixed(1)} points a game this season` });

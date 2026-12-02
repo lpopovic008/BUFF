@@ -90,7 +90,7 @@ function TeamContent() {
       <div>
         <Link
           href={`/league?id=${leagueId}`}
-          className="flex items-center gap-1 text-sm font-medium text-series-1 hover:underline"
+          className="flex items-center gap-1 text-sm font-medium text-accent-2 hover:underline"
         >
           <ChevronLeftIcon className="h-4 w-4" /> {league.name}
         </Link>

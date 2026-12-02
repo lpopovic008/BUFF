@@ -37,7 +37,7 @@ export function SortHeader({
         } ${align === "right" ? "flex-row-reverse" : ""}`}
       >
         <span>{children}</span>
-        <span aria-hidden="true" className={active ? "text-series-1" : "text-ink-muted/40"}>
+        <span aria-hidden="true" className={active ? "text-accent-2" : "text-ink-muted/40"}>
           {active ? (state!.direction === "asc" ? "▲" : "▼") : "▾"}
         </span>
       </button>

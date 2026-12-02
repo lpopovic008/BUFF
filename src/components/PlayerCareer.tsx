@@ -68,7 +68,7 @@ function LineupLine({ position, numbers }: { position: string; numbers: LineupNu
   const items: { value: string; className?: string; style?: React.CSSProperties; text: string }[] = [];
   if (valueRank !== null)
     items.push({ value: String(valueRank), className: "text-accent", text: `${dynasty ? "Dynasty" : "Redraft"} rank — ${ordinal(valueRank)} among ${position}s by trade value` });
-  if (seasonRank !== null) items.push({ value: String(seasonRank), className: "text-series-1", text: `Season rank — ${ordinal(seasonRank)} among ${position}s in points this season` });
+  if (seasonRank !== null) items.push({ value: String(seasonRank), className: "text-accent-2", text: `Season rank — ${ordinal(seasonRank)} among ${position}s in points this season` });
   if (ppg !== null) items.push({ value: ppg.toFixed(1), className: "text-ink-muted", text: "Points per game this season" });
   if (bye) items.push({ value: "BYE", className: "text-ink-muted", text: "On a bye this week" });
   else if (opponent)

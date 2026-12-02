@@ -42,6 +42,9 @@
      rank, the second team in a trade: cyan, on the page and on a plate. */
   --accent: #0891b2;
   --on-tag-accent: #22d3ee;
+  /* The other: the original neon look's pink (see recap-graphic.ts), deeper to read on white — a player's season
+     rank, links and the like, the active sort, selected text. */
+  --accent-2: #e0177f;
 
   --series-1: #2a78d6; /* blue */
   --series-2: #eb6834; /* orange */
@@ -103,6 +106,7 @@
   --on-tag-tone-mid: #e06a00;
   --accent: #22d3ee;
   --on-tag-accent: #0e7490;
+  --accent-2: #ff2e9a;
 
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -146,6 +150,7 @@
   --color-border: var(--border);
 
   --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
@@ -212,7 +217,7 @@ body {
 }
 
 ::selection {
-  background: var(--color-series-1);
+  background: var(--color-accent-2);
   color: white;
 }
 

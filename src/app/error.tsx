@@ -17,7 +17,7 @@ export default function GlobalError({
       </p>
       <button
         onClick={reset}
-        className="mt-2 bg-series-1 px-4 py-2 text-sm font-medium text-white transition-transform hover:opacity-90 active:scale-95"
+        className="mt-2 bg-accent-2 px-4 py-2 text-sm font-medium text-white transition-transform hover:opacity-90 active:scale-95"
       >
         Try again
       </button>

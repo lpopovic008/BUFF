@@ -233,7 +233,7 @@ function RankedName({ resolved, align }: { resolved: ResolvedSlot; align: "left"
     <span key="value" className="w-[3ch] shrink-0 text-center text-accent" title={valueRank ? `${player!.position}${valueRank} by trade value` : undefined}>
       {valueRank ?? ""}
     </span>,
-    <span key="season" className="w-[3ch] shrink-0 text-center text-series-1" title={seasonRank ? `${player!.position}${seasonRank} by points this season` : undefined}>
+    <span key="season" className="w-[3ch] shrink-0 text-center text-accent-2" title={seasonRank ? `${player!.position}${seasonRank} by points this season` : undefined}>
       {seasonRank ?? ""}
     </span>,
     <span key="ppg" className="w-[4ch] shrink-0 text-center text-ink-muted" title={ppg !== null ? "Points per game this season" : undefined}>
