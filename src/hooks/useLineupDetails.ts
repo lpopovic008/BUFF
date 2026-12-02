@@ -7,6 +7,9 @@ import { useWeekGames } from "@/hooks/useWeekGames";
 import { useGamePlays } from "@/hooks/useRedZoneFeed";
 import { GAME_MS, useLiveNow } from "@/components/PointsGraph";
 import { getWeeklyPlayerLines, weighProjection } from "@/lib/sleeper";
+import { statLine } from "@/lib/play-lines";
+import { LIVE_TTL_SECONDS } from "@/lib/live-clock";
+import { useLiveTick } from "@/hooks/useLiveTick";
 import { onPace, paceShare } from "@/lib/live-play-points";
 import { gameBreak } from "@/lib/nfl-schedule";
 import { liveProjection } from "@/lib/matchup-timeline";
@@ -15,8 +18,8 @@ import { defenseRanks, PlayerStatsSnapshot } from "@/lib/player-stats";
 
 /**
  * What a league's lineups show around each starter, for a week: the week's NFL games, every starter's projection
- * stats, each team's live projected total, how each starter's points read (see LineTone) and each starter's second
- * line (see LineNote) — all under the league's scoring.
+ * stats, each team's live projected total, how each starter's points read (see LineTone) and each starter's notes —
+ * his stats so far and his second line (see LineNote) — all under the league's scoring.
  */
 export function useLineupDetails(
   carousel: LeagueMatchupCarouselData | null,
@@ -39,6 +42,22 @@ export function useLineupDetails(
       cancelled = true;
     };
   }, [season, week]);
+  // Every player's stats so far this week, once the week's first game has kicked off — read again on each live tick.
+  const started = weekGames.some((g) => g.state !== "pre");
+  const tick = useLiveTick();
+  const [weekStats, setWeekStats] = useState<Record<string, Record<string, number>>>({});
+  useEffect(() => {
+    if (!season || week == null || !started) return;
+    let cancelled = false;
+    getWeeklyPlayerLines("stats", season, week, LIVE_TTL_SECONDS)
+      .then((lines) => {
+        if (!cancelled) setWeekStats(Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, line.stats])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [season, week, started, tick]);
   // Each team's projected total: Sleeper's pregame projections, each swapped for the player's actual
   // points once their game is over — so it only moves as games finish.
   const projected = useMemo(() => {
@@ -94,6 +113,7 @@ export function useLineupDetails(
     const out = new Map<string, LineNote>();
     if (!carousel) return out;
     const opponentOf = new Map(weekGames.flatMap((g) => [[g.homeTeam, g.awayTeam] as const, [g.awayTeam, g.homeTeam] as const]));
+    const gameOf = new Map(weekGames.flatMap((g) => [[g.homeTeam, g] as const, [g.awayTeam, g] as const]));
     for (const game of carousel.games) {
       for (const t of game.teams) {
         for (const slot of [...t.slots, ...t.bench]) {
@@ -110,11 +130,13 @@ export function useLineupDetails(
             rank: defense?.rank ?? null,
             share: defense?.share ?? null,
             projected: typeof weighed === "number" ? weighed : null,
+            // Only once his game's started: before, last week's (or nothing) would read as this one's.
+            stats: p.team && gameOf.get(p.team) && gameOf.get(p.team)!.state !== "pre" ? statLine(p.position, weekStats[p.playerId]) : "",
           });
         }
       }
     }
     return out;
-  }, [carousel, weekGames, projectionStats, scoring, matchupRanks]);
+  }, [carousel, weekGames, projectionStats, scoring, matchupRanks, weekStats]);
   return { weekGames, projectionStats, projected, lineTones, lineNotes };
 }

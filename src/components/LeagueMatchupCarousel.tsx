@@ -36,6 +36,8 @@ export interface LineNote {
   rank: number | null;
   share: number | null;
   projected: number | null;
+  /** His game so far this week in a few words (see statLine) — empty before his game starts, or with nothing to show. */
+  stats: string;
 }
 const EMPTY_NOTES = new Map<string, LineNote>();
 const LineNoteContext = createContext<Map<string, LineNote>>(EMPTY_NOTES);
@@ -225,8 +227,10 @@ function SlotPhoto({ player }: { player: ResolvedPlayer }) {
  */
 function RankedName({ resolved, align }: { resolved: ResolvedSlot; align: "left" | "right" }) {
   const { player, valueRank, seasonRank, ppg } = resolved;
-  // Written out in full (the League page), a little bigger on a phone too.
-  const nameText = useContext(FullNamesContext) ? NAME_TEXT_FULL : ROW_TEXT;
+  // Written out in full (the League page), a little bigger on a phone too — and there, his game's stats under his name.
+  const full = useContext(FullNamesContext);
+  const nameText = full ? NAME_TEXT_FULL : ROW_TEXT;
+  const stats = useContext(LineNoteContext).get(player!.playerId)?.stats ?? "";
   // Each in a column of its own width, kept even when it's empty, so every row's line up — the numbers centered in
   // the column.
   const pieces = [
@@ -246,6 +250,12 @@ function RankedName({ resolved, align }: { resolved: ResolvedSlot; align: "left"
       <OpensCareer resolved={resolved} className={`block max-w-full truncate ${nameText} font-bold leading-tight text-ink-primary hover:underline ${align === "right" ? "text-right" : "text-left"}`}>
         <PlayerName name={player!.name} />
       </OpensCareer>
+      {/* His stats this week, under his name: kept a line tall before his game, or with none, so rows don't jump. */}
+      {full ? (
+        <span className={`block min-h-[1em] max-w-full truncate whitespace-nowrap font-semibold tabular-nums text-ink-secondary ${NOTE_TEXT}`} title={stats || undefined}>
+          {stats}
+        </span>
+      ) : null}
       {/* Kept a line tall even with nothing on it. */}
       <span className={`flex min-h-[1em] max-w-full gap-1 overflow-hidden whitespace-nowrap font-semibold tabular-nums ${NOTE_TEXT}`}>
         {align === "right" ? pieces.reverse() : pieces}
