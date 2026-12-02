@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useState } from "react";
-import { TradeFloorContext } from "@/components/FloorTradeMove";
+import { type FloorTrade, TradeFloorContext } from "@/components/FloorTradeMove";
 import { TimelineColumn } from "@/lib/roster-timeline";
 import { TimelinePlayer } from "@/lib/league-trades";
 import { AnalyzedTrade, TRADE_SIDE_COLORS } from "@/lib/trades";
@@ -17,9 +17,9 @@ const byValue = (people: Map<string, TimelinePlayer>) => (a: string, b: string) 
 
 /**
  * The league's trades, one at a time, on the room's floor (see TradeFloorContext, FloorTradeMove): the trade shown
- * (`shownId`, picked elsewhere — the card read in its column — else the latest) played out between the trading teams'
- * rosters, and a season's trades on a line in front of them to pick from — each picked there told to `onShow`. Nothing
- * of it on the page itself.
+ * (`shownId`, picked elsewhere — the card read in its column — else the latest) drawn between the trading teams'
+ * rosters, the trades before and after it beside it, and a season's trades on a line behind them to pick from — each
+ * picked there told to `onShow`. Nothing of it on the page itself.
  */
 export function TradeViewer({
   timeline,
@@ -50,7 +50,6 @@ export function TradeViewer({
   const shownAt = shownId != null ? columns.findIndex((c) => c.tradeId === shownId) : -1;
   const picked = shownAt >= 0 ? shownAt : ownPick;
   const column = columns[picked];
-  const trade = column?.tradeId ? trades.find((t) => t.id === column.tradeId) : undefined;
 
   const pick = (i: number) => {
     const next = Math.max(0, Math.min(columns.length - 1, i));
@@ -62,40 +61,56 @@ export function TradeViewer({
   // The floor's timeline: one season's trades — the one filtered to, else the shown trade's — spaced among themselves;
   // a swipe steps through them, on into the next season or the last where none's filtered to.
   const seasonOf = (c: TimelineColumn) => trades.find((t) => t.id === c.tradeId)?.season ?? String(new Date(c.at).getFullYear());
-  const floorSeason = () => {
+  const inSeasonOf = () => {
     const shown = season ?? (column ? seasonOf(column) : "");
-    const inSeason = columns.flatMap((c, i) => (seasonOf(c) === shown ? [{ c, i }] : []));
-    const spaced = trackOffsets(inSeason.map(({ c }) => c.at), TRACK_GAP_PX);
+    return { shown, inSeason: columns.flatMap((c, i) => (seasonOf(c) === shown ? [{ c, i }] : [])) };
+  };
+  // Where a swipe the way `by` goes from the trade shown: its column, or null where there's none that way.
+  const stepFrom = (by: 1 | -1): number | null => {
+    if (season === null) return picked + by >= 0 && picked + by < columns.length ? picked + by : null;
+    const { inSeason } = inSeasonOf();
     const at = inSeason.findIndex(({ i }) => i === picked);
+    const next = at < 0 ? (by > 0 ? 0 : inSeason.length - 1) : at + by;
+    return next >= 0 && next < inSeason.length ? inSeason[next].i : null;
+  };
+  const floorSeason = () => {
+    const { shown, inSeason } = inSeasonOf();
+    const spaced = trackOffsets(inSeason.map(({ c }) => c.at), TRACK_GAP_PX);
     return {
       season: shown,
       trades: inSeason.map(({ c }, k) => ({ at: c.at, offset: spaced[k] })),
-      picked: at,
+      picked: inSeason.findIndex(({ i }) => i === picked),
       onPick: (k: number) => pick(inSeason[k].i),
       onStep: (by: 1 | -1) => {
-        if (season === null) return pick(picked + by);
-        const next = at < 0 ? (by > 0 ? 0 : inSeason.length - 1) : at + by;
-        if (next >= 0 && next < inSeason.length) pick(inSeason[next].i);
+        const next = stepFrom(by);
+        if (next !== null) pick(next);
       },
     };
   };
-  // On the room's floor: the trade shown, played afresh each trade.
+  // A trade on the room's floor, as the trade left the rosters: each piece's value as the trade was made; each team's
+  // color, as the trade's card has it.
+  const floorTrade = (i: number | null): FloorTrade | null => {
+    const c = i === null ? undefined : columns[i];
+    if (!c?.tradeId || !c.move) return null;
+    const t = trades.find((x) => x.id === c.tradeId);
+    return {
+      key: c.tradeId,
+      rosters: tradeRosters(c),
+      moved: new Set(c.move.adds.map(([id]) => id)),
+      people,
+      order: byValue(people),
+      teamName: (rosterId) => teams.find((x) => x.rosterId === rosterId)?.name ?? `Team ${rosterId}`,
+      valueOf: (id) => (valueAt ? valueAt(id, c.at) : (people.get(id)?.value ?? null)),
+      colors: new Map((t?.sides ?? []).map((side, k) => [side.rosterId, TRADE_SIDE_COLORS[k % TRADE_SIDE_COLORS.length]])),
+    };
+  };
+  // On the room's floor: the trade shown, and the ones a swipe either way would go to (drawn beside it, where there's room).
   const toFloor = useContext(TradeFloorContext);
   const tradeKey = column?.tradeId ?? null;
   useEffect(() => {
-    if (!toFloor || !column || !tradeKey) return;
-    toFloor({
-      key: tradeKey,
-      rosters: tradeRosters(column),
-      moved: new Set(column.move!.adds.map(([id]) => id)),
-      people,
-      order: byValue(people),
-      teamName: (rosterId) => teams.find((t) => t.rosterId === rosterId)?.name ?? `Team ${rosterId}`,
-      // Each piece's value as the trade was made; each team's color, as the trade's card has it.
-      valueOf: (id) => (valueAt ? valueAt(id, column.at) : (people.get(id)?.value ?? null)),
-      colors: new Map((trade?.sides ?? []).map((side, i) => [side.rosterId, TRADE_SIDE_COLORS[i % TRADE_SIDE_COLORS.length]])),
-      timeline: floorSeason(),
-    });
+    const shown = floorTrade(picked);
+    if (!toFloor || !shown) return;
+    toFloor({ ...shown, before: floorTrade(stepFrom(-1)), after: floorTrade(stepFrom(1)), timeline: floorSeason() });
     // (The column's the trade's: its key says when it's another.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toFloor, tradeKey, people, teams, season]);
