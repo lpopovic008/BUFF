@@ -230,7 +230,7 @@ function RankedName({ resolved, align }: { resolved: ResolvedSlot; align: "left"
   // Each in a column of its own width, kept even when it's empty, so every row's line up — the numbers centered in
   // the column.
   const pieces = [
-    <span key="value" className="w-[3ch] shrink-0 text-center text-series-4" title={valueRank ? `${player!.position}${valueRank} by trade value` : undefined}>
+    <span key="value" className="w-[3ch] shrink-0 text-center text-accent" title={valueRank ? `${player!.position}${valueRank} by trade value` : undefined}>
       {valueRank ?? ""}
     </span>,
     <span key="season" className="w-[3ch] shrink-0 text-center text-series-1" title={seasonRank ? `${player!.position}${seasonRank} by points this season` : undefined}>
