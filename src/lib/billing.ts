@@ -1,0 +1,85 @@
+"use client";
+
+// The app's side of Commish Pro (see pro.ts, docs/payments.md): reading the signed-in account's subscription, and
+// asking the billing function (supabase/functions/billing) to start, change or cancel one — it alone talks to Stripe and
+// PayPal, with keys that never come here.
+
+import { useEffect, useSyncExternalStore } from "react";
+import { supabase, supabaseConfigured } from "@/lib/supabase";
+import { useSession } from "@/lib/auth";
+import { hasPro, paymentsOn, type Subscription } from "@/lib/pro";
+
+/** Asks the billing function to do `action`; its answer, or the reason it couldn't. */
+async function billing<T>(action: string, extra: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.functions.invoke("billing", { method: "POST", body: { action, ...extra } });
+  if (error) {
+    // The function's own reason, where it gave one, over supabase-js's generic one.
+    const said = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(said?.error ?? error.message ?? "Something went wrong.");
+  }
+  return data as T;
+}
+
+/** This page, to come back to from Stripe's. */
+const here = () => window.location.href.split("#")[0].replace(/[?&]pro=welcome/, "");
+
+export async function startCardCheckout(): Promise<void> {
+  const { url } = await billing<{ url: string }>("stripe-checkout", { returnUrl: here() });
+  window.location.href = url;
+}
+
+export async function openCardPortal(): Promise<void> {
+  const { url } = await billing<{ url: string }>("stripe-portal", { returnUrl: here() });
+  window.location.href = url;
+}
+
+export const activatePayPal = (id: string) => billing<{ ok: true }>("paypal-activate", { id });
+export const cancelSubscription = () => billing<{ ok: true }>("cancel");
+export const resumeSubscription = () => billing<{ ok: true }>("resume");
+export const venmoClaim = () => billing<{ code: string; handle: string }>("venmo-claim");
+export const pendingVenmo = () => billing<{ admin: boolean; claims: { code: string; created_at: string }[] }>("admin-pending");
+export const approveVenmo = (code: string) => billing<{ ok: true }>("venmo-approve", { code });
+
+// ---------- The account's subscription, shared by everything that asks ----------
+
+type State = { userId: string | null; sub: Subscription | null; loaded: boolean };
+let state: State = { userId: null, sub: null, loaded: false };
+const listeners = new Set<() => void>();
+const set = (next: State) => {
+  state = next;
+  listeners.forEach((l) => l());
+};
+
+/** Reads the account's subscription afresh (after a purchase, a cancellation, or signing in as someone else). */
+export async function refreshSubscription(userId: string | null = state.userId): Promise<void> {
+  if (!userId || !supabaseConfigured) return set({ userId, sub: null, loaded: true });
+  const { data } = await supabase.from("subscriptions").select("provider, status, current_period_end").eq("user_id", userId).maybeSingle();
+  if (state.userId === userId || state.userId === null) set({ userId, sub: (data as Subscription | null) ?? null, loaded: true });
+}
+
+/**
+ * The signed-in account's Commish Pro: its subscription (null with none, or signed out), whether it has Pro now —
+ * always, while nothing's locked behind it (no way to pay set up yet) — and whether that's been worked out yet.
+ */
+export function useProAccess(): { pro: boolean; sub: Subscription | null; loaded: boolean; signedIn: boolean; userId: string | null } {
+  const { session, loaded: sessionLoaded } = useSession();
+  const userId = session?.user.id ?? null;
+  useEffect(() => {
+    if (!sessionLoaded || !paymentsOn()) return;
+    if (state.userId !== userId || !state.loaded) {
+      state = { userId, sub: null, loaded: false };
+      void refreshSubscription(userId);
+    }
+  }, [userId, sessionLoaded]);
+  const snapshot = useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+    () => state
+  );
+  const mine = snapshot.userId === userId ? snapshot : { sub: null, loaded: false };
+  if (!paymentsOn()) return { pro: true, sub: null, loaded: true, signedIn: !!session, userId };
+  return { pro: hasPro(mine.sub), sub: mine.sub, loaded: sessionLoaded && (userId === null || mine.loaded), signedIn: !!session, userId };
+}

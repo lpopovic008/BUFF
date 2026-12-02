@@ -5,6 +5,7 @@ import { PlayerPathFloorContext } from "@/components/FloorPlayerPath";
 import { useLeagueTrades } from "@/hooks/useLeagueTrades";
 import { AnalyzedTrade, chartPieces, filterTrades, playerRoute, TRADE_SIDE_COLORS, TRADE_SORTS, TradeFilter, tradedPlayers, tradeGap, TradeSide, TradeSort } from "@/lib/trades";
 import { TradeViewer } from "@/components/TradeViewer";
+import { useProAccess } from "@/lib/billing";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { canvasFile, drawTradeGraphic } from "@/lib/trade-graphic";
 import { getHomeView } from "@/lib/localStore";
@@ -289,6 +290,8 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
  */
 function TradeExport({ trade, leagueName }: { trade: AnalyzedTrade; leagueName: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "saved" | "error">("idle");
+  // The export's themes past the default are Commish Pro's (see pro.ts).
+  const { pro } = useProAccess();
   const settle = (next: typeof status) => {
     setStatus(next);
     window.setTimeout(() => setStatus("idle"), 2200);
@@ -297,7 +300,7 @@ function TradeExport({ trade, leagueName }: { trade: AnalyzedTrade; leagueName: 
     let file: File;
     try {
       const canvas = document.createElement("canvas");
-      drawTradeGraphic(canvas, trade, leagueName, getHomeView().exportTheme);
+      drawTradeGraphic(canvas, trade, leagueName, pro ? getHomeView().exportTheme : undefined);
       const day = new Date(trade.at).toISOString().slice(0, 10);
       file = canvasFile(canvas, `trade-${day}.png`);
     } catch {

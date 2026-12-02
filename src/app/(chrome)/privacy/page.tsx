@@ -36,6 +36,16 @@ export default function PrivacyPage() {
         </p>
       </PlateCard>
 
+      <PlateCard title="Commish Pro (if you subscribe)">
+        <p>
+          Paying for Commish Pro happens on the payment company&rsquo;s own page or app — Stripe for a card, PayPal, or
+          Venmo — and your card or bank details go only to them, never to Commi$h. Kept with your account: how you pay,
+          whether your subscription&rsquo;s active and when it renews or ends, and the company&rsquo;s own reference to it
+          (for a Venmo payment, the code you put in its note). Cancel in Settings → Commish Pro; deleting your account
+          deletes this too, though the payment company keeps its own record of what you paid, as the law asks of them.
+        </p>
+      </PlateCard>
+
       <PlateCard title="Notifications (in the app)">
         <p>
           If you turn on notifications, your device&rsquo;s notification token (Apple&rsquo;s address for sending to it) and

@@ -122,12 +122,15 @@ export function FloorReflection({
       // Moved by the graphics card, not repainted, as it follows.
       next.style.willChange = "transform";
       next.append(...[...source.childNodes].map((n) => n.cloneNode(true)));
-      // Nothing marked to be left out (a scroll thumb).
+      // Nothing marked to be left out (a scroll thumb, PayPal's button), and no element's id — the copy's never what an
+      // anchor or a lookup by id is after.
       for (const el of next.querySelectorAll("[data-no-reflect]")) el.remove();
+      for (const el of next.querySelectorAll("[id]")) el.removeAttribute("id");
       moveCopy(next, timing.current);
       cp.replaceChildren(next);
       content.current = next;
-      const froms = source.querySelectorAll<HTMLElement>(":not([data-no-reflect])");
+      // (What's inside something left out is left out with it.)
+      const froms = source.querySelectorAll<HTMLElement>(":not([data-no-reflect]):not([data-no-reflect] *)");
       const tos = next.querySelectorAll<HTMLElement>("*");
       lists = [];
       inner = [];

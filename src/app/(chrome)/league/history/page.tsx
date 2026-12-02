@@ -27,6 +27,8 @@ import { PlateCard } from "@/components/ui/PlateCard";
 import { PickButton } from "@/components/ui/PickButton";
 import { useAsItStands } from "@/hooks/useAsItStands";
 import { getCurrentWeek } from "@/lib/sleeper";
+import { useProAccess } from "@/lib/billing";
+import { ProLocked } from "@/components/ProLocked";
 
 /**
  * A season's payouts: its results played through its payout rules — the ones
@@ -383,8 +385,10 @@ function StandingsTable({ season, money }: { season: SeasonRecord; money: PlanLe
 /** A season's results: its final (or live) standings, each team's money beside it, then the money over time. */
 function SeasonDetail({ season, profile }: { season: SeasonRecord; profile: LeagueProfile | null }) {
   const payouts = useSeasonPayouts(season.leagueId, profile);
+  // The payouts — money paid out, and setting its rules — are Commish Pro's (see pro.ts).
+  const { pro } = useProAccess();
   // Each team's money goes in the standings once the season has rules paying any.
-  const money = payouts.plan && payouts.plan.rules.length > 0 ? payouts.ledger : null;
+  const money = pro && payouts.plan && payouts.plan.rules.length > 0 ? payouts.ledger : null;
   return (
     <PlateCard
       title={`${season.season} · ${season.leagueName}`}
@@ -393,7 +397,8 @@ function SeasonDetail({ season, profile }: { season: SeasonRecord; profile: Leag
       <div className="flex flex-col gap-4">
         <StandingsTable season={season} money={money} />
         {payouts.season === undefined ? <p className="text-sm text-ink-muted">Loading money data…</p> : null}
-        {payouts.season && payouts.plan && payouts.ledger ? (
+        {!pro && payouts.season ? <ProLocked what="Payouts" /> : null}
+        {pro && payouts.season && payouts.plan && payouts.ledger ? (
           <SeasonMoney
             season={payouts.season}
             plan={payouts.plan}

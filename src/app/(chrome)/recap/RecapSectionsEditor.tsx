@@ -31,6 +31,9 @@ import { WeekRecapData } from "@/lib/league-data";
 import { PayoutLedger } from "@/lib/payouts";
 import { recapDisplayFont } from "@/lib/fonts";
 import { generateAiRecap } from "@/lib/recap-ai";
+import { useRouter } from "next/navigation";
+import { useProAccess } from "@/lib/billing";
+import { ProBadge } from "@/components/ProBadge";
 import { ordinal, rankTone } from "@/lib/format";
 import { TeamPointsStats } from "@/lib/recap-graphic";
 import { droppedMatchup, isMatchupDrag } from "@/lib/matchup-drag";
@@ -461,9 +464,16 @@ function AiRecapBody({
 }) {
   const [status, setStatus] = useState<"idle" | "generating" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  // Commish Pro's (see pro.ts): without it, the button's there but takes you to subscribe.
+  const { pro } = useProAccess();
+  const router = useRouter();
 
   async function handleGenerate() {
     if (!recapData) return;
+    if (!pro) {
+      router.push("/settings#pro");
+      return;
+    }
     setStatus("generating");
     setError(null);
     try {
@@ -500,6 +510,7 @@ function AiRecapBody({
         >
           {status === "generating" ? "Generating…" : "✨ Generate with AI"}
         </button>
+        {pro ? null : <ProBadge />}
         {!recapData ? <span className="rn-caption">Available once this week&rsquo;s matchups are in.</span> : null}
         {status === "error" && error ? <span className="rn-generate-error">{error}</span> : null}
       </div>

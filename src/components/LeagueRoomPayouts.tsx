@@ -1,5 +1,8 @@
 "use client";
 
+import { useProAccess } from "@/lib/billing";
+import { ProLocked } from "@/components/ProLocked";
+
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FAR_OPACITY, FULL_DEPTH_SHARE, HORIZON_OPACITY, LINE_OPACITY } from "@/components/FloorGrid";
 import { FloorTitle } from "@/components/LeagueRoomStages";
@@ -120,7 +123,20 @@ function usePayouts(leagueId: string, wanted: boolean) {
  * editor — on the floor in front of it. A drag (or a scroll) moves the floor along under you. While it's drawn the
  * room's own floor grid is put away (`onAway`), this drawing it instead.
  */
-export function PayoutStage({
+export function PayoutStage(props: PayoutStageProps) {
+  // Commish Pro's (see pro.ts): without it, opened, a note saying so where its title would be.
+  const { pro } = useProAccess();
+  if (pro) return <PayoutStageInner {...props} />;
+  return props.open ? (
+    <div className="fixed z-[60]" style={{ top: props.title.top, left: props.title.left, width: props.title.width }}>
+      <ProLocked what="Payouts" onClose={props.onClose} />
+    </div>
+  ) : null;
+}
+
+type PayoutStageProps = Parameters<typeof PayoutStageInner>[0];
+
+function PayoutStageInner({
   open,
   leagueId,
   currentWeek,

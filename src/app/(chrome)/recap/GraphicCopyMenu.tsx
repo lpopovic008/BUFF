@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CheckIcon, ImageIcon } from "@/components/ui/Icon";
+import { useProAccess } from "@/lib/billing";
+import { ProBadge } from "@/components/ProBadge";
 
 type GraphicStatus = "idle" | "copying" | "copied" | "error";
 type SplitStatus = "idle" | "generating" | "copied" | "needs-parts" | "error";
@@ -46,6 +49,8 @@ export function GraphicCopyMenu({
   onCopySplitPart,
   small = false,
 }: GraphicCopyMenuProps) {
+  const { pro } = useProAccess();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -130,10 +135,14 @@ export function GraphicCopyMenu({
                 type="button"
                 role="menuitem"
                 disabled={busy}
-                onClick={onCopySplit}
+                // Commish Pro's (see pro.ts): without it, to where to subscribe.
+                onClick={pro ? onCopySplit : () => router.push("/settings#pro")}
                 className="flex items-center justify-between px-3 py-2 text-left text-sm text-ink-primary transition-colors hover:bg-page disabled:opacity-30"
               >
-                <span>Split for group chats</span>
+                <span className="flex items-center gap-1.5">
+                  Split for group chats
+                  {pro ? null : <ProBadge />}
+                </span>
                 {splitStatus === "generating" ? <span className="text-xs text-ink-muted">Rendering…</span> : null}
               </button>
             </div>

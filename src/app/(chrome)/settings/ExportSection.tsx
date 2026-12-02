@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_RECAP_THEME, RECAP_THEMES, RecapTheme } from "@/lib/recap-graphic";
 import { getHomeView, saveHomeView } from "@/lib/localStore";
+import { useProAccess } from "@/lib/billing";
+import { ProBadge } from "@/components/ProBadge";
 
 /** A theme's look in small: its background, a card on it, and its three accents. */
 function Swatch({ theme }: { theme: RecapTheme }) {
@@ -24,7 +26,8 @@ function Swatch({ theme }: { theme: RecapTheme }) {
 
 /**
  * How the write-up's exported graphic looks (see RECAP_THEMES): the app's own (the default), the original neon, and
- * more. Applies to the next graphic copied, and is remembered on this device.
+ * more — those past the default Commish Pro's (see pro.ts), marked so and taking you to subscribe without it. Applies
+ * to the next graphic copied, and is remembered on this device.
  */
 export function ExportSection() {
   // (Read once mounted: there's no localStorage in the static prerender.)
@@ -32,14 +35,21 @@ export function ExportSection() {
   useEffect(() => {
     queueMicrotask(() => setPicked(getHomeView().exportTheme ?? DEFAULT_RECAP_THEME));
   }, []);
+  const { pro } = useProAccess();
   const pick = (id: string) => {
+    if (!pro && id !== DEFAULT_RECAP_THEME) {
+      document.getElementById("pro")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setPicked(id);
     saveHomeView({ exportTheme: id });
   };
   return (
     <div role="radiogroup" aria-label="Write-up graphic theme" className="grid gap-2 sm:grid-cols-2">
       {RECAP_THEMES.map((theme) => {
-        const on = picked === theme.id;
+        // Without Pro, the default's the one in use, whatever was picked before.
+        const on = (pro ? picked : DEFAULT_RECAP_THEME) === theme.id;
+        const locked = !pro && theme.id !== DEFAULT_RECAP_THEME;
         return (
           <button
             key={theme.id}
@@ -54,6 +64,7 @@ export function ExportSection() {
               <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-primary">
                 {theme.name}
                 {theme.id === DEFAULT_RECAP_THEME ? <span className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Default</span> : null}
+                {locked ? <ProBadge /> : null}
               </span>
               <span className="block text-xs text-ink-secondary">{theme.blurb}</span>
             </span>

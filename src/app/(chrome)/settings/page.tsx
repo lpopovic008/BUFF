@@ -17,6 +17,8 @@ import { RedZoneSection } from "./RedZoneSection";
 import { ScoresSection } from "./ScoresSection";
 import { SupportSection } from "./SupportSection";
 import { NotificationsSection } from "./NotificationsSection";
+import { ProSection } from "./ProSection";
+import { paymentsOn } from "@/lib/pro";
 import { RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
 
 export default function SettingsPage() {
@@ -94,6 +96,15 @@ export default function SettingsPage() {
           </div>
         </div>
       </Section>
+
+      {/* Commish Pro: only once there's a way to pay for it set up (until then nothing's locked behind it). */}
+      {paymentsOn() ? (
+        <div id="pro" className="scroll-mt-4">
+          <Section title="Commish Pro">
+            <ProSection />
+          </Section>
+        </div>
+      ) : null}
 
       <Section title="Appearance">
         <AppearanceSection />

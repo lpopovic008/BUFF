@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getHomeView, getRecap, onLocalWrite, saveRecap, SavedRecap } from "@/lib/localStore";
 import { mergeKeep, sameJson } from "@/lib/merge-keep";
+import { useProAccess } from "@/lib/billing";
 import { onFlush } from "@/lib/pending-saves";
 import { RecapModel, joinRecapModel, withRecapDefaults } from "@/lib/recap-model";
 import { drawRecapGraphic, drawRecapGraphicParts, RecapGraphicExtras } from "@/lib/recap-graphic";
@@ -74,6 +75,8 @@ const SAVE_AFTER_MS = 400;
 const sameContent = (a: SavedRecap | null, b: SavedRecap | null) => (a === null || b === null ? a === b : a.body === b.body && sameJson(a.model ?? null, b.model ?? null));
 
 export function useRecapActions(args: RecapActionsArgs) {
+  // The export's themes past the default are Commish Pro's (see pro.ts).
+  const { pro } = useProAccess();
   const [copied, setCopied] = useState(false);
   const [graphicStatus, setGraphicStatus] = useState<"idle" | "copying" | "copied" | "error">("idle");
   const [graphicError, setGraphicError] = useState<string | null>(null);
@@ -178,8 +181,8 @@ export function useRecapActions(args: RecapActionsArgs) {
       avatarByName,
       displayFontFamily: recapDisplayFont.style.fontFamily,
       include: args.model?.include,
-      // Its look, as picked in Settings.
-      theme: getHomeView().exportTheme,
+      // Its look, as picked in Settings — the default, without Commish Pro.
+      theme: pro ? getHomeView().exportTheme : undefined,
     };
   }
 

@@ -1,0 +1,202 @@
+// What the billing functions (billing, billing-webhook) share: the two processors' REST APIs, called with plain fetch
+// (no SDKs to keep in step), and turning either one's subscription into the app's own row (public.subscriptions — see
+// supabase/schema.sql and docs/payments.md).
+//
+// Secrets (Supabase → Edge Functions → Secrets), each needed only for its own way to pay:
+//   STRIPE_SECRET_KEY, STRIPE_PRICE_ID, STRIPE_WEBHOOK_SECRET
+//   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_PLAN_ID, PAYPAL_WEBHOOK_ID, PAYPAL_ENV ("sandbox" while testing)
+//   VENMO_HANDLE, ADMIN_USER_IDS (who may approve Venmo payments: Supabase user ids, comma separated)
+
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+
+export const env = (name: string) => (Deno.env.get(name) ?? "").trim();
+
+/** The service-role client: it alone writes subscriptions (there's no policy letting anyone else). */
+export function adminClient(): SupabaseClient {
+  return createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export type Provider = "stripe" | "paypal" | "venmo" | "comp";
+export type Status = "active" | "canceling" | "past_due" | "canceled";
+export interface SubscriptionRow {
+  user_id: string;
+  provider: Provider;
+  status: Status;
+  current_period_end: string | null;
+  stripe_customer?: string | null;
+  external_id?: string | null;
+}
+
+/**
+ * Writes a user's subscription as a processor has it — unless they're given Pro free (comp), which nothing here
+ * overwrites, or this is an older subscription of theirs ending while a newer one's what they have.
+ */
+export async function saveSubscription(db: SupabaseClient, row: SubscriptionRow): Promise<void> {
+  const { data: was } = await db.from("subscriptions").select("provider, status, external_id").eq("user_id", row.user_id).maybeSingle();
+  if (was?.provider === "comp") return;
+  const stale = was && was.external_id && row.external_id && was.external_id !== row.external_id && row.status === "canceled" && was.status !== "canceled";
+  if (stale) return;
+  const { error } = await db.from("subscriptions").upsert({ ...row, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Stripe ----------
+
+/** Flattens nested params into Stripe's form encoding: { a: { b: 1 } } → "a[b]=1". */
+function form(params: Record<string, unknown>, prefix = ""): string[] {
+  return Object.entries(params).flatMap(([k, v]) => {
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (v === undefined || v === null) return [];
+    if (typeof v === "object") return form(v as Record<string, unknown>, key);
+    return [`${encodeURIComponent(key)}=${encodeURIComponent(String(v))}`];
+  });
+}
+
+export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params?: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: method === "POST" && params ? form(params).join("&") : undefined,
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.error?.message ?? `Stripe: ${res.status}`);
+  return body as T;
+}
+
+interface StripeSubscription {
+  id: string;
+  status: string;
+  customer: string;
+  cancel_at_period_end: boolean;
+  current_period_end?: number;
+  items?: { data?: { current_period_end?: number }[] };
+  metadata?: Record<string, string>;
+}
+
+/** A Stripe subscription as the app's row: its user from its metadata (set at checkout), or `userId` if given. */
+export async function syncStripe(db: SupabaseClient, subscriptionId: string, userId?: string): Promise<void> {
+  const sub = await stripe<StripeSubscription>("GET", `subscriptions/${subscriptionId}`);
+  const user = userId ?? sub.metadata?.user_id;
+  if (!user || sub.status === "incomplete") return;
+  // Where the period's end is depends on the API version: the subscription's own, or (newer) its item's.
+  const end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null;
+  const status: Status =
+    sub.status === "active" || sub.status === "trialing"
+      ? sub.cancel_at_period_end
+        ? "canceling"
+        : "active"
+      : sub.status === "past_due" || sub.status === "unpaid"
+        ? "past_due"
+        : "canceled";
+  await saveSubscription(db, {
+    user_id: user,
+    provider: "stripe",
+    status,
+    current_period_end: end ? new Date(end * 1000).toISOString() : null,
+    stripe_customer: sub.customer,
+    external_id: sub.id,
+  });
+}
+
+/** Whether a webhook's body is Stripe's own: its signature, an HMAC of the timestamp and body, within five minutes. */
+export async function stripeSigned(payload: string, header: string | null): Promise<boolean> {
+  const secret = env("STRIPE_WEBHOOK_SECRET");
+  if (!header || !secret) return false;
+  const parts = Object.fromEntries(header.split(",").map((p) => p.split("=") as [string, string]));
+  const t = Number(parts.t);
+  if (!Number.isFinite(t) || Math.abs(Date.now() / 1000 - t) > 300) return false;
+  const signed = header.split(",").filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${payload}`)));
+  const hex = [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return signed.some((s) => s.length === hex.length && timingSafeEqual(s, hex));
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// ---------- PayPal ----------
+
+const paypalBase = () => (env("PAYPAL_ENV") === "sandbox" ? "https://api-m.sandbox.paypal.com" : "https://api-m.paypal.com");
+
+async function paypalToken(): Promise<string> {
+  const res = await fetch(`${paypalBase()}/v1/oauth2/token`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${btoa(`${env("PAYPAL_CLIENT_ID")}:${env("PAYPAL_CLIENT_SECRET")}`)}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=client_credentials",
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body?.error_description ?? `PayPal: ${res.status}`);
+  return body.access_token;
+}
+
+export async function paypal<T = Record<string, unknown>>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${paypalBase()}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${await paypalToken()}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 204) return {} as T;
+  const out = await res.json();
+  if (!res.ok) throw new Error(out?.message ?? `PayPal: ${res.status}`);
+  return out as T;
+}
+
+interface PayPalSubscription {
+  id: string;
+  status: string;
+  plan_id: string;
+  custom_id?: string;
+  billing_info?: { next_billing_time?: string };
+}
+
+/**
+ * A PayPal subscription as the app's row — its user the one it was started for (custom_id), or `userId`. Cancelled, it
+ * stays Pro to the end of what's been paid for (kept from before: PayPal stops saying when that is).
+ */
+export async function syncPayPal(db: SupabaseClient, subscriptionId: string, userId?: string): Promise<PayPalSubscription> {
+  const sub = await paypal<PayPalSubscription>("GET", `/v1/billing/subscriptions/${subscriptionId}`);
+  const user = userId ?? sub.custom_id;
+  if (!user) return sub;
+  const { data: was } = await db.from("subscriptions").select("current_period_end, external_id").eq("user_id", user).maybeSingle();
+  const kept = was?.external_id === sub.id ? (was?.current_period_end ?? null) : null;
+  const end = sub.billing_info?.next_billing_time ?? kept;
+  const live = end !== null && new Date(end).getTime() > Date.now();
+  const status: Status =
+    sub.status === "ACTIVE" ? "active" : sub.status === "SUSPENDED" ? "past_due" : sub.status === "CANCELLED" && live ? "canceling" : "canceled";
+  if (sub.status === "APPROVAL_PENDING" || sub.status === "APPROVED") return sub;
+  await saveSubscription(db, { user_id: user, provider: "paypal", status, current_period_end: end, external_id: sub.id });
+  return sub;
+}
+
+/** Whether a webhook's body is PayPal's own: asked of PayPal itself, with the webhook's id. */
+export async function paypalSigned(headers: Headers, event: unknown): Promise<boolean> {
+  const id = env("PAYPAL_WEBHOOK_ID");
+  if (!id) return false;
+  const h = (name: string) => headers.get(name) ?? "";
+  const out = await paypal<{ verification_status?: string }>("POST", "/v1/notifications/verify-webhook-signature", {
+    auth_algo: h("paypal-auth-algo"),
+    cert_url: h("paypal-cert-url"),
+    transmission_id: h("paypal-transmission-id"),
+    transmission_sig: h("paypal-transmission-sig"),
+    transmission_time: h("paypal-transmission-time"),
+    webhook_id: id,
+    webhook_event: event,
+  });
+  return out.verification_status === "SUCCESS";
+}
+
+// ---------- Venmo ----------
+
+/** A month of Pro paid by Venmo, on from whichever's later: now, or the end of what they've paid for already. */
+export function addMonths(from: Date, months: number): Date {
+  const out = new Date(from);
+  const day = out.getUTCDate();
+  out.setUTCMonth(out.getUTCMonth() + months);
+  // (The 31st into a shorter month: its last day, not the next month's first.)
+  if (out.getUTCDate() < day) out.setUTCDate(0);
+  return out;
+}
