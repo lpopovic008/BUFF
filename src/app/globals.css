@@ -38,8 +38,8 @@
      bad one — on the page, and on a plate. */
   --tone-mid: #f57c00;
   --on-tag-tone-mid: #ff9a2e;
-  /* The one color set beside the monochrome to mark something out — a team's standing by its name, a player's value
-     rank, the second team in a trade: cyan, on the page and on a plate. */
+  /* A color set beside the monochrome to mark something out — a team's standing by its name, the second team in a
+     trade: cyan, on the page and on a plate. (A player's value rank keeps its gold, series-4.) */
   --accent: #0891b2;
   --on-tag-accent: #22d3ee;
 

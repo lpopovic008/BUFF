@@ -54,7 +54,7 @@ export function LineupTiles({ position, numbers }: { position: string; numbers: 
       label: `${dynasty ? "Dynasty" : "Redraft"} rank`,
       value: `${position}${valueRank}`,
       sub: "by trade value",
-      className: "text-accent",
+      className: "text-series-4",
       said: `${dynasty ? "Dynasty" : "Redraft"} rank: ${ordinal(valueRank)} among ${position}s by trade value`,
     });
   if (seasonRank !== null)
