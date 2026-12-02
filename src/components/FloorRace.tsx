@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { floorDepth, floorPoint, floorScale, HORIZON_SHARE } from "@/lib/grid-room";
-import { logoColor } from "@/lib/logo-color";
+import { colorOnFloor, logoColor } from "@/lib/logo-color";
 
 /** A team in the race on the floor (see FloorRace). */
 export interface FloorRunner {
@@ -50,15 +50,15 @@ function useEasedPoints(runners: FloorRunner[]): Map<string, number> {
   return shown;
 }
 
-/** Each logo's color (see logoColor), as they're worked out. */
-function useLogoColors(logos: (string | null)[]): Map<string, string> {
-  const [colors, setColors] = useState<Map<string, string>>(() => new Map());
+/** Each logo's colors, most first (see logoColor), as they're worked out. */
+function useLogoColors(logos: (string | null)[]): Map<string, string[]> {
+  const [colors, setColors] = useState<Map<string, string[]>>(() => new Map());
   const wanted = logos.filter((l): l is string => !!l).join("|");
   useEffect(() => {
     let live = true;
     for (const url of new Set(wanted.split("|").filter(Boolean))) {
-      logoColor(url).then((color) => {
-        if (live && color) setColors((was) => (was.get(url) === color ? was : new Map(was).set(url, color)));
+      logoColor(url).then((found) => {
+        if (live && found.length > 0) setColors((was) => (was.get(url)?.join() === found.join() ? was : new Map(was).set(url, found)));
       });
     }
     return () => {
@@ -68,10 +68,25 @@ function useLogoColors(logos: (string | null)[]): Map<string, string> {
   return colors;
 }
 
+/** The floor's color as the theme has it now (the page's: the room's floor is see-through), kept up as it changes. */
+function useFloorColor(): string {
+  return useSyncExternalStore(
+    // Told whenever the theme's put on the page (see applyTheme), however it changed.
+    (changed) => {
+      const watch = new MutationObserver(changed);
+      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      return () => watch.disconnect();
+    },
+    () => getComputedStyle(document.documentElement).getPropertyValue("--page").trim(),
+    () => ""
+  );
+}
+
 /**
- * Every team's score as a race down the room's floor: each team a lane, its logo starting at the back of the floor and
- * coming toward the front as it scores, a line in its logo's main color run along the floor behind it from the back to
- * where it's got to. Lanes in the order given (a matchup's two side by side), laid on the floor in its perspective —
+ * Every team's score as a race down the room's floor: each team a lane, its logo starting at the back of the floor (the
+ * horizon, where it meets the back wall) and coming toward the front as it scores, a line in its logo's main color —
+ * its second, where the main one would be lost on the floor — run along the floor behind it from the horizon to where
+ * it's got to. Lanes in the order given (a matchup's two side by side), laid on the floor in its perspective —
  * closing in toward the back, a logo smaller the further back it is. Each is a button (the arrow keys move along
  * them). `box` is where it's drawn on the screen, in a room `room` big whose horizon is `share` of the way down.
  */
@@ -93,6 +108,7 @@ export function FloorRace({
   const id = useId().replace(/:/g, "");
   const shown = useEasedPoints(runners);
   const colors = useLogoColors(runners.map((r) => r.logo));
+  const floorColor = useFloorColor();
   const { width: W, height: H } = room;
   const n = Math.max(1, runners.length);
   // The lanes' spread at the front of the floor, and each logo there as big as its lane allows.
@@ -100,9 +116,8 @@ export function FloorRace({
   const yFront = box.top + box.height - rFront - 4;
   const dFront = floorDepth(yFront, H, share);
   const sF = floorScale(dFront);
-  // The back of the floor: the top of the box, a logo's height in, so one there still shows whole.
-  const yBackGuess = box.top + 3 + rFront * 0.5;
-  const dBack = Math.min(dFront - 1, floorDepth(yBackGuess, H, share));
+  // The back of the floor: the horizon, where it meets the back wall.
+  const dBack = 0;
   const sB = floorScale(dBack);
   const across = (box.left + box.width / 2 - W / 2) / sF;
   const span = (box.width - 2 * rFront) / sF;
@@ -123,7 +138,7 @@ export function FloorRace({
     const r = Math.max(4, (rFront * floorScale(d)) / sF);
     const w = LINE_FLOOR_PX / 2;
     const line = pts([at(a - w, dBack), at(a + w, dBack), at(a + w, d), at(a - w, d)]);
-    const color = (runner.logo && colors.get(runner.logo)) || "var(--ink-secondary)";
+    const color = (runner.logo && colorOnFloor(colors.get(runner.logo) ?? [], floorColor)) || "var(--ink-secondary)";
     return { runner, i, cx, cy, r, line, color };
   });
   // The back of the floor where they start, across every lane.

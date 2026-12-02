@@ -1,4 +1,4 @@
-// The color a team's logo is mostly made of — what its line on the League page's floor is drawn in (see FloorRace).
+// The colors a team's logo is made of — what its line on the League page's floor is drawn in (see FloorRace).
 
 import { teamAvatarUrlForCanvas } from "./sleeper";
 
@@ -8,11 +8,11 @@ const LEVELS = 8;
 export const SAMPLE_PX = 32;
 
 /**
- * The color most of a square picture's pixels are, as it's shown cut to a circle: only those inside the circle it's
- * shown in, and none see-through. Shades close enough are counted together, the color given their average. `rgba` is a
- * `size` x `size` picture's pixels, four bytes each (as a canvas gives them). Null with no pixel to count.
+ * The colors a square picture's pixels are, most first, as it's shown cut to a circle: only those inside the circle
+ * it's shown in, and none see-through. Shades close enough are counted together, each color given their average.
+ * `rgba` is a `size` x `size` picture's pixels, four bytes each (as a canvas gives them); `most`, how many to give.
  */
-export function dominantColor(rgba: ArrayLike<number>, size: number): string | null {
+export function logoColors(rgba: ArrayLike<number>, size: number, most = 3): string[] {
   const step = 256 / LEVELS;
   const counts = new Map<number, { n: number; r: number; g: number; b: number }>();
   const c = (size - 1) / 2;
@@ -31,21 +31,54 @@ export function dominantColor(rgba: ArrayLike<number>, size: number): string | n
       counts.set(key, bucket);
     }
   }
-  let most: { n: number; r: number; g: number; b: number } | null = null;
-  for (const bucket of counts.values()) if (!most || bucket.n > most.n) most = bucket;
-  if (!most) return null;
-  const hex = (v: number) => Math.round(v / most.n).toString(16).padStart(2, "0");
-  return `#${hex(most.r)}${hex(most.g)}${hex(most.b)}`;
+  return [...counts.values()]
+    .sort((a, b) => b.n - a.n)
+    .slice(0, most)
+    .map((bucket) => {
+      const hex = (v: number) => Math.round(v / bucket.n).toString(16).padStart(2, "0");
+      return `#${hex(bucket.r)}${hex(bucket.g)}${hex(bucket.b)}`;
+    });
 }
 
-/** Each logo's color, once worked out — the same logo's asked for again on every league and week. */
-const known = new Map<string, Promise<string | null>>();
+/** The color most of a square picture is (see logoColors), or null with no pixel to count. */
+export function dominantColor(rgba: ArrayLike<number>, size: number): string | null {
+  return logoColors(rgba, size, 1)[0] ?? null;
+}
+
+/** How far apart two "#rrggbb" colors stand to the eye: their contrast ratio, 1 (the same) to 21 (black on white). */
+export function contrastRatio(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Below this contrast with the floor, a logo's color is taken to match it (see colorOnFloor). */
+const MATCHES_FLOOR = 1.6;
 
 /**
- * The color a logo (its URL) is mostly made of, or null if it can't be read. Loaded through the image proxy that sends
- * the CORS headers a canvas needs to read a picture's pixels (see teamAvatarUrlForCanvas), small.
+ * The color a logo's line is drawn in on a floor of color `floor`: the logo's main color (see logoColors) — or, where
+ * that matches the floor closely enough to be lost on it, its second. Null with none.
  */
-export function logoColor(url: string): Promise<string | null> {
+export function colorOnFloor(colors: string[], floor: string): string | null {
+  if (colors.length === 0) return null;
+  if (!/^#[0-9a-f]{6}$/i.test(floor) || colors.length === 1) return colors[0];
+  return contrastRatio(colors[0], floor) < MATCHES_FLOOR ? colors[1] : colors[0];
+}
+
+/** Each logo's colors, once worked out — the same logo's asked for again on every league and week. */
+const known = new Map<string, Promise<string[]>>();
+
+/**
+ * The colors a logo (its URL) is made of, most first (see logoColors) — none if it can't be read. Loaded through the
+ * image proxy that sends the CORS headers a canvas needs to read a picture's pixels (see teamAvatarUrlForCanvas), small.
+ */
+export function logoColor(url: string): Promise<string[]> {
   let found = known.get(url);
   if (!found) {
     found = new Promise((resolve) => {
@@ -56,16 +89,16 @@ export function logoColor(url: string): Promise<string | null> {
           const canvas = document.createElement("canvas");
           canvas.width = canvas.height = SAMPLE_PX;
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
-          if (!ctx) return resolve(null);
+          if (!ctx) return resolve([]);
           // Cut to its middle square, as it's shown (covering its circle).
           const side = Math.min(img.naturalWidth, img.naturalHeight);
           ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, SAMPLE_PX, SAMPLE_PX);
-          resolve(dominantColor(ctx.getImageData(0, 0, SAMPLE_PX, SAMPLE_PX).data, SAMPLE_PX));
+          resolve(logoColors(ctx.getImageData(0, 0, SAMPLE_PX, SAMPLE_PX).data, SAMPLE_PX));
         } catch {
-          resolve(null);
+          resolve([]);
         }
       };
-      img.onerror = () => resolve(null);
+      img.onerror = () => resolve([]);
       img.src = `${teamAvatarUrlForCanvas(url)}&w=${SAMPLE_PX * 2}`;
     });
     known.set(url, found);
