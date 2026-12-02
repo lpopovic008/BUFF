@@ -787,6 +787,16 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           reflect: true,
         }
       : null;
+  // The race down the floor (see FloorRace): the whole width of the floor's front — short of the score graph's stage
+  // on the floor in front of the right-hand column while that's up.
+  const raceBox = room
+    ? {
+        top: room.height * lineupShare + PANEL_GAP_PX,
+        height: Math.max(0, room.height - 12 - room.height * lineupShare - PANEL_GAP_PX),
+        left: PANEL_GAP_PX,
+        width: (action === "graph" && sideBox ? sideBox.left - PANEL_GAP_PX : room.width - PANEL_GAP_PX) - PANEL_GAP_PX,
+      }
+    : null;
   const { leagueId, standings, owners, myRosterId, carousel, allTime, providers } = useLeagueRoom(rooms[index], week, userId);
   // The matchup whose lineups are in the middle: yours, until another's picked — in that league, that week.
   const [picked, setPicked] = useState<{ leagueId: string; week: number | null; id: number } | null>(null);
@@ -1013,18 +1023,14 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           ) : null}
           {/* Every team's score as a race down the floor in front of the lineups (see teamRace) — out of the way of
               whatever else has the floor (the payouts, a player's card). */}
-          {middleBox && !fullStage && race.runners.length > 0 ? (
-            <div
-              data-floor-ui
-              className="fixed z-[4] animate-[fade-in_0.3s_ease-out]"
-              style={{ top: room.height * lineupShare + PANEL_GAP_PX, height: Math.max(0, room.height - 12 - room.height * lineupShare - PANEL_GAP_PX), left: middleBox.left, width: middleBox.width }}
-            >
+          {middleBox && raceBox && !fullStage && race.runners.length > 0 ? (
+            <div data-floor-ui className="fixed z-[4] animate-[fade-in_0.3s_ease-out]" style={raceBox}>
               <FloorRace
                 runners={race.runners}
                 label="Every team's score this week"
                 room={room}
                 share={lineupShare}
-                box={{ left: middleBox.left, top: room.height * lineupShare + PANEL_GAP_PX, width: middleBox.width, height: Math.max(0, room.height - 12 - room.height * lineupShare - PANEL_GAP_PX) }}
+                box={raceBox}
                 onPick={(i) => setPicked({ leagueId, week, id: race.matchupOf[i] })}
               />
             </div>

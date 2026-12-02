@@ -96,7 +96,7 @@ export function FloorRace({
   const { width: W, height: H } = room;
   const n = Math.max(1, runners.length);
   // The lanes' spread at the front of the floor, and each logo there as big as its lane allows.
-  const rFront = Math.max(6, Math.min(14, (box.width / n) * 0.36));
+  const rFront = Math.max(7, Math.min(20, (box.width / n) * 0.42));
   const yFront = box.top + box.height - rFront - 4;
   const dFront = floorDepth(yFront, H, share);
   const sF = floorScale(dFront);
