@@ -18,8 +18,8 @@ const ON_TAG_TONE_CLASS = {
   mid: "text-[var(--on-tag-tone-mid)]",
   bad: "text-[var(--on-tag-bad)]",
 } as const;
-/** A team's place in the standings, by its name: amber, on the page and on a plate. */
-const STANDING_CLASS = { page: "text-series-4", tag: "text-[var(--on-tag-mid)]" } as const;
+/** A team's place in the standings, by its name: the accent cyan, on the page and on a plate. */
+const STANDING_CLASS = { page: "text-accent", tag: "text-[var(--on-tag-accent)]" } as const;
 const toneClass = (onTag: boolean) => (onTag ? ON_TAG_TONE_CLASS : TONE_CLASS);
 /** Secondary text (records, PF/PA labels): bold, a step down from the name — secondary ink on the page, the plate's ink dimmed on a plate. */
 const mutedClass = (onTag: boolean) => (onTag ? "font-semibold text-[var(--map-tag-ink)] opacity-80" : "font-semibold text-ink-secondary");

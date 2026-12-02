@@ -30,6 +30,8 @@ export interface MonitorTeam {
   rosterId: number;
   name: string;
   mine: boolean;
+  /** Its logo (its manager's team picture, else their avatar), where there's one. */
+  logo?: string | null;
   wins: number;
   losses: number;
   ties: number;

@@ -1,7 +1,7 @@
 "use client";
 
 import { PickFaceIcon } from "@/components/ui/Icon";
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TradeCalcFloorContext } from "@/components/FloorTradeCalc";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { TradeMonitor } from "@/hooks/useTradeMonitor";
@@ -22,14 +22,14 @@ interface Piece {
 }
 
 const grade = (value: number) => shownGrade(valueGrade(value));
-/** How many names a search offers at once. */
-const MOST_OFFERED = 6;
-const SELECT = "w-full min-w-0 truncate border-b border-border bg-transparent py-1 text-xs font-bold uppercase tracking-wide text-ink-primary outline-none focus:border-ink-primary";
+/** The least a search's list is ever given to show its names in, however little room's left under it (px). */
+const LEAST_LIST_PX = 120;
 
 /**
- * Finding a piece to add by its name: typed, the closest matches offered under it as it's typed (names starting with
- * it first, then any with it in them), the first taken with Enter. Focused before anything's typed, the most
- * valuable there are to add.
+ * Finding a piece to add by its name: typed, every match offered under it as it's typed (names starting with it first,
+ * then any with it in them), the first taken with Enter. Focused before anything's typed, every one there is to add,
+ * most valuable first. As many shown at once as there's room for under it, down to the bottom of the column it's in
+ * (or the screen), the rest scrolled to.
  */
 function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onAdd: (id: string) => void }) {
   const [text, setText] = useState("");
@@ -37,14 +37,33 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
   const [lit, setLit] = useState(0);
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [room, setRoom] = useState(LEAST_LIST_PX);
   const offered = useMemo(() => {
     const typed = text.trim().toLowerCase();
-    if (!typed) return pool.slice(0, MOST_OFFERED);
+    if (!typed) return pool;
     const words = (p: Piece) => p.label.toLowerCase();
     const starts = pool.filter((p) => words(p).startsWith(typed) || words(p).split(" ").some((w) => w.startsWith(typed)));
     const within = pool.filter((p) => !starts.includes(p) && words(p).includes(typed));
-    return [...starts, ...within].slice(0, MOST_OFFERED);
+    return [...starts, ...within];
   }, [pool, text]);
+  // Open, as much room as there is under it: down to the bottom of the column it's in, or the screen's.
+  useLayoutEffect(() => {
+    if (!open || !box.current) return;
+    const el = box.current;
+    const measure = () => {
+      const column = el.closest("[data-scroll-list]")?.getBoundingClientRect();
+      const bottom = Math.min(window.innerHeight, column?.bottom ?? Infinity);
+      setRoom(Math.max(LEAST_LIST_PX, bottom - el.getBoundingClientRect().bottom - 8));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
+  // The one lit from the keyboard kept in sight as it moves down the list.
+  useEffect(() => {
+    list.current?.children[lit]?.scrollIntoView({ block: "nearest" });
+  }, [lit]);
   // A tap anywhere else puts the list away.
   useEffect(() => {
     if (!open) return;
@@ -90,7 +109,7 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
         className="w-full min-w-0 border-b border-border bg-transparent py-1 text-xs text-ink-primary outline-none placeholder:text-ink-muted focus:border-ink-primary"
       />
       {open && offered.length > 0 ? (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-30 mt-0.5 border border-border bg-page shadow-lg">
+        <ul ref={list} id={listId} role="listbox" className="absolute inset-x-0 top-full z-30 mt-0.5 overflow-y-auto overscroll-contain border border-border bg-page shadow-lg" style={{ maxHeight: room }}>
           {offered.map((p, i) => (
             <li key={p.id} role="option" aria-selected={i === lit}>
               <button
@@ -108,6 +127,78 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
           ))}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * A side's team, picked in a circle in the middle of its column: empty with a plus in it until one's picked, then its
+ * team's logo (its initial, with none), its name under it. A tap on it picks from the league's teams (as a dropdown
+ * does). `shown`: the team in it — picked, or taken to be yours (see TradeCalculator).
+ */
+function TeamCircle({
+  label,
+  shown,
+  value,
+  onPick,
+  options,
+  blank,
+  onRemove,
+}: {
+  label: string;
+  shown: { name: string; logo: string | null } | null;
+  value: number | null;
+  onPick: (rosterId: number | null) => void;
+  options: React.ReactNode;
+  /** What "no team picked" reads as in the list. */
+  blank: string;
+  /** Taking the side out of the trade (with three sides or more). */
+  onRemove?: () => void;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const logo = shown?.logo && failed !== shown.logo ? shown.logo : null;
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-1 py-1">
+      <div className="relative">
+        <span
+          className={`flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-[1.5px] ${
+            shown ? "border-ink-primary" : "border-ink-muted text-ink-muted"
+          }`}
+          aria-hidden
+        >
+          {shown ? (
+            logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper avatar on a static export
+              <img src={logo} alt="" className="h-full w-full object-cover" onError={() => setFailed(logo)} />
+            ) : (
+              <span className="text-lg font-extrabold uppercase text-ink-primary">{shown.name.charAt(0)}</span>
+            )
+          ) : (
+            <span className="text-2xl font-light leading-none">+</span>
+          )}
+        </span>
+        {/* The league's teams, opened by a tap anywhere on the circle. */}
+        <select
+          aria-label={label}
+          value={value ?? ""}
+          onChange={(e) => onPick(e.target.value === "" ? null : Number(e.target.value))}
+          className="absolute inset-0 cursor-pointer rounded-full opacity-0"
+        >
+          <option value="">{blank}</option>
+          {options}
+        </select>
+        {onRemove ? (
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Take ${shown?.name ?? "this side"} out of the trade`}
+            className="absolute -right-4 -top-1 flex h-5 w-4 items-center justify-center text-sm text-ink-muted hover:text-ink-primary"
+          >
+            ×
+          </button>
+        ) : null}
+      </div>
+      {shown ? <span className="max-w-full truncate text-[0.625rem] font-bold uppercase tracking-wide text-ink-primary">{shown.name}</span> : null}
     </div>
   );
 }
@@ -151,13 +242,9 @@ function Side({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {/* Its team, and the search beside it where there's room (else under it). */}
-      <div className="flex min-w-0 flex-col gap-1 @md:flex-row @md:items-end @md:gap-2">
-        <div className="min-w-0 @md:w-[44%] @md:shrink-0">{team}</div>
-        <div className="min-w-0 flex-1">
-          <PieceSearch pool={pool} label={label} onAdd={onAdd} />
-        </div>
-      </div>
+      {/* Its team in the middle of its column, the search under it. */}
+      {team}
+      <PieceSearch pool={pool} label={label} onAdd={onAdd} />
       <ul className="flex flex-col">
         {pieces.map((p) => {
           const dest = destination?.(p);
@@ -411,27 +498,15 @@ export function TradeCalculator({
           <Side
             key={side.key}
             team={
-              <div className="flex min-w-0 items-end gap-1">
-                <select
-                  aria-label={`Side ${"ABCD"[i]}'s team`}
-                  value={side.team ?? ""}
-                  onChange={(e) => pickTeam(i, e.target.value === "" ? null : Number(e.target.value))}
-                  className={SELECT}
-                >
-                  <option value="">{i === 0 && owners[0] !== null && side.team === null && mine ? `${mine.name} (you)` : "Any team"}</option>
-                  {teamOptions(i)}
-                </select>
-                {many ? (
-                  <button
-                    type="button"
-                    onClick={() => removeSide(i)}
-                    aria-label={`Take ${names[i]} out of the trade`}
-                    className="flex h-6 w-4 shrink-0 items-center justify-center text-sm text-ink-muted hover:text-ink-primary"
-                  >
-                    ×
-                  </button>
-                ) : null}
-              </div>
+              <TeamCircle
+                label={`Side ${"ABCD"[i]}'s team`}
+                shown={owners[i] === null ? null : { name: owners[i] === mine?.rosterId ? `${teamName(owners[i]!)} (you)` : teamName(owners[i]!), logo: monitor.teams.find((t) => t.rosterId === owners[i])?.logo ?? null }}
+                value={side.team}
+                onPick={(rosterId) => pickTeam(i, rosterId)}
+                options={teamOptions(i)}
+                blank={i === 0 && owners[0] !== null && side.team === null && mine ? `${mine.name} (you)` : "Any team"}
+                onRemove={many ? () => removeSide(i) : undefined}
+              />
             }
             pieces={piecesOf(side)}
             pool={poolFor(i)}

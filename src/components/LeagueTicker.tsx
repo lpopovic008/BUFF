@@ -210,7 +210,7 @@ function TeamLine({ team, fitWidth, dense, small = false }: { team: MatchupRowTe
     >
       <div className={`flex items-center gap-1.5 whitespace-nowrap ${fitWidth ? "min-w-0" : ""}`}>
         {/* The place as a bare number in a fixed two digits, right-aligned, so every team name starts at the same x. */}
-        <span className={`w-[2ch] shrink-0 text-right ${minor} font-medium tabular-nums ${winning ? "" : "text-series-4"}`}>{rank ?? ""}</span>
+        <span className={`w-[2ch] shrink-0 text-right ${minor} font-medium tabular-nums ${winning ? "" : "text-accent"}`}>{rank ?? ""}</span>
         <span
           className={`${main} ${fitWidth ? "min-w-0 truncate" : ""} ${
             winning ? "font-bold" : small ? "font-bold text-ink-primary" : mine && HIGHLIGHT_MINE ? MY_TEAM_NAME_CLASS : "font-medium text-ink-primary"

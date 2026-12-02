@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getLeague, getLeagueRosters, getLeagueUsers, getTradedPicks, isDynastyLeague, leagueQBFormat } from "@/lib/sleeper";
+import { getLeague, getLeagueRosters, getLeagueUsers, getTradedPicks, isDynastyLeague, leagueQBFormat, teamAvatarUrl } from "@/lib/sleeper";
 import { buildLiveStandings, regularSeasonWeeksOf } from "@/lib/league-data";
 import { loadPlayerIdIndex, resolvePlayers } from "@/lib/players";
 import { positionValuesById, seasonLinesById } from "@/lib/matchup-players";
@@ -129,10 +129,12 @@ export function useTradeMonitor(leagueId: string, myUserId: string | null): Trad
       );
 
       const mineRoster = rosters.find((r) => myUserId && (r.owner_id === myUserId || r.co_owners?.includes(myUserId)));
+      const ownerOf = (rosterId: number) => users.find((u) => u.user_id === rosters.find((r) => r.roster_id === rosterId)?.owner_id);
       const teams: MonitorTeam[] = standings.map((row) => ({
         rosterId: row.rosterId,
         name: row.teamName,
         mine: row.rosterId === mineRoster?.roster_id,
+        logo: teamAvatarUrl(ownerOf(row.rosterId)),
         wins: row.wins,
         losses: row.losses,
         ties: row.ties,

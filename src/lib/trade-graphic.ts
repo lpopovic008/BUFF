@@ -74,7 +74,7 @@ function roomForPx(at: number, others: number[], placed: number[], h: number, pa
 export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade, leagueName: string, themeId?: string) {
   const { theme, font } = exportTheme(themeId);
   const C = theme.color;
-  const sideColors = [C.primary, cssColor("--series-4", "#f59e0b"), C.muted, cssColor("--series-3", "#38bdf8")];
+  const sideColors = [C.primary, cssColor("--accent", "#22d3ee"), C.muted, cssColor("--series-7", "#9085e9")];
   const colorOf = (side: TradeSide) => sideColors[Math.max(0, trade.sides.indexOf(side)) % sideColors.length];
   const worth = (s: TradeSide) => s.now + s.added;
   const leader = trade.sides.reduce((best, s) => (worth(s) > worth(best) ? s : best), trade.sides[0]);

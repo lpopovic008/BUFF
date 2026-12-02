@@ -270,16 +270,9 @@ function LeagueMonitor({
 
   return (
     <TradeAnalyzer leagueId={leagueId} leagueName={leagueName} sleeperUserId={myUserId}>
-      {({ filters, count, cards }) => {
-        // The league's trades: their name and count, and the filters on the same line where they fit; the cards under them.
-        const tradesHead = (
-          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-b border-ink-primary/60 pb-1">
-            <span className="flex items-baseline gap-2 py-1 text-xs font-bold uppercase tracking-wide text-ink-primary">
-              Trades <span className="text-[0.6875rem] text-ink-muted">{count}</span>
-            </span>
-            {filters}
-          </div>
-        );
+      {({ filters, cards }) => {
+        // The league's trades: just the filters over them, the cards under them.
+        const tradesHead = <div className="border-b border-ink-primary/60 pb-1">{filters}</div>;
         if (wide) {
           return (
             <>
@@ -288,7 +281,7 @@ function LeagueMonitor({
               <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }} head={leagues}>
                 <div className="pt-3">{stackedCalc}</div>
               </RoomColumn>
-              {/* The count and filters staying put over the trades, scrolled through under them. */}
+              {/* The filters staying put over the trades, scrolled through under them. */}
               <RoomColumn label="Trades" style={{ flex: "1.6 1 0%" }} stage head={tradesHead}>
                 {cards}
               </RoomColumn>
@@ -323,7 +316,7 @@ function LeagueMonitor({
             className="flex-1"
             stage
             head={
-              // (On a phone, the trades alone: no filters or count over them.)
+              // (On a phone, the trades alone: no filters over them.)
               <div className="flex flex-col gap-2">{tabs}</div>
             }
           >

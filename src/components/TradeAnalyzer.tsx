@@ -519,7 +519,7 @@ function offFill(column: HTMLElement, card: HTMLElement): number {
  * and each side's haul from the trade to now on a little chart. Filters find a season's, a team's or a player's,
  * and reorder them.
  *
- * Laid out by `children` (handed the filters, the count and the cards): the cards scrolled through in a column of
+ * Laid out by `children` (handed the filters and the cards): the cards scrolled through in a column of
  * their own, each as tall as the column shows — the card a little way down it the trade shown on the room's floor
  * (see TradeViewer), a trade picked there scrolled to. With a player searched for, his way round the league on the
  * floor instead (see FloorPlayerPath).
@@ -533,12 +533,11 @@ export function TradeAnalyzer({
   leagueId: string;
   leagueName: string;
   sleeperUserId: string | null;
-  children: (parts: { filters: ReactNode; count: ReactNode; cards: ReactNode }) => ReactNode;
+  children: (parts: { filters: ReactNode; cards: ReactNode }) => ReactNode;
 }) {
   const data = useLeagueTrades(leagueId, sleeperUserId);
   const [filter, setFilter] = useState<TradeFilter>(NO_FILTER);
   const shown = useMemo(() => (data ? filterTrades(data.trades, filter) : []), [data, filter]);
-  const filtered = filter.season !== null || filter.team !== null || filter.player !== null;
   // The trade shown: the card read, or the trade picked on the floor.
   const [shownId, setShownId] = useState<string | null>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -625,7 +624,6 @@ export function TradeAnalyzer({
   useEffect(() => (toPathFloor ? () => toPathFloor(null) : undefined), [toPathFloor]);
 
   const filters = data && data.trades.length > 0 ? <TradeFilters trades={data.trades} teams={data.teams} filter={filter} onChange={setFilter} /> : null;
-  const count = data ? <span className="tabular-nums">{filtered ? `${shown.length} of ${data.trades.length}` : data.trades.length} trades</span> : null;
   const cardList = !data ? (
     <p className="py-4 text-center text-sm text-ink-secondary">Loading trades…</p>
   ) : data.trades.length === 0 ? (
@@ -642,7 +640,7 @@ export function TradeAnalyzer({
 
   return (
     <>
-      {children({ filters, count, cards: cardList })}
+      {children({ filters, cards: cardList })}
       {/* The trade shown, on the room's floor (and nothing of it here: its card's in the column). */}
       {data && data.timeline.some((c) => c.kind === "trade") ? (
         <TradeViewer

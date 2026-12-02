@@ -213,7 +213,7 @@ function SlotPhoto({ player }: { player: ResolvedPlayer }) {
   }
   return (
     <span className="-my-1 flex justify-center">
-      <PlayerHeadshot playerId={player.playerId} sizeClass={sizeClass} square />
+      <PlayerHeadshot playerId={player.playerId} sizeClass={sizeClass} square domed />
     </span>
   );
 }
@@ -230,7 +230,7 @@ function RankedName({ resolved, align }: { resolved: ResolvedSlot; align: "left"
   // Each in a column of its own width, kept even when it's empty, so every row's line up — the numbers centered in
   // the column.
   const pieces = [
-    <span key="value" className="w-[3ch] shrink-0 text-center text-series-4" title={valueRank ? `${player!.position}${valueRank} by trade value` : undefined}>
+    <span key="value" className="w-[3ch] shrink-0 text-center text-accent" title={valueRank ? `${player!.position}${valueRank} by trade value` : undefined}>
       {valueRank ?? ""}
     </span>,
     <span key="season" className="w-[3ch] shrink-0 text-center text-series-1" title={seasonRank ? `${player!.position}${seasonRank} by points this season` : undefined}>
@@ -535,7 +535,7 @@ function OutlinedMatchupHeader({
     return (
       // Against the header's edge (kept clear of the head-to-head in the middle).
       <span className={`flex min-w-0 items-baseline gap-1.5 ${side === "right" ? "justify-end pl-3" : "pr-3"}`}>
-        {rank != null ? <span className="shrink-0 text-xs font-bold tabular-nums text-series-4">{rank}</span> : null}
+        {rank != null ? <span className="shrink-0 text-xs font-bold tabular-nums text-accent">{rank}</span> : null}
         {/* Just its name: not a way to its roster (that's to come elsewhere). */}
         <span className="min-w-0 truncate text-sm font-bold text-ink-primary sm:text-base">{t.teamName}</span>
       </span>
@@ -626,7 +626,7 @@ function BriefMatchupHeader({
     const rank = standings.get(t.rosterId)?.rank;
     return (
       <span className={`flex min-w-0 items-baseline gap-1.5 ${side === "right" ? "justify-end pl-3" : "pr-3"}`}>
-        {rank != null ? <span className="shrink-0 font-bold tabular-nums text-series-4">{rank}</span> : null}
+        {rank != null ? <span className="shrink-0 font-bold tabular-nums text-accent">{rank}</span> : null}
         <span className="min-w-0 truncate font-bold text-ink-primary">{t.teamName}</span>
       </span>
     );

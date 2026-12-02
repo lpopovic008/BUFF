@@ -210,7 +210,7 @@ function PlayerHeader({ player, bio, numbers, onClose }: { player: ResolvedPlaye
       <p className="col-start-2 row-start-2 truncate text-[0.6875rem] font-semibold uppercase leading-tight text-ink-secondary">{under}</p>
       {/* His trade-value rank over his season rank. */}
       <div className="col-start-3 row-start-1">
-        {rank(numbers?.valueRank, "text-series-4", `${numbers?.dynasty ? "dynasty" : "redraft"} rank`, `${numbers?.dynasty ? "Dynasty" : "Redraft"} rank, by trade value`)}
+        {rank(numbers?.valueRank, "text-accent", `${numbers?.dynasty ? "dynasty" : "redraft"} rank`, `${numbers?.dynasty ? "Dynasty" : "Redraft"} rank, by trade value`)}
       </div>
       <div className="col-start-3 row-start-2">{rank(numbers?.seasonRank, "text-series-1", "season rank", "Season rank, by points this season")}</div>
       {/* His age over his years in the league. */}
@@ -353,7 +353,7 @@ function PlayerDossier({
   // His facts, in short lines: college; age; years; his ranks.
   const factSize = Math.max(8, Math.min(13, tall / 4.6));
   const ranks = [
-    numbers?.valueRank != null ? { label: numbers.dynasty ? "Dynasty" : "Redraft", value: `${player.position}${numbers.valueRank}`, className: "text-series-4" } : null,
+    numbers?.valueRank != null ? { label: numbers.dynasty ? "Dynasty" : "Redraft", value: `${player.position}${numbers.valueRank}`, className: "text-accent" } : null,
     numbers?.seasonRank != null ? { label: "Season", value: `${player.position}${numbers.seasonRank}`, className: "text-series-1" } : null,
   ].filter((r): r is { label: string; value: string; className: string } => r !== null);
   // His age and his years in the league, on one line (each whole, the years on a line of their own where they don't fit).
