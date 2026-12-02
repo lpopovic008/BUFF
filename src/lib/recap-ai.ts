@@ -19,17 +19,24 @@ export async function generateAiRecap(facts: RecapAiFacts): Promise<string> {
     throw new Error("The recap-writer backend isn't configured yet.");
   }
 
-  const res = await fetch(`${base.replace(/\/$/, "")}/recap/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      league_name: facts.leagueName,
-      week: facts.week,
-      matchups: facts.matchups,
-      high_scorer: facts.highScorer || undefined,
-      standings_leader: facts.standingsLeader || undefined,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base.replace(/\/$/, "")}/recap/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        league_name: facts.leagueName,
+        week: facts.week,
+        matchups: facts.matchups,
+        high_scorer: facts.highScorer || undefined,
+        standings_leader: facts.standingsLeader || undefined,
+      }),
+    });
+  } catch {
+    // The request never got an answer the browser would hand over — the backend asleep, down, or not allowing this
+    // site's address — which browsers report only as a bare "Load failed" / "Failed to fetch".
+    throw new Error("Couldn't reach the recap writer. It may be waking up — try again in a minute.");
+  }
 
   if (!res.ok) {
     const detail = await res.json().catch(() => null);

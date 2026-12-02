@@ -24,8 +24,9 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# The deployed frontend (lpopovic008.github.io) and a local `next dev`
-# server are different origins than this API, so without CORS headers the
+# The deployed frontend (lpopovic008.github.io, and commish.win once the site
+# moved to its own domain) and a local `next dev` server are different origins
+# than this API, so without CORS headers the
 # browser blocks the response before frontend code ever sees it — this is
 # the browser's own same-origin policy, not something this API chooses.
 # POST is only needed for /recap/generate and /payouts/parse; every other route is read-only GET.
@@ -34,6 +35,8 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "https://lpopovic008.github.io",
+        "https://commish.win",
+        "https://www.commish.win",
     ],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],

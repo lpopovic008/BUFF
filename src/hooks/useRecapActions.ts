@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getHomeView, getRecap, onLocalWrite, saveRecap, SavedRecap } from "@/lib/localStore";
 import { mergeKeep, sameJson } from "@/lib/merge-keep";
 import { onFlush } from "@/lib/pending-saves";
-import { RecapModel, joinRecapModel } from "@/lib/recap-model";
+import { RecapModel, joinRecapModel, withRecapDefaults } from "@/lib/recap-model";
 import { drawRecapGraphic, drawRecapGraphicParts, RecapGraphicExtras } from "@/lib/recap-graphic";
 import {
   GraphicTeam,
@@ -297,7 +297,9 @@ export function useRecapActions(args: RecapActionsArgs) {
     if (changedUnder && stored) {
       // Both changed: merged, nothing of either lost.
       const merged = mergeKeep(was ?? undefined, mine, stored) as SavedRecap;
-      out = { ...merged, body: merged.model ? joinRecapModel(merged.model) : merged.body, savedAt: now };
+      // A copy saved before a section existed has no key for it, which merging takes as cleared: filled back in.
+      const model = merged.model ? withRecapDefaults(merged.model) : undefined;
+      out = { ...merged, model, body: model ? joinRecapModel(model) : merged.body, savedAt: now };
     }
     writing.current = true;
     try {

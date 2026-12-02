@@ -392,13 +392,24 @@ export function extraSectionHeader(key: ExtraSectionKey, model: Pick<RecapModel,
   return `${emoji} ${label}:`;
 }
 
+/**
+ * The model with every field it's missing filled from EMPTY_RECAP_MODEL. A write-up saved before a field existed — or
+ * merged with a copy saved then — has no such key, and every reader here assumes each text is at least "".
+ */
+export function withRecapDefaults(model: RecapModel): RecapModel {
+  const out: Record<string, unknown> = { ...model };
+  for (const [key, value] of Object.entries(EMPTY_RECAP_MODEL)) if (out[key] == null) out[key] = value;
+  return out as unknown as RecapModel;
+}
+
 /** A section's header line in the text: its house-style line — or, retitled, its emoji and the title it was given. */
 function headerLine(model: RecapModel, key: keyof typeof RECAP_HEADERS & TitledSection): string {
   return model.titles?.[key]?.trim() ? `${SECTION_EMOJI[key]} ${model.titles[key]!.trim()}:` : RECAP_HEADERS[key];
 }
 
 /** Flattens a model into the exact literal text that gets saved, copied, and posted — an excluded section (see `include`) is left out entirely, header and all. The one place that knows this layout — the parser below mirrors it exactly for a fully-included recap, the only shape older saved text can be in. */
-export function joinRecapModel(model: RecapModel): string {
+export function joinRecapModel(saved: RecapModel): string {
+  const model = withRecapDefaults(saved);
   const included = (key: RecapSectionKey) => isSectionIncluded(model, key);
   const lines: string[] = [];
   lines.push(model.title, "");

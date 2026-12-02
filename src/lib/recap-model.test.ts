@@ -207,3 +207,10 @@ test("a section retitled in the write-up goes by its new title, in the text and 
   assert.ok(lines.includes(`${sectionTitle(null, "winners").emoji} Payday:`));
   assert.ok(lines.includes(RECAP_HEADERS.records));
 });
+
+test("joinRecapModel reads a model saved before the AI Recap section existed as if that section were empty", () => {
+  const old = sampleModel() as Partial<ReturnType<typeof sampleModel>>;
+  delete old.aiRecap;
+  delete old.aiRecapDetail;
+  assert.equal(joinRecapModel(old as ReturnType<typeof sampleModel>), joinRecapModel({ ...sampleModel(), aiRecap: "", aiRecapDetail: "" }));
+});

@@ -3,7 +3,7 @@
 // so everything lives in this browser's localStorage instead. That means
 // settings and saved recaps are per-browser, not synced across devices.
 
-import { joinRecapModel, type RecapModel } from "./recap-model";
+import { joinRecapModel, withRecapDefaults, type RecapModel } from "./recap-model";
 import { mergeCollections, sameJson } from "./merge-keep";
 import type { PayoutPlan } from "./payout-plan";
 import { leagueReadable } from "./sites/readable";
@@ -579,7 +579,10 @@ export function mergeTypedData(remote: Partial<TypedData>): TypedData {
   const recaps = mergeCollections(base?.recaps, localRecaps, remote.recaps ?? {});
   for (const [key, recap] of Object.entries(recaps)) {
     const was = localRecaps[key];
-    if (recap.model && (!was || !sameJson(was.model, recap.model))) recaps[key] = { ...recap, body: joinRecapModel(recap.model) };
+    if (recap.model && (!was || !sameJson(was.model, recap.model))) {
+      const model = withRecapDefaults(recap.model);
+      recaps[key] = { ...recap, model, body: joinRecapModel(model) };
+    }
     // Saved the later of the two.
     const other = remote.recaps?.[key];
     if (was && other) recaps[key] = { ...recaps[key], savedAt: was.savedAt > other.savedAt ? was.savedAt : other.savedAt };
