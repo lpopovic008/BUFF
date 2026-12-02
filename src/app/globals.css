@@ -34,10 +34,10 @@
   --on-tag-good: #3fcf3f;
   --on-tag-mid: #f5b324;
   --on-tag-bad: #ff7070;
-  /* A middling mark's own color (PF and PA ranks in the middle third): a bright orange, well apart from the red of a
-     bad one — on the page, and on a plate. */
-  --tone-mid: #f57c00;
-  --on-tag-tone-mid: #ff9a2e;
+  /* A middling mark's color (PF and PA ranks in the middle third): the yellow that means "middle" everywhere else
+     (the grades, the matchup odds) — on the page, and on a plate. */
+  --tone-mid: var(--status-warning);
+  --on-tag-tone-mid: var(--on-tag-mid);
   /* The one color set beside the monochrome to mark something out — a team's standing by its name, a player's value
      rank, the second team in a trade: cyan, on the page and on a plate. */
   --accent: #0891b2;
@@ -102,8 +102,8 @@
   --on-tag-good: #087808;
   --on-tag-mid: #8f5e00;
   --on-tag-bad: #b32424;
-  --tone-mid: #ff8c1a;
-  --on-tag-tone-mid: #e06a00;
+  --tone-mid: var(--status-warning);
+  --on-tag-tone-mid: var(--on-tag-mid);
   --accent: #22d3ee;
   --on-tag-accent: #0e7490;
   --accent-2: #ff2e9a;
