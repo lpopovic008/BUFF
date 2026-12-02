@@ -42,9 +42,9 @@
      rank, the second team in a trade: cyan, on the page and on a plate. */
   --accent: #0891b2;
   --on-tag-accent: #22d3ee;
-  /* The other: a hot purple, deeper to read on white — a player's season rank, links and the like, the active sort,
-     selected text. */
-  --accent-2: #9013fe;
+  /* The other: a vivid blue (brighter than the series blue, well apart from the cyan), deeper to read on white — a
+     player's season rank, links and the like, the active sort, selected text. */
+  --accent-2: #1d4ed8;
 
   --series-1: #2a78d6; /* blue */
   --series-2: #eb6834; /* orange */
@@ -106,7 +106,7 @@
   --on-tag-tone-mid: var(--on-tag-mid);
   --accent: #22d3ee;
   --on-tag-accent: #0e7490;
-  --accent-2: #b026ff;
+  --accent-2: #4c8dff;
 
   --series-1: #3987e5;
   --series-2: #d95926;
