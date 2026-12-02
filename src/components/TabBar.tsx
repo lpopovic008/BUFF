@@ -24,9 +24,9 @@ export function appPages(pathname: string, home = false) {
 const ROOM_PAGES = new Set(["/", "/league", "/values", "/monitor", "/settings"]);
 
 // Each button is its whole column of the bar, to tap; the one you're on lit by just a small square of the theme's
-// tag color around its icon, not the whole column.
+// tag color around its icon, not the whole column — nor, tapped, the phone's own grey flash over the column.
 const tabClass = (active: boolean) =>
-  `flex h-full items-center justify-center transition-colors ${active ? "" : "text-ink-secondary hover:text-ink-primary active:scale-90"}`;
+  `flex h-full items-center justify-center transition-colors [-webkit-tap-highlight-color:transparent] ${active ? "" : "text-ink-secondary hover:text-ink-primary active:scale-90"}`;
 const iconClass = (active: boolean) => `flex items-center justify-center p-1.5 ${active ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : ""}`;
 
 /**

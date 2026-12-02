@@ -176,9 +176,13 @@ export function NavBar() {
             title={profile.label}
             aria-current={profile.active ? "page" : undefined}
             // On a phone it's in the tab bar along the bottom (see TabBar).
-            className={`${BARE_HEADER_BUTTON} max-md:hidden md:mr-1.5 ${profile.active ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)] hover:text-[var(--map-tag-ink)]" : ""}`}
+            // Lit like the tabs: a snug square of the tag color right around the icon, in the tag's ink — not the whole
+            // button, nor its icon left in the bare button's grey.
+            className={`${BARE_HEADER_BUTTON} max-md:hidden md:mr-1.5 [-webkit-tap-highlight-color:transparent]`}
           >
-            <profile.icon width={18} height={18} />
+            <span className={`flex items-center justify-center p-1 ${profile.active ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : ""}`}>
+              <profile.icon width={18} height={18} />
+            </span>
           </Link>
         </div>
       </div>
