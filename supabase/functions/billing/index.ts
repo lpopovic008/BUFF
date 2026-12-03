@@ -104,7 +104,8 @@ Deno.serve(async (req) => {
       }
       case "resume": {
         if (mine?.provider !== "stripe" || !mine.external_id) return reply({ error: "Nothing to resume" }, 400);
-        await stripe("POST", `subscriptions/${mine.external_id}`, { cancel_at_period_end: false });
+        // Both ways a cancellation can be recorded, taken back (a cancel_at set in Stripe's dashboard cleared by "").
+        await stripe("POST", `subscriptions/${mine.external_id}`, { cancel_at_period_end: false, cancel_at: "" });
         await syncStripe(db, mine.external_id, user.id);
         return reply({ ok: true });
       }

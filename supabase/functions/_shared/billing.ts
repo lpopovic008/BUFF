@@ -67,6 +67,9 @@ interface StripeSubscription {
   status: string;
   customer: string;
   cancel_at_period_end: boolean;
+  /** When it's set to end (s) — how a cancellation's recorded when it's made in Stripe's own dashboard, on newer API
+   * versions, in place of cancel_at_period_end. */
+  cancel_at?: number | null;
   current_period_end?: number;
   items?: { data?: { current_period_end?: number }[] };
   metadata?: Record<string, string>;
@@ -78,10 +81,14 @@ export async function syncStripe(db: SupabaseClient, subscriptionId: string, use
   const user = userId ?? sub.metadata?.user_id;
   if (!user || sub.status === "incomplete") return;
   // Where the period's end is depends on the API version: the subscription's own, or (newer) its item's.
-  const end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null;
+  const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null;
+  // Cancelled — whether in the app or in Stripe's dashboard, by either way Stripe records it — it's Pro to the end it's
+  // set for: the period's end, or a date before it.
+  const ending = sub.cancel_at_period_end || !!sub.cancel_at;
+  const end = sub.cancel_at && periodEnd ? Math.min(sub.cancel_at, periodEnd) : (sub.cancel_at ?? periodEnd);
   const status: Status =
     sub.status === "active" || sub.status === "trialing"
-      ? sub.cancel_at_period_end
+      ? ending
         ? "canceling"
         : "active"
       : sub.status === "past_due" || sub.status === "unpaid"

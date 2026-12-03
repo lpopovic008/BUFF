@@ -68,6 +68,20 @@ export function useProAccess(): { pro: boolean; sub: Subscription | null; loaded
       void refreshSubscription(userId);
     }
   }, [userId, sessionLoaded]);
+  // Read again whenever the page is come back to — a subscription changed elsewhere (in Stripe's or PayPal's own pages,
+  // or on another device) shows without reloading.
+  useEffect(() => {
+    if (!userId || !paymentsOn()) return;
+    const back = () => {
+      if (document.visibilityState === "visible") void refreshSubscription(userId);
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [userId]);
   const snapshot = useSyncExternalStore(
     (l) => {
       listeners.add(l);
