@@ -177,6 +177,10 @@ type PayPalSdk = {
   }) => PayPalButtons;
 };
 
+/** What's said when PayPal's script can't load — nearly always a browser's tracker or ad blocking (Brave's Shields, an
+ * extension) stopping it, not PayPal being down. */
+const PAYPAL_BLOCKED = "PayPal's button was blocked by your browser (an ad or tracker blocker, or Brave's Shields). Allow PayPal on this site and reload, or subscribe by card.";
+
 /** PayPal's script, loaded once, for its subscription button. */
 let paypalScript: Promise<PayPalSdk> | null = null;
 function loadPayPal(clientId: string): Promise<PayPalSdk> {
@@ -186,11 +190,11 @@ function loadPayPal(clientId: string): Promise<PayPalSdk> {
     script.onload = () => {
       const sdk = (window as unknown as { paypal?: PayPalSdk }).paypal;
       if (sdk) resolve(sdk);
-      else reject(new Error("PayPal didn't load."));
+      else reject(new Error(PAYPAL_BLOCKED));
     };
     script.onerror = () => {
       paypalScript = null;
-      reject(new Error("PayPal didn't load."));
+      reject(new Error(PAYPAL_BLOCKED));
     };
     document.head.appendChild(script);
   });
@@ -225,7 +229,7 @@ function PayPalSubscribe({ userId, onDone, onError }: { userId: string; onDone: 
         });
         void buttons.render(box.current);
       })
-      .catch((e) => onError(e instanceof Error ? e.message : "PayPal didn't load."));
+      .catch((e) => onError(e instanceof Error ? e.message : PAYPAL_BLOCKED));
     return () => {
       live = false;
       buttons?.close?.();
