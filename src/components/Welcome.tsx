@@ -1,64 +1,89 @@
 "use client";
 
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { DiscoverForm } from "@/app/(chrome)/settings/DiscoverForm";
+import { SignInChoices } from "@/components/AuthChoices";
+import { Logo } from "@/components/NavBar";
 import { defaultSeason } from "@/lib/app-defaults";
+import { useSession } from "@/lib/auth";
+import { supabaseConfigured } from "@/lib/supabase";
 
-const FEATURES: { title: string; text: string }[] = [
-  { title: "Live", text: "Your starters across every league, game by game, and the Red Zone's scoring plays as they happen." },
-  { title: "Leagues", text: "Matchups, standings, the playoff picture, history and payouts." },
-  { title: "Trades", text: "Every trade in your leagues, how each side's done since, and a trade calculator." },
-  { title: "Values", text: "Dynasty and redraft player values, with their stats." },
-  { title: "Write-ups", text: "The week's results, standings and matchups written up for the group chat." },
-];
+/** Where the opening screen remembers it was skipped (this browser only): signing in's not asked for again. */
+const SKIPPED_KEY = "commish:welcome-skipped";
+const listeners = new Set<() => void>();
+const readSkipped = () => {
+  try {
+    return localStorage.getItem(SKIPPED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+const setSkipped = (skipped: boolean) => {
+  try {
+    if (skipped) localStorage.setItem(SKIPPED_KEY, "1");
+    else localStorage.removeItem(SKIPPED_KEY);
+  } catch {
+    // (Storage blocked: skipped for this page view only.)
+  }
+  listeners.forEach((l) => l());
+};
+function useSkipped(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    readSkipped,
+    () => false
+  );
+}
 
 /**
- * What someone sees before they've added a league: what the site is, and where to start — their Sleeper username
- * right here, any other site's leagues in Settings, and the player values, which need no league at all. `onReady`:
- * told once their Sleeper leagues are found.
+ * What someone sees before they've a league: first, signing in — Google, Apple, or an email and password — or skipping
+ * it for now (an account brings its leagues with it, from wherever they were added). Then, signed in or skipped and
+ * still with no league, just their Sleeper username to find them by (any other site's in Settings). `onReady`: told
+ * once their Sleeper leagues are found.
  */
 export function Welcome({ onReady }: { onReady: () => void }) {
+  const { session, loaded } = useSession();
+  const skipped = useSkipped();
+  if (!loaded) return null;
+  const asking = supabaseConfigured && !session && !skipped;
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 py-4 md:py-10">
-      <header className="flex flex-col gap-3">
-        <h1 className="text-3xl font-bold leading-tight text-ink-primary md:text-4xl">Every fantasy league you play in, on one screen.</h1>
-        <p className="text-sm leading-relaxed text-ink-secondary md:text-base">
-          Commi$h brings your leagues together — Sleeper, ESPN, Yahoo, MyFantasyLeague and Fleaflicker. Free, and nothing to
-          install.
-        </p>
-      </header>
-
-      <section className="flex flex-col gap-3 border border-border bg-surface p-5">
-        <h2 className="text-xs font-bold uppercase tracking-wide text-ink-primary">Start with your Sleeper username</h2>
-        <DiscoverForm defaultUsername="" defaultSeason={defaultSeason()} onDiscovered={onReady} />
-        <p className="text-xs text-ink-muted">
-          Leagues on ESPN, Yahoo, MyFantasyLeague or Fleaflicker?{" "}
-          <Link href="/settings" className="text-ink-secondary underline decoration-dotted hover:text-ink-primary">
-            Add them by their link in Settings
-          </Link>
-          .
-        </p>
-      </section>
-
-      <ul className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-        {FEATURES.map((f) => (
-          <li key={f.title} className="flex flex-col gap-1 border-l border-border pl-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-ink-primary">{f.title}</span>
-            <span className="text-sm text-ink-secondary">{f.text}</span>
-          </li>
-        ))}
-      </ul>
-
-      <p className="text-xs text-ink-muted">
-        No league yet?{" "}
-        <Link href="/values" className="text-ink-secondary underline decoration-dotted hover:text-ink-primary">
-          Browse player values
-        </Link>
-        . Everything&rsquo;s kept in your browser unless you sign in to sync it.{" "}
-        <Link href="/privacy" className="underline decoration-dotted hover:text-ink-secondary">
-          Privacy
-        </Link>
-      </p>
+    <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-6 px-1 py-8 md:py-16">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <Logo className="h-14 text-ink-primary" />
+        <h1 className="text-2xl font-extrabold tracking-wide text-ink-primary">Commi$h</h1>
+      </div>
+      {asking ? (
+        <>
+          <SignInChoices returnPath="/" />
+          <button type="button" onClick={() => setSkipped(true)} className="text-xs font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary">
+            Skip for now
+          </button>
+        </>
+      ) : (
+        <div className="flex w-full flex-col gap-3">
+          <p className="text-center text-sm text-ink-secondary">Your Sleeper username, to find your leagues.</p>
+          <DiscoverForm defaultUsername="" defaultSeason={defaultSeason()} onDiscovered={onReady} />
+          <p className="text-center text-xs text-ink-muted">
+            On ESPN, Yahoo, MyFantasyLeague or Fleaflicker?{" "}
+            <Link href="/settings" className="text-ink-secondary underline decoration-dotted hover:text-ink-primary">
+              Add those in Settings
+            </Link>
+            .
+          </p>
+          {!session && supabaseConfigured ? (
+            <button type="button" onClick={() => setSkipped(false)} className="self-center text-xs text-ink-secondary hover:text-ink-primary">
+              Have an account? <span className="font-bold underline decoration-dotted">Sign in</span>
+            </button>
+          ) : null}
+        </div>
+      )}
+      <Link href="/privacy" className="text-[0.625rem] text-ink-muted underline decoration-dotted hover:text-ink-secondary">
+        Privacy
+      </Link>
     </div>
   );
 }

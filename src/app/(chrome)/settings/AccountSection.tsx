@@ -8,6 +8,7 @@ import { reconcile, SyncAction } from "@/lib/supabase-sync";
 import { getSyncState } from "@/lib/localStore";
 import { supabaseConfigured } from "@/lib/supabase";
 import { useIsNativeApp } from "@/lib/native";
+import { APPLE_SIGN_IN, AppleLogo } from "@/components/AuthChoices";
 
 const ACTION_MESSAGE: Record<SyncAction, string> = {
   pull: "Pulled from your account.",
@@ -141,17 +142,6 @@ function DeleteAccount() {
   );
 }
 
-/** Apple's logo, as its sign-in button has to show it (Apple's own rules for the button). */
-function AppleLogo() {
-  return (
-    <svg viewBox="0 0 170 170" aria-hidden className="h-[1.1em] w-[1.1em] fill-current">
-      <path d="M150.4 130.3c-2.7 6.3-6 12.1-9.7 17.4-5.1 7.3-9.3 12.3-12.6 15.1-5 4.6-10.4 7-16.2 7.1-4.2 0-9.2-1.2-15-3.6-5.9-2.4-11.2-3.6-16.1-3.6-5.1 0-10.6 1.2-16.5 3.6-5.9 2.4-10.7 3.7-14.3 3.8-5.5.2-11.1-2.2-16.6-7.3-3.6-3.1-8-8.3-13.4-15.8-5.7-8-10.4-17.3-14.1-27.9C1.9 108.1 0 97 0 86.3c0-12.3 2.7-22.9 8-31.8 4.2-7.2 9.8-12.8 16.7-17 7-4.1 14.5-6.3 22.6-6.4 4.4 0 10.3 1.4 17.5 4.1 7.2 2.7 11.8 4.1 13.8 4.1 1.5 0 6.6-1.6 15.3-4.8 8.2-3 15.1-4.2 20.8-3.7 15.4 1.2 26.9 7.3 34.6 18.2-13.7 8.3-20.5 20-20.4 35 .1 11.7 4.4 21.4 12.8 29.1 3.8 3.6 8.1 6.4 12.8 8.4-1 3-2.1 5.8-3.2 8.6zM119 3.4c0 9.2-3.4 17.8-10 25.7-8 9.4-17.8 14.8-28.3 14-.1-1.1-.2-2.3-.2-3.5 0-8.8 3.8-18.2 10.6-25.9 3.4-3.9 7.7-7.1 12.9-9.7 5.2-2.5 10.1-3.9 14.7-4.2.2 1.2.3 2.4.3 3.6z" />
-    </svg>
-  );
-}
-
-/** Whether Sign in with Apple's set up (in Supabase, see docs/app-store.md): until it is, its button's left out. */
-const APPLE_SIGN_IN = process.env.NEXT_PUBLIC_APPLE_SIGN_IN === "1";
 
 const PROVIDERS: { id: OAuthProvider; label: string; className: string; logo?: () => React.ReactElement }[] = [
   // In Apple's own look: black (white in the dark), its logo first.

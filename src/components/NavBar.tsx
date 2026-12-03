@@ -17,7 +17,7 @@ import { ChevronLeftIcon } from "@/components/ui/Icon";
  * thicker and one speaker line fewer so it holds up at the header's size. `filled` (you're home): the radio solid in
  * the text's color, its screen and speaker lines cut out of it in the page's.
  */
-function Logo({ className, filled = false }: { className?: string; filled?: boolean }) {
+export function Logo({ className, filled = false }: { className?: string; filled?: boolean }) {
   const cut = filled ? "var(--page)" : "currentColor";
   return (
     <svg

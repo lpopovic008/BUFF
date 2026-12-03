@@ -16,10 +16,10 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { AUTH_RETURN_URL, isNativeApp } from "./native";
 
-/** Where Supabase (and Google, on the way back from its own consent screen) sends the browser after an OAuth sign-in — same basePath-prefixing concern already solved once for the Google Docs/Drive flow's own redirect (see google-auth.ts's redirectUri). */
-function accountRedirectUrl(): string {
+/** Where Supabase (and Google, on the way back from its own consent screen) sends the browser after an OAuth sign-in — `path` on this site (Settings, unless told), the same basePath-prefixing concern already solved once for the Google Docs/Drive flow's own redirect (see google-auth.ts's redirectUri). */
+function accountRedirectUrl(path = "/settings"): string {
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  return `${window.location.origin}${basePath}/settings`;
+  return `${window.location.origin}${basePath}${path}`;
 }
 
 /**
@@ -46,13 +46,13 @@ export type OAuthProvider = "google" | "apple";
 
 /**
  * Signs in with Google or Apple. In a browser, the whole page goes to the provider's sign-in and comes back to
- * accountRedirectUrl(), where Supabase's client picks the session up from the URL on its own. In the app, the
+ * `returnPath` on this site (Settings, unless told), where Supabase's client picks the session up from the URL on its own. In the app, the
  * provider's sign-in opens in a Safari sheet over the app (Google won't sign anyone in inside an app's own web view),
  * and comes back into the app by its own link (AUTH_RETURN_URL), where finishAppSignIn takes it in.
  */
-export async function signInWithProvider(provider: OAuthProvider): Promise<{ error: string | null }> {
+export async function signInWithProvider(provider: OAuthProvider, returnPath?: string): Promise<{ error: string | null }> {
   if (!isNativeApp()) {
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: accountRedirectUrl() } });
+    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: accountRedirectUrl(returnPath) } });
     return { error: error?.message ?? null };
   }
   const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: AUTH_RETURN_URL, skipBrowserRedirect: true } });
