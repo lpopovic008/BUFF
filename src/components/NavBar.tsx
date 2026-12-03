@@ -79,7 +79,7 @@ export function NavBar() {
   // A page that's taken the header over (see header-slot.ts).
   const bare = useHeaderBare();
   const router = useRouter();
-  // A Commish Pro member's header: the logo and the page you're on in the neon's colors.
+  // A Commish Pro member's header: the logo, the week, your record and the page you're on in the neon's colors.
   const member = useProMember();
 
   useEffect(() => {
@@ -171,11 +171,12 @@ export function NavBar() {
             {pickable ? (
               <WeekPicker
                 {...pickable}
+                neon={member}
                 // The NFL's own label ("Playoffs · Week 15") for the week it's in; else just the week.
                 label={pickable.week === phase.week && pickable.week > 0 ? phase.label : weekLabel(pickable.week)}
               />
             ) : (
-              <span className="text-lg font-extrabold uppercase tracking-wide text-ink-primary sm:text-3xl">{phase.label}</span>
+              <span className={`text-lg font-extrabold uppercase tracking-wide sm:text-3xl ${member ? "pro-ink" : "text-ink-primary"}`}>{phase.label}</span>
             )}
           </span>
         ) : (
@@ -185,7 +186,7 @@ export function NavBar() {
         {/* From tablet width up, the profile button's icon halfway between your record and the screen's edge. */}
         <div className="flex items-center justify-self-end gap-2 sm:gap-4 md:gap-2.5">
           {/* Your record across the leagues you show (those hidden in Settings left out). */}
-          {record ? <span className={`${RECORD_TEXT} text-ink-primary`}>{record}</span> : null}
+          {record ? <span className={`${RECORD_TEXT} ${member ? "pro-ink" : "text-ink-primary"}`}>{record}</span> : null}
           <Link
             href={profile.href}
             aria-label={profile.label}
