@@ -4,7 +4,8 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { type FloorTrade, TradeFloorContext } from "@/components/FloorTradeMove";
 import { TimelineColumn } from "@/lib/roster-timeline";
 import { TimelinePlayer } from "@/lib/league-trades";
-import { AnalyzedTrade, TRADE_SIDE_COLORS } from "@/lib/trades";
+import { AnalyzedTrade, tradeSideColors } from "@/lib/trades";
+import { useProMember } from "@/lib/billing";
 import { trackOffsets, tradeRosters } from "@/lib/trade-viewer";
 
 // The room between two trades on the floor's timeline: never less than a dot and a bit, more by the log of the days
@@ -88,7 +89,8 @@ export function TradeViewer({
     };
   };
   // A trade on the room's floor, as the trade left the rosters: each piece's value as the trade was made; each team's
-  // color, as the trade's card has it.
+  // color, as the trade's card has it (a Commish Pro member's own in the neon, see tradeSideColors).
+  const member = useProMember();
   const floorTrade = (i: number | null): FloorTrade | null => {
     const c = i === null ? undefined : columns[i];
     if (!c?.tradeId || !c.move) return null;
@@ -101,7 +103,11 @@ export function TradeViewer({
       order: byValue(people),
       teamName: (rosterId) => teams.find((x) => x.rosterId === rosterId)?.name ?? `Team ${rosterId}`,
       valueOf: (id) => (valueAt ? valueAt(id, c.at) : (people.get(id)?.value ?? null)),
-      colors: new Map((t?.sides ?? []).map((side, k) => [side.rosterId, TRADE_SIDE_COLORS[k % TRADE_SIDE_COLORS.length]])),
+      colors: (() => {
+        const sides = t?.sides ?? [];
+        const colors = tradeSideColors(sides, member);
+        return new Map(sides.map((side, k) => [side.rosterId, colors[k]]));
+      })(),
     };
   };
   // On the room's floor: the trade shown, and the ones a swipe either way would go to (drawn beside it, where there's room).
@@ -111,9 +117,9 @@ export function TradeViewer({
     const shown = floorTrade(picked);
     if (!toFloor || !shown) return;
     toFloor({ ...shown, before: floorTrade(stepFrom(-1)), after: floorTrade(stepFrom(1)), timeline: floorSeason() });
-    // (The column's the trade's: its key says when it's another.)
+    // (The column's the trade's: its key says when it's another. Drawn again once it's known whether you're a member.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toFloor, tradeKey, people, teams, season]);
+  }, [toFloor, tradeKey, people, teams, season, member]);
   useEffect(() => (toFloor ? () => toFloor(null) : undefined), [toFloor]);
 
   return null;

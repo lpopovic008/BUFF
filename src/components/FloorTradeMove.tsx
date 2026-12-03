@@ -9,6 +9,8 @@ import { nflLogoUrl } from "@/lib/nfl-logos";
 import { playerPhotoUrl } from "@/lib/sleeper";
 import { POSITION_COLOR_VAR } from "@/lib/position-colors";
 import { shownGrade, valueGrade } from "@/lib/player-values";
+import { NEON_SIDE } from "@/lib/trades";
+import { inkClass, inkColor, NEON_STOPS } from "@/lib/neon";
 
 /** A trade drawn on the room's floor (see FloorTradeMove): the rosters it changed, and what moved. */
 export interface FloorTrade {
@@ -22,7 +24,7 @@ export interface FloorTrade {
   teamName: (rosterId: number) => string;
   /** Each piece's value as the trade was made — what it's placed by (else its value now). */
   valueOf?: (id: string) => number | null;
-  /** Each team's color, by roster id: its name, and the lines of what it got. */
+  /** Each team's color, by roster id: its name, and the lines of what it got (NEON_SIDE: in the neon, see neon.ts). */
   colors?: Map<number, string>;
 }
 
@@ -168,6 +170,15 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
   const valueOf = trade.valueOf ?? ((id: string) => people.get(id)?.value ?? null);
   const values = new Map(all.map((id) => [id, valueOf(id)]));
   const teamColor = (rosterId: number) => trade.colors?.get(rosterId) ?? "var(--ink-primary)";
+  // A line in a team's color — the neon's run along the line itself, from its one end to its other.
+  const neonId = `floor-neon-${useId().replace(/:/g, "")}`;
+  const neonLines: { id: string; x1: number; y1: number; x2: number; y2: number }[] = [];
+  const strokeOf = (color: string, key: string, x1: number, y1: number, x2: number, y2: number) => {
+    if (color !== NEON_SIDE) return color;
+    const id = `${neonId}-${key}`;
+    neonLines.push({ id, x1, y1, x2, y2 });
+    return `url(#${id})`;
+  };
 
   const nearest = floorScale(front);
   // Its middle across the floor, and each team's column as far apart as its slot lets the nearest pieces be
@@ -244,7 +255,16 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
       <svg className="absolute inset-0 h-full w-full overflow-visible">
         {/* Each team's column, a faint line along the floor in its color. */}
         {lanes.map((lane) => (
-          <line key={`lane-${lane.rosterId}`} x1={lane.from[0]} y1={lane.from[1]} x2={lane.to[0]} y2={lane.to[1]} stroke={teamColor(lane.rosterId)} strokeOpacity={0.35} strokeWidth={1} />
+          <line
+            key={`lane-${lane.rosterId}`}
+            x1={lane.from[0]}
+            y1={lane.from[1]}
+            x2={lane.to[0]}
+            y2={lane.to[1]}
+            stroke={strokeOf(teamColor(lane.rosterId), `lane${lane.rosterId}`, lane.from[0], lane.from[1], lane.to[0], lane.to[1])}
+            strokeOpacity={0.35}
+            strokeWidth={1}
+          />
         ))}
         {/* The places left by what changed hands, and the line along the floor from each to where it landed. */}
         {before.flatMap((list, lane) =>
@@ -258,19 +278,31 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
             return (
               <g key={`open-${id}`}>
                 <ellipse cx={from.x} cy={from.y} rx={(MOVED_DOT_PX + 4) * from.s} ry={(MOVED_DOT_PX + 4) * from.s * 0.45} fill="none" stroke="var(--ink-muted)" strokeWidth={1.25} strokeDasharray="3 3" />
-                {to ? <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={lineColor} strokeWidth={1.5} strokeOpacity={0.9} /> : null}
+                {to ? <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={strokeOf(lineColor, `moved${id}`, from.x, from.y, to.x, to.y)} strokeWidth={1.5} strokeOpacity={0.9} /> : null}
               </g>
             );
           })
         )}
+        {/* The neon's gradients, one along each of its lines (gathered as their strokes were worked out, above). */}
+        {neonLines.length > 0 ? (
+          <defs>
+            {neonLines.map((g) => (
+              <linearGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
+                {NEON_STOPS.map((s) => (
+                  <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+                ))}
+              </linearGradient>
+            ))}
+          </defs>
+        ) : null}
       </svg>
       {/* Each team's name under its column's front end — no wider than the gap to the next column, so they never run
           into each other. */}
       {lanes.map((lane) => (
         <span
           key={lane.rosterId}
-          className="absolute -translate-x-1/2 truncate whitespace-nowrap text-[0.6875rem] font-extrabold uppercase tracking-wide"
-          style={{ left: lane.to[0], top: lane.to[1] + 8, color: teamColor(lane.rosterId), maxWidth: laneGap > 0 ? Math.min(slot.width * 0.4, laneGap - 8) : slot.width * 0.4 }}
+          className={`absolute -translate-x-1/2 truncate whitespace-nowrap text-[0.6875rem] font-extrabold uppercase tracking-wide ${inkClass(teamColor(lane.rosterId))}`}
+          style={{ left: lane.to[0], top: lane.to[1] + 8, color: inkColor(teamColor(lane.rosterId)), maxWidth: laneGap > 0 ? Math.min(slot.width * 0.4, laneGap - 8) : slot.width * 0.4 }}
         >
           {teamName(lane.rosterId)}
         </span>

@@ -102,9 +102,9 @@ function useLeagueRoom(league: RoomLeagueData, week: number | null, userId: stri
 /**
  * Every team in a league's week as a runner in the race down the floor (see FloorRace), its score how far it's got,
  * marked by its team's logo (`teams`) — a matchup's two side by side, so each lane stays put as the scores change —
- * and which matchup each team's in.
+ * yours (`myRosterId`) marked so, and which matchup each team's in.
  */
-function teamRace(games: ResolvedMatchupGame[], teams: LeagueTeamOption[] | null): { runners: FloorRunner[]; matchupOf: number[] } {
+function teamRace(games: ResolvedMatchupGame[], teams: LeagueTeamOption[] | null, myRosterId: number | null): { runners: FloorRunner[]; matchupOf: number[] } {
   const logos = new Map((teams ?? []).map((t) => [t.rosterId, t.avatar]));
   const all = games.flatMap((g) => g.teams.map((t) => ({ team: t, matchupId: g.matchupId })));
   return {
@@ -113,6 +113,7 @@ function teamRace(games: ResolvedMatchupGame[], teams: LeagueTeamOption[] | null
       points: team.points,
       label: `${team.teamName}: ${team.points.toFixed(2)}`,
       logo: logos.get(team.rosterId) ?? null,
+      mine: team.rosterId === myRosterId,
     })),
     matchupOf: all.map(({ matchupId }) => matchupId),
   };
@@ -409,7 +410,11 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   const shownLeague = leagues[index].leagueId;
   const [paneGames, setPaneGames] = useState<{ leagueId: string; games: ResolvedMatchupGame[] } | null>(null);
   const leagueTeams = useLeagueTeams(shownLeague);
-  const race = useMemo(() => teamRace(paneGames?.leagueId === shownLeague ? paneGames.games : [], leagueTeams), [paneGames, shownLeague, leagueTeams]);
+  const myRosterId = rooms[index].official.standings.find((r) => r.ownerId === userId)?.rosterId ?? null;
+  const race = useMemo(
+    () => teamRace(paneGames?.leagueId === shownLeague ? paneGames.games : [], leagueTeams, myRosterId),
+    [paneGames, shownLeague, leagueTeams, myRosterId]
+  );
   // The bench's and the score graph's stages: on the back wall where the lineups were (they step aside), and the floor.
   // A player's card too: a stage of his own (see PlayerStage).
   const fullStage = action === "bench" || action === "graph" || action === "payouts" || floorAway || cardUp;
@@ -803,9 +808,9 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   // Every team's score this week as a race down the floor, each marked by its logo — tapped, its matchup's lineups shown.
   const leagueTeams = useLeagueTeams(leagueId);
   const race = useMemo(() => {
-    const made = teamRace(carousel?.leagueId === leagueId ? carousel.games : [], leagueTeams);
+    const made = teamRace(carousel?.leagueId === leagueId ? carousel.games : [], leagueTeams, myRosterId);
     return { ...made, runners: made.runners.map((r) => ({ ...r, label: `${r.label} — show its matchup` })) };
-  }, [carousel, leagueId, leagueTeams]);
+  }, [carousel, leagueId, leagueTeams, myRosterId]);
   const games = carousel?.games ?? [];
   const chosen = picked && picked.leagueId === leagueId && picked.week === week ? games.find((g) => g.matchupId === picked.id) : undefined;
   const shownGame = chosen ?? games.find((g) => g.teams.some((t) => t.rosterId === myRosterId)) ?? games[0];

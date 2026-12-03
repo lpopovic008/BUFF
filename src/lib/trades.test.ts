@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addedValues, AnalyzedTrade, analyzeTrades, DraftResult, evenValue, filterTrades, nflDraftDay, pickTrends, playerRoute, processedValue, TradeSeason, tradedPlayers, tradeGaps, TradeSide, chartPieces, pickTier, standingsThrough } from "./trades";
+import { addedValues, AnalyzedTrade, analyzeTrades, DraftResult, evenValue, filterTrades, nflDraftDay, pickTrends, playerRoute, processedValue, TradeSeason, tradedPlayers, tradeGaps, TradeSide, chartPieces, pickTier, standingsThrough, tradeSideColors, NEON_SIDE, TRADE_SIDE_COLORS } from "./trades";
 import { DAY_MS, ValueHistory, ValueSeries, valueOn } from "./value-history";
 import { SleeperTransaction } from "./sleeper";
 
@@ -396,4 +396,12 @@ test("analyzeTrades values a pick by where its team stood when traded: a bottom 
   const late = u.sides.flatMap((side) => side.got).find((a) => a.position === "PICK")!;
   assert.equal(late.label, "2025 Late 1st");
   assert.equal(late.then, 3500);
+});
+
+test("tradeSideColors: the usual colors without Pro; a member's own side in the neon, the next in the room's ink", () => {
+  const sides = [{ mine: false }, { mine: true }, { mine: false }];
+  assert.deepEqual(tradeSideColors(sides, false), TRADE_SIDE_COLORS.slice(0, 3));
+  assert.deepEqual(tradeSideColors(sides, true), ["var(--ink-primary)", NEON_SIDE, "var(--ink-muted)"]);
+  // Not in it: the first side's the neon one, and the second's white, not cyan.
+  assert.deepEqual(tradeSideColors([{ mine: false }, { mine: false }], true), [NEON_SIDE, "var(--ink-primary)"]);
 });

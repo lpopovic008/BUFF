@@ -22,6 +22,7 @@ import { RoomCard, RoomColumn, WallRoom, useWideRoom } from "@/components/WallRo
 import { getNFLState } from "@/lib/sleeper";
 import { formatStat, loadSeasonStats, offeredMetrics, passesStatFilter, SeasonStats, StatFilter, StatMetric } from "@/lib/season-stats";
 import { MonitorPlayer, Reason } from "@/lib/trade-monitor";
+import { useProMember } from "@/lib/billing";
 
 const snapshot = rawSnapshot as unknown as PlayerValuesSnapshot;
 
@@ -276,6 +277,8 @@ export default function ValuesPage() {
   // by value — and which way (a stat's, too).
   const [order, setOrder] = useState<{ key: string | null; asc: boolean }>({ key: null, asc: false });
   const [statFilters, setStatFilters] = useState<StatFilter[]>([]);
+  // The filters picked lit in the neon's colors, for a Commish Pro member (see useProMember); else the tag's.
+  const lit = useProMember() ? "neon" : "primary";
   // On a phone, the filters folded away till they're wanted.
   const [filtersOpen, setFiltersOpen] = useState(false);
   // All players, or one of your leagues (by league id) — All players to start.
@@ -479,16 +482,16 @@ export default function ValuesPage() {
       {picked ? null : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ToggleGroup label="League">
-            <IconButton icon={<CrownIcon />} label="Dynasty" size="sm" variant={listType === "dynasty" ? "primary" : "default"} onClick={() => setListType("dynasty")} />
-            <IconButton icon={<CalendarIcon />} label="Fantasy (redraft)" size="sm" variant={listType === "fantasy" ? "primary" : "default"} onClick={() => setListType("fantasy")} />
+            <IconButton icon={<CrownIcon />} label="Dynasty" size="sm" variant={listType === "dynasty" ? lit : "default"} onClick={() => setListType("dynasty")} />
+            <IconButton icon={<CalendarIcon />} label="Fantasy (redraft)" size="sm" variant={listType === "fantasy" ? lit : "default"} onClick={() => setListType("fantasy")} />
           </ToggleGroup>
           <ToggleGroup label="QB">
-            <IconButton icon={<SuperflexIcon />} label="Superflex" size="sm" variant={leagueFormat === "superflex" ? "primary" : "default"} onClick={() => setLeagueFormat("superflex")} />
-            <IconButton icon={<OneQBIcon />} label="1QB" size="sm" variant={leagueFormat === "oneQB" ? "primary" : "default"} onClick={() => setLeagueFormat("oneQB")} />
+            <IconButton icon={<SuperflexIcon />} label="Superflex" size="sm" variant={leagueFormat === "superflex" ? lit : "default"} onClick={() => setLeagueFormat("superflex")} />
+            <IconButton icon={<OneQBIcon />} label="1QB" size="sm" variant={leagueFormat === "oneQB" ? lit : "default"} onClick={() => setLeagueFormat("oneQB")} />
           </ToggleGroup>
           <ToggleGroup label="TE">
-            <IconButton icon={<DotIcon />} label="Standard scoring" size="sm" variant={tep === "standard" ? "primary" : "default"} onClick={() => setTep("standard")} />
-            <IconButton icon={<PlusCircleIcon />} label="TE Premium" size="sm" variant={tep === "tep" ? "primary" : "default"} onClick={() => setTep("tep")} />
+            <IconButton icon={<DotIcon />} label="Standard scoring" size="sm" variant={tep === "standard" ? lit : "default"} onClick={() => setTep("standard")} />
+            <IconButton icon={<PlusCircleIcon />} label="TE Premium" size="sm" variant={tep === "tep" ? lit : "default"} onClick={() => setTep("tep")} />
           </ToggleGroup>
         </div>
       )}
@@ -502,7 +505,11 @@ export default function ValuesPage() {
               onClick={() => togglePosition(pos)}
               aria-pressed={active}
               className={`border px-3 py-1 text-xs font-medium transition-colors ${
-                active ? "border-[var(--map-tag)] bg-[var(--map-tag)] font-bold text-[var(--map-tag-ink)]" : "border-border text-ink-muted line-through hover:bg-page"
+                active
+                  ? lit === "neon"
+                    ? "pro-plate border-transparent font-bold"
+                    : "border-[var(--map-tag)] bg-[var(--map-tag)] font-bold text-[var(--map-tag-ink)]"
+                  : "border-border text-ink-muted line-through hover:bg-page"
               }`}
             >
               {pos}

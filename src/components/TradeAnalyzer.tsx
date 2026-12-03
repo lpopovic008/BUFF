@@ -3,7 +3,9 @@
 import { ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PlayerPathFloorContext } from "@/components/FloorPlayerPath";
 import { useLeagueTrades } from "@/hooks/useLeagueTrades";
-import { AnalyzedTrade, chartPieces, filterTrades, playerRoute, TRADE_SIDE_COLORS, TRADE_SORTS, TradeFilter, tradedPlayers, tradeGap, TradeSide, TradeSort } from "@/lib/trades";
+import { AnalyzedTrade, chartPieces, filterTrades, NEON_SIDE, playerRoute, TRADE_SORTS, TradeFilter, tradedPlayers, tradeGap, TradeSide, TradeSort, tradeSideColors } from "@/lib/trades";
+import { inkClass, inkColor, NEON_STOPS, paintBg } from "@/lib/neon";
+import { useProMember } from "@/lib/billing";
 import { TradeViewer } from "@/components/TradeViewer";
 import { useProAccess } from "@/lib/billing";
 import { shownGrade, valueGrade } from "@/lib/player-values";
@@ -11,8 +13,6 @@ import { canvasFile, drawTradeGraphic } from "@/lib/trade-graphic";
 import { getHomeView } from "@/lib/localStore";
 import { ImageIcon } from "@/components/ui/Icon";
 
-// Each side's color (see TRADE_SIDE_COLORS).
-const SIDE_COLORS = TRADE_SIDE_COLORS;
 
 const ADDED =
   "KTC's trade calculator's value adjustment: fewer, better pieces are worth more than the plain sum. Each piece counts for more the closer it is to the trade's best, the side ahead that way is ahead by a player worth the difference, and this evens the plain totals out to match. It's held at its value when traded, so the totals since show how lopsided the trade has become";
@@ -90,6 +90,7 @@ function roomFor(at: number, others: number[], placed: number[], h: number, pad:
  */
 function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: TradeSide) => string }) {
   const box = useRef<HTMLDivElement>(null);
+  const neonId = `trade-neon-${useId().replace(/:/g, "")}`;
   const [tall, setTall] = useState(176);
   useEffect(() => {
     const el = box.current;
@@ -196,8 +197,8 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
           <span
             key={i}
             {...pickOut(i)}
-            className={`${label} right-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)}`}
-            style={{ top: `${lefts[i]}%`, color: l.color }}
+            className={`${label} right-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)} ${inkClass(l.color)}`}
+            style={{ top: `${lefts[i]}%`, color: inkColor(l.color) }}
             title={[l.asset.label, l.asset.became ? `became ${l.asset.became.name}` : null, l.asset.pickOf ? `(${l.asset.pickOf})` : null].filter(Boolean).join(" ")}
           >
             {l.asset.label}
@@ -206,6 +207,16 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
       </div>
       <div className="relative border-x border-border">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>
+          {/* The neon (a Commish Pro member's side), from the trade to now — across the chart, so a flat line takes it too. */}
+          {lines.some((l) => l.color === NEON_SIDE) ? (
+            <defs>
+              <linearGradient id={neonId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">
+                {NEON_STOPS.map((s) => (
+                  <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+                ))}
+              </linearGradient>
+            </defs>
+          ) : null}
           {/* The week the sides were farthest apart, and the week they were closest. */}
           {(today ? [] : [widest, closest]).map((at, i) =>
             at === null ? null : (
@@ -227,7 +238,7 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
                 <polyline
                   points={points}
                   fill="none"
-                  stroke={l.color}
+                  stroke={l.color === NEON_SIDE ? `url(#${neonId})` : l.color}
                   strokeWidth={lit === i ? 2.75 : 1.5}
                   vectorEffect="non-scaling-stroke"
                   className={`transition-opacity ${fade(i)}`}
@@ -241,18 +252,18 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
           <span
             key={`dot-${d.i}`}
             className={`absolute h-[5px] w-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-1 ring-[var(--page)] transition-opacity ${fade(d.i)}`}
-            style={{ left: `${d.left}%`, top: `${d.top}%`, background: d.color }}
+            style={{ left: `${d.left}%`, top: `${d.top}%`, background: paintBg(d.color) }}
             title={`Drafted: ${d.name}`}
           />
         ))}
         {/* Each line's value when traded, by its start; a drafted pick's value now, by its end. */}
         {lines.map((l, i) => (
-          <span key={`then-${i}`} {...pickOut(i)} className={`${inside} left-1 cursor-pointer transition-opacity ${fade(i)}`} style={{ top: `${startAt[i]}%`, color: l.color }} title="When traded">
+          <span key={`then-${i}`} {...pickOut(i)} className={`${inside} left-1 cursor-pointer transition-opacity ${fade(i)} ${inkClass(l.color)}`} style={{ top: `${startAt[i]}%`, color: inkColor(l.color) }} title="When traded">
             {grade(firstValue(l))}
           </span>
         ))}
         {[...endAt].map(([i, at]) => (
-          <span key={`now-${i}`} {...pickOut(i)} className={`${inside} right-1 cursor-pointer transition-opacity ${fade(i)}`} style={{ top: `${at}%`, color: lines[i].color }} title={`${lines[i].asset.became!.name} now`}>
+          <span key={`now-${i}`} {...pickOut(i)} className={`${inside} right-1 cursor-pointer transition-opacity ${fade(i)} ${inkClass(lines[i].color)}`} style={{ top: `${at}%`, color: inkColor(lines[i].color) }} title={`${lines[i].asset.became!.name} now`}>
             <Shown value={lines[i].asset.now} />
           </span>
         ))}
@@ -269,7 +280,7 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
         </div>
         {lines.map((l, i) =>
           l.asset.became ? (
-            <span key={i} {...pickOut(i)} className={`${label} left-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)}`} style={{ top: `${rights[i]}%`, color: l.color }} title={`${l.asset.label} became ${l.asset.became.name}`}>
+            <span key={i} {...pickOut(i)} className={`${label} left-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)} ${inkClass(l.color)}`} style={{ top: `${rights[i]}%`, color: inkColor(l.color) }} title={`${l.asset.label} became ${l.asset.became.name}`}>
               {l.asset.became.name}
             </span>
           ) : (
@@ -356,7 +367,9 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
   const worth = (s: TradeSide) => s.now + s.added;
   const leader = trade.sides.reduce((best, s) => (worth(s) > worth(best) ? s : best), trade.sides[0]);
   const madeOn = new Date(trade.at);
-  const colorOf = (side: TradeSide) => SIDE_COLORS[Math.max(0, trade.sides.indexOf(side)) % SIDE_COLORS.length];
+  // Each side's color (see tradeSideColors): a Commish Pro member's own in the neon.
+  const colors = tradeSideColors(trade.sides, useProMember());
+  const colorOf = (side: TradeSide) => colors[Math.max(0, trade.sides.indexOf(side))];
   return (
     <li data-trade-id={trade.id} className="flex flex-col gap-2 py-2 sm:py-3" style={height ? { height } : undefined}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -367,10 +380,10 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
           const ahead = side === leader && side.now > 0;
           return (
             <span key={side.rosterId} className="flex min-w-0 items-center gap-1.5 text-xs">
-              <span className="h-2 w-2 shrink-0" style={{ background: colorOf(side) }} aria-hidden />
+              <span className="h-2 w-2 shrink-0" style={{ background: paintBg(colorOf(side)) }} aria-hidden />
               <span
-                className={`min-w-0 truncate font-bold ${ahead ? "bg-[var(--map-tag)] px-1 text-[var(--map-tag-ink)]" : ""} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
-                style={ahead ? undefined : { color: colorOf(side) }}
+                className={`min-w-0 truncate font-bold ${ahead ? "bg-[var(--map-tag)] px-1 text-[var(--map-tag-ink)]" : inkClass(colorOf(side))} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
+                style={ahead ? undefined : { color: inkColor(colorOf(side)) }}
                 title={ahead ? `${side.team} — worth the most now` : side.team}
               >
                 {side.team}
@@ -396,12 +409,12 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
             </div>
             {/* (A little smaller where its side's narrow — a tablet's middle column — and never over the other side's.) */}
             <div className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 lg:gap-x-2">
-              <span className="text-xs" style={{ color: colorOf(side) }}>
+              <span className={`text-xs ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
                 Total
               </span>
               <span className="text-base tabular-nums text-ink-muted lg:text-lg">{grade(side.then + side.added)}</span>
               <span className="text-ink-muted">→</span>
-              <span className="text-xl font-bold tabular-nums lg:text-2xl" style={{ color: colorOf(side) }}>
+              <span className={`text-xl font-bold tabular-nums lg:text-2xl ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
                 {grade(side.now + side.added)}
               </span>
               <span className="text-base lg:text-lg">

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { floorDepth, floorPoint, floorScale, HORIZON_SHARE } from "@/lib/grid-room";
 import { colorOnFloor, logoColor } from "@/lib/logo-color";
+import { useProMember } from "@/lib/billing";
 
 /** A team in the race on the floor (see FloorRace). */
 export interface FloorRunner {
@@ -12,6 +13,8 @@ export interface FloorRunner {
   label: string;
   /** Its logo — its initial, with none. */
   logo: string | null;
+  /** Yours: for a Commish Pro member, its line and ring in the neon's pink, cyan and green (see useProMember). */
+  mine?: boolean;
 }
 
 /**
@@ -86,7 +89,8 @@ function useFloorColor(): string {
  * Every team's score as a race down the room's floor: each team a lane, its logo starting at the back of the floor (the
  * horizon, where it meets the back wall) and coming toward the front as it scores, a line in its logo's main color —
  * its second, where the main one would be lost on the floor — run along the floor behind it from the horizon to where
- * it's got to. Lanes in the order given (a matchup's two side by side), laid on the floor in its perspective —
+ * it's got to — yours, for a Commish Pro member, in the neon's pink, cyan and green instead, pink at the horizon to
+ * green at its logo. Lanes in the order given (a matchup's two side by side), laid on the floor in its perspective —
  * closing in toward the back, a logo smaller the further back it is. Each is a button (the arrow keys move along
  * them). `box` is where it's drawn on the screen, in a room `room` big whose horizon is `share` of the way down.
  */
@@ -109,6 +113,7 @@ export function FloorRace({
   const shown = useEasedPoints(runners);
   const colors = useLogoColors(runners.map((r) => r.logo));
   const floorColor = useFloorColor();
+  const member = useProMember();
   const { width: W, height: H } = room;
   const n = Math.max(1, runners.length);
   // The lanes' spread at the front of the floor, and each logo there as big as its lane allows.
@@ -138,8 +143,14 @@ export function FloorRace({
     const r = Math.max(4, (rFront * floorScale(d)) / sF);
     const w = LINE_FLOOR_PX / 2;
     const line = pts([at(a - w, dBack), at(a + w, dBack), at(a + w, d), at(a - w, d)]);
-    const color = (runner.logo && colorOnFloor(colors.get(runner.logo) ?? [], floorColor)) || "var(--ink-secondary)";
-    return { runner, i, cx, cy, r, line, color };
+    const neon = member && !!runner.mine;
+    const color = neon
+      ? `url(#${id}-neon-ring)`
+      : (runner.logo && colorOnFloor(colors.get(runner.logo) ?? [], floorColor)) || "var(--ink-secondary)";
+    const [bx, by] = at(a, dBack);
+    // Its line's own run from the horizon to its logo, for the neon (along the line, not across it).
+    const trail = neon ? { x1: bx, y1: by, x2: cx, y2: cy } : null;
+    return { runner, i, cx, cy, r, line, color, trail };
   });
   // The back of the floor where they start, across every lane.
   const [startL, startR] = [at(across - span / 2, dBack), at(across + span / 2, dBack)];
@@ -147,10 +158,37 @@ export function FloorRace({
   return (
     <svg className="absolute inset-0 h-full w-full overflow-visible" role="group" aria-label={label}>
       <line x1={startL[0]} y1={startL[1]} x2={startR[0]} y2={startR[1]} stroke="var(--ink-secondary)" strokeOpacity={0.35} strokeWidth={Math.max(0.5, sB / sF)} aria-hidden />
+      {/* The neon (a member's own team): its ring corner to corner, its line horizon to logo. */}
+      {lanes.some((l) => l.trail) ? (
+        <defs>
+          <linearGradient id={`${id}-neon-ring`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="var(--pro-pink)" />
+            <stop offset="0.5" stopColor="var(--pro-cyan)" />
+            <stop offset="1" stopColor="var(--pro-green)" />
+          </linearGradient>
+          {lanes.map((l) =>
+            l.trail ? (
+              <linearGradient key={l.runner.key} id={`${id}-neon-trail${l.i}`} gradientUnits="userSpaceOnUse" {...l.trail}>
+                <stop offset="0" stopColor="var(--pro-pink)" />
+                <stop offset="0.5" stopColor="var(--pro-cyan)" />
+                <stop offset="1" stopColor="var(--pro-green)" />
+              </linearGradient>
+            ) : null
+          )}
+        </defs>
+      ) : null}
       {/* The lines first, every logo over all of them. */}
       <g aria-hidden>
         {lanes.map((l) => (
-          <polygon key={l.runner.key} points={l.line} fill={l.color} stroke="var(--page)" strokeOpacity={0.5} strokeWidth={0.5} strokeLinejoin="round" />
+          <polygon
+            key={l.runner.key}
+            points={l.line}
+            fill={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color}
+            stroke="var(--page)"
+            strokeOpacity={0.5}
+            strokeWidth={0.5}
+            strokeLinejoin="round"
+          />
         ))}
       </g>
       {lanes.map((l) => (

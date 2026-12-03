@@ -394,7 +394,18 @@ body {
    either theme, in place of the plain tag plate — its ink dark on them. */
 .pro-plate {
   background: linear-gradient(90deg, #ff2e9a, #22d3ee, #39ff8e);
+  /* Under any border too, once: not started again in it. */
+  background-origin: border-box;
   color: #0a0a0a;
+}
+
+/* Text in the neon (a Commish Pro member's side of a trade, see neon.ts): its colors run through the letters. */
+.pro-ink {
+  background: linear-gradient(90deg, var(--pro-pink), var(--pro-cyan), var(--pro-green));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .floor-reflect {

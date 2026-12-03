@@ -1,12 +1,14 @@
 import { ButtonHTMLAttributes, ReactNode } from "react";
 import Link, { LinkProps } from "next/link";
 
-type Variant = "default" | "primary" | "danger";
+type Variant = "default" | "primary" | "neon" | "danger";
 type Size = "md" | "sm";
 
 const variantClasses: Record<Variant, string> = {
   default: "border border-border text-ink-secondary hover:bg-page hover:text-ink-primary",
   primary: "bg-[var(--map-tag)] text-[var(--map-tag-ink)] hover:opacity-90",
+  // Primary, for a Commish Pro member: the neon's pink, cyan and green (see .pro-plate).
+  neon: "pro-plate hover:opacity-90",
   danger: "border border-border text-status-critical hover:bg-status-critical/10",
 };
 

@@ -75,6 +75,22 @@ export interface DraftResult {
  */
 export const TRADE_SIDE_COLORS = ["var(--ink-primary)", "var(--accent)", "var(--ink-muted)", "var(--series-7)"];
 
+/** A side in the neon's pink, cyan and green (see tradeSideColors) — not a CSS color: drawn as neon.ts paints it. */
+export const NEON_SIDE = "neon";
+
+/**
+ * Each side of a trade's color, in its sides' order (see TRADE_SIDE_COLORS). For a Commish Pro member, the lead side —
+ * yours, when you're in it, else the first — in the neon (NEON_SIDE), and the rest the room's ink (white, or black in
+ * light mode), then the quieter ones.
+ */
+export function tradeSideColors(sides: Pick<TradeSide, "mine">[], member: boolean): string[] {
+  if (!member) return sides.map((_, k) => TRADE_SIDE_COLORS[k % TRADE_SIDE_COLORS.length]);
+  const lead = Math.max(0, sides.findIndex((s) => s.mine));
+  const rest = ["var(--ink-primary)", "var(--ink-muted)", "var(--series-7)"];
+  let next = 0;
+  return sides.map((_, k) => (k === lead ? NEON_SIDE : rest[next++ % rest.length]));
+}
+
 export interface TradeAsset {
   /** The player's name, or the pick's: "2027 1st". */
   label: string;
