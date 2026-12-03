@@ -94,3 +94,15 @@ export function useProAccess(): { pro: boolean; sub: Subscription | null; loaded
   if (!paymentsOn()) return { pro: true, sub: null, loaded: true, signedIn: !!session, userId };
   return { pro: hasPro(mine.sub), sub: mine.sub, loaded: sessionLoaded && (userId === null || mine.loaded), signedIn: !!session, userId };
 }
+
+/**
+ * Whether the signed-in account's a Commish Pro member — subscribed (or given it), not just let in while nothing's
+ * locked — for the few touches that show it: the header's logo in the neon's colors, the page you're on lit in them.
+ */
+export function useProMember(): boolean {
+  const { pro, sub } = useProAccess();
+  return pro && sub !== null;
+}
+
+/** The plate lighting the page you're on (the header's tabs, the phone's tab bar): the neon's for a member, else the tag's. */
+export const litPlate = (member: boolean) => (member ? "pro-plate" : "bg-[var(--map-tag)] text-[var(--map-tag-ink)]");

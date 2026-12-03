@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useNFLState } from "@/hooks/useNFLState";
@@ -10,26 +10,40 @@ import { useHeaderWeek } from "@/lib/header-week";
 import { WeekPicker, weekLabel } from "@/components/WeekPicker";
 import { setHeaderSlot, takeBackStep, useHeaderBare } from "@/lib/header-slot";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
+import { litPlate, useProMember } from "@/lib/billing";
 
 /**
  * The app's walkie-talkie on its own, no tile — in outline, in the text's color: antennas, push-to-talk button, a
  * screen up top and the speaker's lines below. Drawn on the app icon's own 1024 grid (public/icons), with its lines
  * thicker and one speaker line fewer so it holds up at the header's size. `filled` (you're home): the radio solid in
- * the text's color, its screen and speaker lines cut out of it in the page's.
+ * the text's color, its screen and speaker lines cut out of it in the page's. `neon` (a Commish Pro member's header):
+ * drawn in the original neon's pink, cyan and green, top to bottom, in place of the text's color.
  */
-export function Logo({ className, filled = false }: { className?: string; filled?: boolean }) {
-  const cut = filled ? "var(--page)" : "currentColor";
+export function Logo({ className, filled = false, neon = false }: { className?: string; filled?: boolean; neon?: boolean }) {
+  const gradient = `logo-neon-${useId().replace(/:/g, "")}`;
+  const ink = neon ? `url(#${gradient})` : "currentColor";
+  const cut = filled ? "var(--page)" : ink;
   return (
     <svg
       viewBox="290 108 442 804"
       className={className}
-      fill={filled ? "currentColor" : "none"}
-      stroke="currentColor"
+      fill={filled ? ink : "none"}
+      stroke={ink}
       strokeWidth={44}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
     >
+      {neon ? (
+        // Across the whole drawing (not each line's own box: a straight line's is flat, and would take no color).
+        <defs>
+          <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="290" y1="108" x2="732" y2="912">
+            <stop offset="0" stopColor="var(--pro-pink)" />
+            <stop offset="0.5" stopColor="var(--pro-cyan)" />
+            <stop offset="1" stopColor="var(--pro-green)" />
+          </linearGradient>
+        </defs>
+      ) : null}
       <rect x="368" y="352" width="340" height="536" rx="56" />
       <path d="M436 352V166a35 35 0 0 1 70 0v186" />
       <path d="M590 352v-64a29 29 0 0 1 58 0v64" />
@@ -65,6 +79,8 @@ export function NavBar() {
   // A page that's taken the header over (see header-slot.ts).
   const bare = useHeaderBare();
   const router = useRouter();
+  // A Commish Pro member's header: the logo and the page you're on in the neon's colors.
+  const member = useProMember();
 
   useEffect(() => {
     const el = ref.current;
@@ -107,7 +123,7 @@ export function NavBar() {
             title="Commi$h"
             className="flex h-7 w-7 items-center justify-center justify-self-end text-ink-primary transition-transform active:scale-90 sm:h-9 sm:w-9"
           >
-            <Logo className="block h-7 sm:h-9" filled={home} />
+            <Logo className="block h-7 sm:h-9" filled={home} neon={member} />
           </Link>
         </div>
       ) : (
@@ -132,7 +148,7 @@ export function NavBar() {
                 {record}
               </span>
             ) : null}
-            <Logo className="block h-7 [grid-area:1/1] sm:h-9" filled={home} />
+            <Logo className="block h-7 [grid-area:1/1] sm:h-9" filled={home} neon={member} />
           </Link>
           <nav aria-label="Pages" className="flex items-center gap-1 max-md:hidden lg:gap-2">
             {tabs.map((tab) => (
@@ -141,7 +157,7 @@ export function NavBar() {
                 href={tab.href}
                 aria-current={tab.active ? "page" : undefined}
                 className={`px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide transition-colors lg:text-sm ${
-                  tab.active ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : "text-ink-secondary hover:text-ink-primary"
+                  tab.active ? litPlate(member) : "text-ink-secondary hover:text-ink-primary"
                 }`}
               >
                 {tab.label}
@@ -180,7 +196,7 @@ export function NavBar() {
             // button, nor its icon left in the bare button's grey.
             className={`${BARE_HEADER_BUTTON} max-md:hidden md:mr-1.5 [-webkit-tap-highlight-color:transparent]`}
           >
-            <span className={`flex items-center justify-center p-1 ${profile.active ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : ""}`}>
+            <span className={`flex items-center justify-center p-1 ${profile.active ? litPlate(member) : ""}`}>
               <profile.icon width={18} height={18} />
             </span>
           </Link>
