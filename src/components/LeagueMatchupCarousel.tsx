@@ -227,10 +227,10 @@ function SlotPhoto({ player }: { player: ResolvedPlayer }) {
  */
 function RankedName({ resolved, align }: { resolved: ResolvedSlot; align: "left" | "right" }) {
   const { player, valueRank, seasonRank, ppg } = resolved;
-  // Written out in full (the League page), a little bigger on a phone too — and there, his game's stats under his name.
+  // Written out in full (the League page), a little bigger on a phone too (his game's stats a row of their own, under
+  // all this: see SlotStats).
   const full = useContext(FullNamesContext);
   const nameText = full ? NAME_TEXT_FULL : ROW_TEXT;
-  const stats = useContext(LineNoteContext).get(player!.playerId)?.stats ?? "";
   // Each in a column of its own width, kept even when it's empty, so every row's line up — the numbers centered in
   // the column.
   const pieces = [
@@ -250,16 +250,29 @@ function RankedName({ resolved, align }: { resolved: ResolvedSlot; align: "left"
       <OpensCareer resolved={resolved} className={`block max-w-full truncate ${nameText} font-bold leading-tight text-ink-primary hover:underline ${align === "right" ? "text-right" : "text-left"}`}>
         <PlayerName name={player!.name} />
       </OpensCareer>
-      {/* His stats this week, under his name: kept a line tall before his game, or with none, so rows don't jump. */}
-      {full ? (
-        <span className={`block min-h-[1em] max-w-full truncate whitespace-nowrap font-semibold tabular-nums text-ink-secondary ${NOTE_TEXT}`} title={stats || undefined}>
-          {stats}
-        </span>
-      ) : null}
       {/* Kept a line tall even with nothing on it. */}
       <span className={`flex min-h-[1em] max-w-full gap-1 overflow-hidden whitespace-nowrap font-semibold tabular-nums ${NOTE_TEXT}`}>
         {align === "right" ? pieces.reverse() : pieces}
       </span>
+    </span>
+  );
+}
+
+/**
+ * A starter's game this week in a few words (see statLine), on the League page (`FullNamesContext`): a third row of
+ * his, under his name and numbers, running on under his points and projection where it needs the room — kept a line
+ * tall before his game, or with none, so rows don't jump. `className`: the columns it spans.
+ */
+function SlotStats({ resolved, align, className }: { resolved: ResolvedSlot; align: "left" | "right"; className: string }) {
+  const full = useContext(FullNamesContext);
+  const stats = useContext(LineNoteContext).get(resolved.player?.playerId ?? "")?.stats ?? "";
+  if (!full) return null;
+  return (
+    <span
+      className={`${className} block min-h-[1em] min-w-0 truncate whitespace-nowrap font-semibold tabular-nums text-ink-secondary ${NOTE_TEXT} ${align === "right" ? "text-right" : "text-left"}`}
+      title={stats || undefined}
+    >
+      {stats}
     </span>
   );
 }
@@ -275,12 +288,14 @@ function MySlotPlayer({ resolved }: { resolved: ResolvedSlot }) {
     );
   }
   return (
-    <div className={`grid ${MY_ROW_COLS} items-center gap-0.5 sm:gap-1`}>
+    // (No gap between its rows: the stats under it sit as close as its name and numbers do — see SlotStats.)
+    <div className={`grid ${MY_ROW_COLS} items-center gap-x-0.5 sm:gap-x-1`}>
       <OpensCareer resolved={resolved}>
         <SlotPhoto player={resolved.player} />
       </OpensCareer>
       <RankedName resolved={resolved} align="left" />
       <SlotPoints resolved={resolved} align="right" />
+      <SlotStats resolved={resolved} align="left" className="col-span-2 col-start-2" />
     </div>
   );
 }
@@ -296,12 +311,14 @@ function TheirSlotPlayer({ resolved }: { resolved: ResolvedSlot }) {
     );
   }
   return (
-    <div className={`grid ${THEIR_ROW_COLS} items-center gap-0.5 sm:gap-1`}>
+    // (No gap between its rows: the stats under it sit as close as its name and numbers do — see SlotStats.)
+    <div className={`grid ${THEIR_ROW_COLS} items-center gap-x-0.5 sm:gap-x-1`}>
       <SlotPoints resolved={resolved} align="left" />
       <RankedName resolved={resolved} align="right" />
       <OpensCareer resolved={resolved}>
         <SlotPhoto player={resolved.player} />
       </OpensCareer>
+      <SlotStats resolved={resolved} align="right" className="col-span-2 col-start-1" />
     </div>
   );
 }
