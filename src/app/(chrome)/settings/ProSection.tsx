@@ -170,7 +170,7 @@ function Pitch() {
 type PayPalButtons = { render: (el: HTMLElement) => Promise<void>; close?: () => void };
 type PayPalSdk = {
   Buttons: (options: {
-    style?: Record<string, string>;
+    style?: Record<string, string | number | boolean>;
     createSubscription: (data: unknown, actions: { subscription: { create: (o: { plan_id: string; custom_id: string }) => Promise<string> } }) => Promise<string>;
     onApprove: (data: { subscriptionID?: string }) => Promise<void>;
     onError?: (err: unknown) => void;
@@ -215,7 +215,8 @@ function PayPalSubscribe({ userId, onDone, onError }: { userId: string; onDone: 
       .then((sdk) => {
         if (!live || !box.current) return;
         buttons = sdk.Buttons({
-          style: { layout: "horizontal", label: "subscribe", height: "35", tagline: "false" },
+          // (PayPal checks the types: height a number, tagline a boolean.) Black, as the site is.
+          style: { layout: "horizontal", color: "black", shape: "rect", label: "subscribe", height: 35, tagline: false },
           createSubscription: (_data, actions) => actions.subscription.create({ plan_id: planId, custom_id: userId }),
           onApprove: async (data) => {
             if (!data.subscriptionID) return;
