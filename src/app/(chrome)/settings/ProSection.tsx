@@ -204,8 +204,9 @@ function loadPayPal(clientId: string): Promise<PayPalSdk> {
 /** PayPal's own subscribe button: the $5 plan, for this account — checked with PayPal by the billing function once approved. */
 function PayPalSubscribe({ userId, onDone, onError }: { userId: string; onDone: () => void; onError: (e: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const clientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "";
-  const planId = process.env.NEXT_PUBLIC_PAYPAL_PLAN_ID ?? "";
+  // (Trimmed: a value pasted into a repository variable can bring a line break with it, which PayPal turns away.)
+  const clientId = (process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "").trim();
+  const planId = (process.env.NEXT_PUBLIC_PAYPAL_PLAN_ID ?? "").trim();
   useEffect(() => {
     if (!clientId || !planId || !box.current) return;
     let buttons: PayPalButtons | null = null;
