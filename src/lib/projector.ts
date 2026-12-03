@@ -52,7 +52,9 @@ export interface ProjectorPlace {
  * floor's front edge (screen y `bottom`) about screen x `centerX` — in the middle of the grid square there; its frame
  * floating over the middle of the floor above it, as large as fits under screen y `highest` and within `maxWidth`
  * across — its foot 60% of the way down the floor, or (`beamGap`) that far over the spot, as low as it can be with
- * room for the beam.
+ * room for the beam. Or (`spotY`, a phone's) its spot about screen y `spotY` — under the tab bar, out of sight — and
+ * its frame as large as fits from `highest` down to screen y `frameFoot`: the floor nearly covered, however tall the
+ * screen.
  */
 export function fitProjector({
   width,
@@ -63,6 +65,8 @@ export function fitProjector({
   maxWidth,
   highest,
   beamGap,
+  spotY,
+  frameFoot,
 }: {
   width: number;
   height: number;
@@ -72,17 +76,19 @@ export function fitProjector({
   maxWidth: number;
   highest: number;
   beamGap?: number;
+  spotY?: number;
+  frameFoot?: number;
 }): ProjectorPlace {
   const horizon = height * share;
   const floor = bottom - horizon;
-  // Its spot: the middle of the grid square about 85% of the way down the floor — halfway between two of the floor's
-  // lines across (at whole squares back from the hinge) and two of those running back (half a square either side of
-  // the floor's middle, and every square on).
-  const rough = floorDepth(horizon + floor * 0.85, height, share);
+  // Its spot: the middle of the grid square about 85% of the way down the floor (or about `spotY`) — halfway between
+  // two of the floor's lines across (at whole squares back from the hinge) and two of those running back (half a
+  // square either side of the floor's middle, and every square on).
+  const rough = floorDepth(spotY ?? horizon + floor * 0.85, height, share);
   const depth = (Math.round(rough / GRID_PX - 0.5) + 0.5) * GRID_PX;
   const across = Math.round((centerX - width / 2) / floorScale(rough) / GRID_PX) * GRID_PX;
   const [sourceX, sourceY] = floorPoint(across, depth, width, height, share);
-  const frameBottom = beamGap !== undefined ? sourceY - beamGap : horizon + floor * 0.6;
+  const frameBottom = frameFoot ?? (beamGap !== undefined ? sourceY - beamGap : horizon + floor * 0.6);
   const aspect = MAP_W / MAP_H;
   const frameW = Math.max(40, Math.min(maxWidth, (frameBottom - highest) * aspect));
   const frameH = frameW / aspect;

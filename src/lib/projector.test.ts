@@ -53,3 +53,16 @@ test("it zooms only so far, and its middle stays on the map", () => {
   assert.ok(Math.abs(kept.x) <= (MAP_BOUNDS.maxX - MAP_BOUNDS.minX) / 2);
   assert.equal(keepMap({ zoom: 0.2, x: 0, d: 0 }).zoom, 1);
 });
+
+test("on a phone (spotY, frameFoot) the frame covers the floor however tall the screen, its spot under the tab bar", () => {
+  for (const height of [659, 740, 852]) {
+    const tabBar = 64;
+    const horizon = height * 0.56;
+    const at = fitProjector({ width: 393, height, share: 0.56, centerX: 196.5, bottom: height - tabBar, maxWidth: 369, highest: horizon + 8, spotY: height - tabBar / 2, frameFoot: height - tabBar - 12 });
+    const { frame, source } = at;
+    assert.ok(frame.top >= horizon + 8 - 1e-6 && frame.top + frame.height <= height - tabBar - 12 + 1e-6, `${height}: on the floor`);
+    // As wide as the screen allows, or as tall as the floor between the horizon and the tab bar.
+    assert.ok(frame.width >= 369 - 1e-6 || frame.height >= height - tabBar - 12 - (horizon + 8) - 1e-6, `${height}: covers it`);
+    assert.ok(source[1] > height - tabBar - GRID_PX, `${height}: the spot's down at the tab bar`);
+  }
+});

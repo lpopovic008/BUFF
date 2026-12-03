@@ -394,9 +394,19 @@ export default function DashboardPage() {
             // Under the ticker, the kickoff countdown over it.
             highest: Math.max(height * 0.24, (parseFloat(css.getPropertyValue("--header-h")) || 0) + (parseFloat(css.getPropertyValue("--ticker-h")) || 0) + 3 * rootPx),
           })
-        : // On a phone, as big as fits across the screen and down from the horizon, its foot as low as leaves the beam
-          // a little room over the spot.
-          fitProjector({ width, height, share: HORIZON_SHARE, centerX: width / 2, bottom: height - tabBar, maxWidth: width - 1.5 * rootPx, highest: horizonY + 0.5 * rootPx, beamGap: 5.5 * rootPx });
+        : // On a phone, covering the floor: as big as fits across the screen and from the horizon down to just over
+          // the tab bar — its spot under the tab bar's middle (Home), out of sight, the beam rising from behind it.
+          fitProjector({
+            width,
+            height,
+            share: HORIZON_SHARE,
+            centerX: width / 2,
+            bottom: height - tabBar,
+            maxWidth: width - 1.5 * rootPx,
+            highest: horizonY + 0.5 * rootPx,
+            spotY: height - tabBar / 2,
+            frameFoot: height - tabBar - 0.75 * rootPx,
+          });
       // Its switch's top: 0.75rem off the bottom (or a phone's tab bar), and 2.5rem tall.
       const redZoneLine = height - (desk ? 0 : tabBar) - 3.25 * rootPx;
       setStand({
