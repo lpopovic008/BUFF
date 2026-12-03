@@ -104,8 +104,10 @@ Deno.serve(async (req) => {
       }
       case "resume": {
         if (mine?.provider !== "stripe" || !mine.external_id) return reply({ error: "Nothing to resume" }, 400);
-        // Both ways a cancellation can be recorded, taken back (a cancel_at set in Stripe's dashboard cleared by "").
-        await stripe("POST", `subscriptions/${mine.external_id}`, { cancel_at_period_end: false, cancel_at: "" });
+        // Taken back the way it was recorded — Stripe takes one or the other, not both: an end date set (in Stripe's
+        // dashboard, on newer API versions) cleared by "", else the cancel-at-period-end flag turned off.
+        const sub = await stripe<{ cancel_at?: number | null }>("GET", `subscriptions/${mine.external_id}`);
+        await stripe("POST", `subscriptions/${mine.external_id}`, sub.cancel_at ? { cancel_at: "" } : { cancel_at_period_end: false });
         await syncStripe(db, mine.external_id, user.id);
         return reply({ ok: true });
       }
