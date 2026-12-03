@@ -127,6 +127,14 @@ export function ProSection() {
               )
             ) : null}
           </div>
+          {/* PayPal can't take a cancellation back: resuming starts a new subscription, its first charge waiting until
+              the month already paid for ends — so nothing's paid twice. */}
+          {sub.provider === "paypal" && sub.status === "canceling" && methods.includes("paypal") && !native && userId ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-ink-secondary">Changed your mind? Resume with PayPal — the next $5 isn&rsquo;t taken until your paid month ends.</span>
+              <PayPalSubscribe userId={userId} startAt={resumeStart(sub.current_period_end)} onDone={() => run(() => Promise.resolve())} onError={setError} />
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -152,6 +160,15 @@ export function ProSection() {
   );
 }
 
+/**
+ * When a resumed PayPal subscription's first charge is to be: when the month already paid for ends — if that's far
+ * enough off for PayPal to take as a start date (it turns away one that's past by the time it's approved), else now.
+ */
+function resumeStart(paidTo: string | null): string | null {
+  if (!paidTo) return null;
+  return new Date(paidTo).getTime() - Date.now() > 30 * 60 * 1000 ? new Date(paidTo).toISOString().replace(/\.\d{3}Z$/, "Z") : null;
+}
+
 function Pitch() {
   return (
     <div className="flex flex-col gap-1">
@@ -171,7 +188,7 @@ type PayPalButtons = { render: (el: HTMLElement) => Promise<void>; close?: () =>
 type PayPalSdk = {
   Buttons: (options: {
     style?: Record<string, string | number | boolean>;
-    createSubscription: (data: unknown, actions: { subscription: { create: (o: { plan_id: string; custom_id: string }) => Promise<string> } }) => Promise<string>;
+    createSubscription: (data: unknown, actions: { subscription: { create: (o: { plan_id: string; custom_id: string; start_time?: string }) => Promise<string> } }) => Promise<string>;
     onApprove: (data: { subscriptionID?: string }) => Promise<void>;
     onError?: (err: unknown) => void;
   }) => PayPalButtons;
@@ -202,7 +219,18 @@ function loadPayPal(clientId: string): Promise<PayPalSdk> {
 }
 
 /** PayPal's own subscribe button: the $5 plan, for this account — checked with PayPal by the billing function once approved. */
-function PayPalSubscribe({ userId, onDone, onError }: { userId: string; onDone: () => void; onError: (e: string) => void }) {
+function PayPalSubscribe({
+  userId,
+  onDone,
+  onError,
+  startAt,
+}: {
+  userId: string;
+  onDone: () => void;
+  onError: (e: string) => void;
+  /** When its first charge is to be (ISO), if not straight away: resuming, when the month already paid for ends. */
+  startAt?: string | null;
+}) {
   const box = useRef<HTMLDivElement>(null);
   // (Trimmed: a value pasted into a repository variable can bring a line break with it, which PayPal turns away.)
   const clientId = (process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "").trim();
@@ -217,7 +245,7 @@ function PayPalSubscribe({ userId, onDone, onError }: { userId: string; onDone: 
         buttons = sdk.Buttons({
           // (PayPal checks the types: height a number, tagline a boolean.) Black, as the site is.
           style: { layout: "horizontal", color: "black", shape: "rect", label: "subscribe", height: 35, tagline: false },
-          createSubscription: (_data, actions) => actions.subscription.create({ plan_id: planId, custom_id: userId }),
+          createSubscription: (_data, actions) => actions.subscription.create({ plan_id: planId, custom_id: userId, ...(startAt ? { start_time: startAt } : {}) }),
           onApprove: async (data) => {
             if (!data.subscriptionID) return;
             try {
@@ -238,7 +266,7 @@ function PayPalSubscribe({ userId, onDone, onError }: { userId: string; onDone: 
     };
     // (The callbacks are the section's own, the same for its life.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientId, planId, userId]);
+  }, [clientId, planId, userId, startAt]);
   if (!clientId || !planId) return null;
   // (PayPal's button is frames of its own: never copied into the floor's reflection, where they'd load again.)
   return <div ref={box} data-no-reflect className="max-w-xs" />;

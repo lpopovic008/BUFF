@@ -156,6 +156,8 @@ interface PayPalSubscription {
   status: string;
   plan_id: string;
   custom_id?: string;
+  /** When its first charge is: later than now for one resumed after a cancellation (see PayPalSubscribe's start). */
+  start_time?: string;
   billing_info?: { next_billing_time?: string };
 }
 
@@ -169,11 +171,14 @@ export async function syncPayPal(db: SupabaseClient, subscriptionId: string, use
   if (!user) return sub;
   const { data: was } = await db.from("subscriptions").select("current_period_end, external_id").eq("user_id", user).maybeSingle();
   const kept = was?.external_id === sub.id ? (was?.current_period_end ?? null) : null;
-  const end = sub.billing_info?.next_billing_time ?? kept;
+  // Approved to start later (resumed after a cancellation, its first charge when the month already paid for ends):
+  // renewing, on that day — PayPal may hold it APPROVED, not yet ACTIVE, until then.
+  const startsLater = sub.status === "APPROVED" && !!sub.start_time && new Date(sub.start_time).getTime() > Date.now();
+  const end = sub.billing_info?.next_billing_time ?? (startsLater ? sub.start_time! : kept);
   const live = end !== null && new Date(end).getTime() > Date.now();
   const status: Status =
-    sub.status === "ACTIVE" ? "active" : sub.status === "SUSPENDED" ? "past_due" : sub.status === "CANCELLED" && live ? "canceling" : "canceled";
-  if (sub.status === "APPROVAL_PENDING" || sub.status === "APPROVED") return sub;
+    sub.status === "ACTIVE" || startsLater ? "active" : sub.status === "SUSPENDED" ? "past_due" : sub.status === "CANCELLED" && live ? "canceling" : "canceled";
+  if (sub.status === "APPROVAL_PENDING" || (sub.status === "APPROVED" && !startsLater)) return sub;
   await saveSubscription(db, { user_id: user, provider: "paypal", status, current_period_end: end, external_id: sub.id });
   return sub;
 }
