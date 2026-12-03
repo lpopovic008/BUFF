@@ -1,18 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PRO_PRICE, payMethods, subscriptionLine, venmoPayUrl } from "@/lib/pro";
+import { PRO_PRICE, payMethods, subscriptionLine } from "@/lib/pro";
 import {
   activatePayPal,
-  approveVenmo,
   cancelSubscription,
   openCardPortal,
-  pendingVenmo,
   refreshSubscription,
   resumeSubscription,
   startCardCheckout,
   useProAccess,
-  venmoClaim,
 } from "@/lib/billing";
 import { openExternal, useIsNativeApp } from "@/lib/native";
 import { SITE_URL } from "@/lib/site";
@@ -25,10 +22,9 @@ const PERKS = ["AI-written recaps", "Every export theme, and exports split for g
 
 /**
  * Commish Pro in Settings (see pro.ts, docs/payments.md): what it unlocks and its price, and — not subscribed — a way
- * to pay by each method that's set up: card (Stripe's own checkout page), PayPal (its own button) or Venmo (a code in
- * the payment's note, turned on by the owner once it's in). Subscribed: when it renews or ends, a card's update, and
- * cancelling in one tap (to the end of what's paid for), or taking that back. In the iPhone app, paying's on the
- * website. The owner (ADMIN_USER_IDS) also gets the Venmo payments waiting for them to turn on.
+ * to pay by each method that's set up: card (Stripe's own checkout page) or PayPal (its own button). Subscribed: when
+ * it renews or ends, a card's update, and cancelling in one tap (to the end of what's paid for), or taking that back.
+ * In the iPhone app, paying's on the website.
  */
 export function ProSection() {
   const { pro, sub, loaded, signedIn, userId } = useProAccess();
@@ -87,9 +83,6 @@ export function ProSection() {
             <span className="font-bold text-ink-primary">Commish Pro</span>
             <span className={sub.status === "past_due" ? "font-bold text-status-critical" : "text-ink-secondary"}>{subscriptionLine(sub)}</span>
           </div>
-          {sub.provider === "venmo" ? (
-            <p className="text-xs text-ink-secondary">Venmo doesn&rsquo;t renew by itself: pay again any time to add a month.</p>
-          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             {sub.provider === "stripe" ? (
               <button type="button" className={QUIET} disabled={busy} onClick={() => run(openCardPortal)}>
@@ -134,7 +127,6 @@ export function ProSection() {
               )
             ) : null}
           </div>
-          {sub.provider === "venmo" && methods.includes("venmo") && !native ? <VenmoPay onError={setError} label="Add a month with Venmo" /> : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -151,13 +143,11 @@ export function ProSection() {
                 </button>
               ) : null}
               {methods.includes("paypal") && userId ? <PayPalSubscribe userId={userId} onDone={() => run(() => Promise.resolve())} onError={setError} /> : null}
-              {methods.includes("venmo") ? <VenmoPay onError={setError} label={`Pay $${PRO_PRICE} with Venmo`} /> : null}
             </div>
           )}
         </div>
       )}
       {error ? <p className="text-xs font-bold text-status-critical">{error}</p> : null}
-      <VenmoApprovals />
     </div>
   );
 }
@@ -173,39 +163,6 @@ function Pitch() {
           <li key={p}>+ {p}</li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/**
- * Paying a month by Venmo: a code to put in the payment's note, and Venmo's page (its app, on a phone) with the
- * amount and the code already in — the month turned on once the owner sees it in.
- */
-function VenmoPay({ label, onError }: { label: string; onError: (e: string) => void }) {
-  const [claim, setClaim] = useState<{ code: string; handle: string } | null>(null);
-  return (
-    <div className="flex flex-col gap-1">
-      <button
-        type="button"
-        className={`${BUTTON} self-start`}
-        onClick={async () => {
-          try {
-            const got = claim ?? (await venmoClaim());
-            setClaim(got);
-            window.open(venmoPayUrl(got.handle, got.code), "_blank", "noopener,noreferrer");
-          } catch (e) {
-            onError(e instanceof Error ? e.message : "Couldn't start a Venmo payment.");
-          }
-        }}
-      >
-        {label}
-      </button>
-      {claim ? (
-        <p className="text-xs text-ink-secondary">
-          Pay <span className="font-bold text-ink-primary">@{claim.handle.replace(/^@/, "")}</span> with{" "}
-          <span className="font-bold tabular-nums text-ink-primary">{claim.code}</span> in the note — Pro&rsquo;s turned on once it&rsquo;s in (usually the same day).
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -279,69 +236,4 @@ function PayPalSubscribe({ userId, onDone, onError }: { userId: string; onDone: 
   if (!clientId || !planId) return null;
   // (PayPal's button is frames of its own: never copied into the floor's reflection, where they'd load again.)
   return <div ref={box} data-no-reflect className="max-w-xs" />;
-}
-
-/** The owner's Venmo payments waiting to be turned on (shown only to them): each code, and turning its month on. */
-function VenmoApprovals() {
-  const [claims, setClaims] = useState<{ code: string; created_at: string }[] | null>(null);
-  const [typed, setTyped] = useState("");
-  const [note, setNote] = useState<string | null>(null);
-  const load = () =>
-    pendingVenmo()
-      .then((r) => setClaims(r.admin ? r.claims : null))
-      .catch(() => setClaims(null));
-  useEffect(() => {
-    if (!payMethods().includes("venmo")) return;
-    void load();
-  }, []);
-  if (!claims) return null;
-  const approve = async (code: string) => {
-    setNote(null);
-    try {
-      await approveVenmo(code);
-      setNote(`${code}: a month of Pro turned on.`);
-      setTyped("");
-      await load();
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : "Couldn't approve it.");
-    }
-  };
-  return (
-    <div className="flex flex-col gap-2 border-t border-grid pt-3">
-      <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">Venmo payments to turn on (only you see this)</span>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (typed.trim()) void approve(typed);
-        }}
-      >
-        <input
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          placeholder="Code from the Venmo note"
-          className="min-w-0 flex-1 border border-border bg-page px-2 py-1 text-xs uppercase text-ink-primary outline-none focus:border-ink-primary"
-        />
-        <button type="submit" className={BUTTON}>
-          Turn on
-        </button>
-      </form>
-      {claims.length > 0 ? (
-        <ul className="flex flex-col gap-1">
-          {claims.map((c) => (
-            <li key={c.code} className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-bold tabular-nums text-ink-primary">{c.code}</span>
-              <span className="text-ink-muted">{new Date(c.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-              <button type="button" className={QUIET} onClick={() => approve(c.code)}>
-                Paid — turn on
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-xs text-ink-muted">None waiting.</p>
-      )}
-      {note ? <p className="text-xs text-ink-secondary">{note}</p> : null}
-    </div>
-  );
 }

@@ -5,7 +5,6 @@
 // Secrets (Supabase → Edge Functions → Secrets), each needed only for its own way to pay:
 //   STRIPE_SECRET_KEY, STRIPE_PRICE_ID, STRIPE_WEBHOOK_SECRET
 //   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_PLAN_ID, PAYPAL_WEBHOOK_ID, PAYPAL_ENV ("sandbox" while testing)
-//   VENMO_HANDLE, ADMIN_USER_IDS (who may approve Venmo payments: Supabase user ids, comma separated)
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -16,7 +15,7 @@ export function adminClient(): SupabaseClient {
   return createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export type Provider = "stripe" | "paypal" | "venmo" | "comp";
+export type Provider = "stripe" | "paypal" | "comp";
 export type Status = "active" | "canceling" | "past_due" | "canceled";
 export interface SubscriptionRow {
   user_id: string;
@@ -187,16 +186,4 @@ export async function paypalSigned(headers: Headers, event: unknown): Promise<bo
     webhook_event: event,
   });
   return out.verification_status === "SUCCESS";
-}
-
-// ---------- Venmo ----------
-
-/** A month of Pro paid by Venmo, on from whichever's later: now, or the end of what they've paid for already. */
-export function addMonths(from: Date, months: number): Date {
-  const out = new Date(from);
-  const day = out.getUTCDate();
-  out.setUTCMonth(out.getUTCMonth() + months);
-  // (The 31st into a shorter month: its last day, not the next month's first.)
-  if (out.getUTCDate() < day) out.setUTCDate(0);
-  return out;
 }

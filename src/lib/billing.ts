@@ -36,9 +36,6 @@ export async function openCardPortal(): Promise<void> {
 export const activatePayPal = (id: string) => billing<{ ok: true }>("paypal-activate", { id });
 export const cancelSubscription = () => billing<{ ok: true }>("cancel");
 export const resumeSubscription = () => billing<{ ok: true }>("resume");
-export const venmoClaim = () => billing<{ code: string; handle: string }>("venmo-claim");
-export const pendingVenmo = () => billing<{ admin: boolean; claims: { code: string; created_at: string }[] }>("admin-pending");
-export const approveVenmo = (code: string) => billing<{ ok: true }>("venmo-approve", { code });
 
 // ---------- The account's subscription, shared by everything that asks ----------
 

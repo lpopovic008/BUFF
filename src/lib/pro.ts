@@ -5,14 +5,14 @@
 /** The price, a month (US dollars). */
 export const PRO_PRICE = 5;
 
-export type PayMethod = "stripe" | "paypal" | "venmo";
+export type PayMethod = "stripe" | "paypal";
 
 /**
- * The ways to pay that are set up (the NEXT_PUBLIC_PAY_METHODS build variable, e.g. "stripe,paypal,venmo"), in that
+ * The ways to pay that are set up (the NEXT_PUBLIC_PAY_METHODS build variable, e.g. "stripe,paypal"), in that
  * order. None set up, and nothing's locked behind Pro at all — everyone has everything, as before it existed.
  */
 export function payMethods(raw = process.env.NEXT_PUBLIC_PAY_METHODS ?? ""): PayMethod[] {
-  const known: PayMethod[] = ["stripe", "paypal", "venmo"];
+  const known: PayMethod[] = ["stripe", "paypal"];
   return [...new Set(raw.split(",").map((s) => s.trim().toLowerCase()))].filter((m): m is PayMethod => (known as string[]).includes(m));
 }
 
@@ -20,7 +20,7 @@ export function payMethods(raw = process.env.NEXT_PUBLIC_PAY_METHODS ?? ""): Pay
 export const paymentsOn = (methods = payMethods()) => methods.length > 0;
 
 export interface Subscription {
-  provider: "stripe" | "paypal" | "venmo" | "comp";
+  provider: "stripe" | "paypal" | "comp";
   status: "active" | "canceling" | "past_due" | "canceled";
   current_period_end: string | null;
 }
@@ -37,18 +37,11 @@ export function hasPro(sub: Subscription | null, now = Date.now()): boolean {
   return new Date(sub.current_period_end).getTime() + graceMs > now;
 }
 
-/** Venmo's page to pay `handle` a month of Pro with `code` in the note — opening the Venmo app on a phone that has it. */
-export function venmoPayUrl(handle: string, code: string, amount = PRO_PRICE): string {
-  const who = handle.replace(/^@/, "");
-  return `https://venmo.com/${encodeURIComponent(who)}?txn=pay&amount=${amount.toFixed(2)}&note=${encodeURIComponent(code)}`;
-}
-
-/** How a subscription reads in Settings: "Renews Jan 5", "Ends Jan 5", "Paid through Jan 5". */
+/** How a subscription reads in Settings: "Renews Jan 5", "Cancelled · Pro until Jan 5". */
 export function subscriptionLine(sub: Subscription): string {
   if (sub.provider === "comp") return "On the house";
   const day = sub.current_period_end ? new Date(sub.current_period_end).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
   if (sub.status === "past_due") return "Your last payment didn't go through";
   if (sub.status === "canceled") return "Cancelled";
-  if (sub.provider === "venmo") return sub.status === "canceling" ? `Ends ${day}` : `Paid through ${day}`;
   return sub.status === "canceling" ? `Cancelled · Pro until ${day}` : `Renews ${day}`;
 }

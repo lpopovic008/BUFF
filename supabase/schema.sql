@@ -58,8 +58,8 @@ create policy "anyone can send a suggestion" on public.suggestions
 -- (supabase/functions/billing, billing-webhook) with the service role key —
 -- there's no insert or update policy, so nobody can make themselves Pro
 -- from the app. A user can read only their own row.
---   provider: how they pay — 'stripe' and 'paypal' renew by themselves;
---     'venmo' is a month at a time, approved by hand; 'comp' is given free.
+--   provider: how they pay — 'stripe' or 'paypal', each renewing by itself;
+--     'comp' is given free.
 --   status: 'active'; 'canceling' (cancelled, still Pro until
 --     current_period_end); 'past_due' (a renewal failed, the processor
 --     retrying); 'canceled'.
@@ -67,7 +67,7 @@ create policy "anyone can send a suggestion" on public.suggestions
 --     never).
 create table if not exists public.subscriptions (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  provider text not null check (provider in ('stripe', 'paypal', 'venmo', 'comp')),
+  provider text not null check (provider in ('stripe', 'paypal', 'comp')),
   status text not null check (status in ('active', 'canceling', 'past_due', 'canceled')),
   current_period_end timestamptz,
   stripe_customer text,
@@ -79,15 +79,3 @@ alter table public.subscriptions enable row level security;
 
 create policy "select own subscription" on public.subscriptions
   for select using (auth.uid() = user_id);
-
--- A Venmo payment waiting to be matched: the code a user's told to put in
--- their payment's note, until the owner approves it (Settings → Commish Pro).
--- Written and read only by the billing function, with the service role key.
-create table if not exists public.venmo_claims (
-  code text primary key,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  created_at timestamptz not null default now(),
-  approved_at timestamptz
-);
-
-alter table public.venmo_claims enable row level security;

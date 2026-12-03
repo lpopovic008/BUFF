@@ -7,13 +7,10 @@
 //                                              checked with PayPal — that it's ours, active and theirs — and saved.
 //   cancel                         → { ok }   Cancels renewal, one tap: Pro to the end of what's paid for.
 //   resume                         → { ok }   Stripe only: takes a cancellation back before the period ends.
-//   venmo-claim                    → { code, handle }  The code to put in their Venmo payment's note.
-//   admin-pending                  → { admin, claims }  The owner's Venmo payments to approve (ADMIN_USER_IDS).
-//   venmo-approve { code }         → { ok }   The owner: a month of Pro for the user that code's theirs.
 //
 // "Verify JWT" stays on: the caller sends a signed-in user's token.
 
-import { addMonths, adminClient, env, paypal, stripe, syncPayPal, syncStripe, saveSubscription } from "../_shared/billing.ts";
+import { adminClient, env, paypal, stripe, syncPayPal, syncStripe } from "../_shared/billing.ts";
 
 const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?commish\.win$/, /^https:\/\/lpopovic008\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^capacitor:\/\/localhost$/];
 /** The site's own domain, once it has one (the SITE_ORIGIN secret, e.g. "https://commish.app"): its pages may too. */
@@ -28,10 +25,6 @@ function cors(origin: string | null): Record<string, string> {
     Vary: "Origin",
   };
 }
-
-/** The codes put in Venmo notes: no letters that read as others (0/O, 1/I/L). */
-const CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-const newCode = () => `COMMISH-${[...crypto.getRandomValues(new Uint8Array(5))].map((b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("")}`;
 
 /** Where Stripe may send them back to: one of the app's own pages, never anywhere else. */
 function returnTo(url: unknown): string | null {
@@ -55,7 +48,6 @@ Deno.serve(async (req) => {
   const { data: auth } = token ? await db.auth.getUser(token) : { data: { user: null } };
   const user = auth.user;
   if (!user) return reply({ error: "Sign in to subscribe." }, 401);
-  const isAdmin = env("ADMIN_USER_IDS").split(",").map((s) => s.trim()).includes(user.id);
 
   let body: Record<string, unknown> = {};
   try {
@@ -107,9 +99,6 @@ Deno.serve(async (req) => {
         } else if (mine.provider === "paypal" && mine.external_id) {
           await paypal("POST", `/v1/billing/subscriptions/${mine.external_id}/cancel`, { reason: "Cancelled in Commish" });
           await syncPayPal(db, mine.external_id, user.id);
-        } else if (mine.provider === "venmo") {
-          // Nothing renews: it just runs out. Marked so Settings says so.
-          await saveSubscription(db, { ...mine, status: "canceling" });
         }
         return reply({ ok: true });
       }
@@ -117,36 +106,6 @@ Deno.serve(async (req) => {
         if (mine?.provider !== "stripe" || !mine.external_id) return reply({ error: "Nothing to resume" }, 400);
         await stripe("POST", `subscriptions/${mine.external_id}`, { cancel_at_period_end: false });
         await syncStripe(db, mine.external_id, user.id);
-        return reply({ ok: true });
-      }
-      case "venmo-claim": {
-        if (!env("VENMO_HANDLE")) return reply({ error: "Venmo isn't set up yet." }, 503);
-        // Their open code, if they've one waiting; else a new one.
-        const { data: open } = await db.from("venmo_claims").select("code").eq("user_id", user.id).is("approved_at", null).maybeSingle();
-        let code = open?.code as string | undefined;
-        if (!code) {
-          code = newCode();
-          const { error } = await db.from("venmo_claims").insert({ code, user_id: user.id });
-          if (error) throw new Error(error.message);
-        }
-        return reply({ code, handle: env("VENMO_HANDLE") });
-      }
-      case "admin-pending": {
-        if (!isAdmin) return reply({ admin: false, claims: [] });
-        const { data } = await db.from("venmo_claims").select("code, created_at").is("approved_at", null).order("created_at", { ascending: false }).limit(50);
-        return reply({ admin: true, claims: data ?? [] });
-      }
-      case "venmo-approve": {
-        if (!isAdmin) return reply({ error: "Only the owner can approve payments." }, 403);
-        const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-        const { data: claim } = await db.from("venmo_claims").select("user_id, approved_at").eq("code", code).maybeSingle();
-        if (!claim) return reply({ error: `No payment's waiting with the code ${code}` }, 404);
-        const { data: theirs } = await db.from("subscriptions").select("*").eq("user_id", claim.user_id).maybeSingle();
-        // On from the end of what they've paid for already by Venmo (paying ahead), else from now.
-        const paidTo = theirs?.provider === "venmo" && theirs.current_period_end ? new Date(theirs.current_period_end) : new Date(0);
-        const from = paidTo.getTime() > Date.now() ? paidTo : new Date();
-        await saveSubscription(db, { user_id: claim.user_id, provider: "venmo", status: "active", current_period_end: addMonths(from, 1).toISOString(), external_id: code });
-        await db.from("venmo_claims").update({ approved_at: new Date().toISOString() }).eq("code", code);
         return reply({ ok: true });
       }
       default:

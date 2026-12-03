@@ -43,7 +43,7 @@ jobs:
           # "1" once Sign in with Apple is set up in Supabase (see docs/app-store.md): shows its button. Unset, it's
           # left out, rather than offered and failing.
           NEXT_PUBLIC_APPLE_SIGN_IN: ${{ vars.APPLE_SIGN_IN }}
-          # Commish Pro (see docs/payments.md): the ways to pay that are set up, e.g. "stripe,paypal,venmo". Unset,
+          # Commish Pro (see docs/payments.md): the ways to pay that are set up, e.g. "stripe,paypal". Unset,
           # nothing's locked behind Pro and there's nothing to buy. PayPal's button also needs its app's client id and
           # the $5 plan's id — public, not secrets (the secret halves live in Supabase).
           NEXT_PUBLIC_PAY_METHODS: ${{ vars.PAY_METHODS }}

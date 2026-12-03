@@ -3,23 +3,22 @@
 Commish Pro is $5 a month. It unlocks AI-written recaps, every export theme plus exports split for group chats, and
 the payouts tools (the League floor's payouts view, and the money paid out and its rules on the History page).
 
-There are three ways to pay:
+There are two ways to pay, each renewing by itself until it's cancelled:
 
-| Way | Renews by itself | Turned on | Fee on $5 (about) |
-|---|---|---|---|
-| Card (Stripe) | Yes | Straight away | 2.9% + 30¢ + 0.7% Billing ≈ $0.48 |
-| PayPal | Yes | Straight away | ~3.5% + 49¢ ≈ $0.66 |
-| Venmo business profile | No: a month at a time | By you, from Settings | 1.9% + 10¢ ≈ $0.20 |
+| Way | Fee on $5 (about) |
+|---|---|
+| Card (Stripe) | 2.9% + 30¢ + 0.7% Billing ≈ $0.48 |
+| PayPal | ~3.5% + 49¢ ≈ $0.66 |
 
 Check each company's pricing page for today's fees.
 
-**Nothing is locked until you switch it on.** Until the `PAY_METHODS` repository variable is set (step 6), the
+**Nothing is locked until you switch it on.** Until the `PAY_METHODS` repository variable is set (step 5), the
 Commish Pro section doesn't show and everyone keeps every feature. Set up whichever ways you want, test them, then
 switch on.
 
 The pieces, for reference:
 
-- **Tables:** `public.subscriptions` and `public.venmo_claims`, in `supabase/schema.sql`.
+- **Table:** `public.subscriptions`, in `supabase/schema.sql`.
 - **`billing` function:** what Settings calls, in `supabase/functions/billing`.
 - **`billing-webhook` function:** where Stripe and PayPal report changes, in `supabase/functions/billing-webhook`.
 - **Settings section:** `src/app/(chrome)/settings/ProSection.tsx`.
@@ -27,7 +26,7 @@ The pieces, for reference:
 
 Your Supabase project's functions live at `https://uybcjhzfwidbetnzfxwu.supabase.co/functions/v1/`.
 
-## 1. The tables (once)
+## 1. The table (once)
 
 1. In Supabase, go to **SQL Editor** and open a new query.
 2. Paste in the Commish Pro part of `supabase/schema.sql`: from `create table if not exists public.subscriptions` to
@@ -105,28 +104,12 @@ Use **Sandbox** first.
    `PAYPAL_CLIENT_ID` and `PAYPAL_PLAN_ID`. These are the same values as above. They're public, because PayPal's
    button needs them in the page.
 
-## 5. Venmo business profile
-
-1. **Your handle:** add a Supabase secret `VENMO_HANDLE` with your business profile's handle, with or without the @.
-2. **Who approves payments:** add a Supabase secret `ADMIN_USER_IDS` with your Supabase UID (from step 2). Separate
-   several with commas.
-
-How it works:
-
-1. A subscriber taps **Pay $5 with Venmo** in Settings. Venmo opens with your handle, $5 and a code like
-   `COMMISH-7F3KQ` already in the note.
-2. When the payment arrives, open Settings → Commish Pro (signed in as yourself). Under **Venmo payments to turn on**,
-   tap **Paid — turn on** next to that code, or type the code in.
-3. That gives the subscriber a month of Pro. A month paid ahead adds on to the end of the one they have.
-
-Venmo doesn't renew by itself, so subscribers who pay this way pay again each month.
-
-## 6. Deploy and switch on
+## 5. Deploy and switch on
 
 1. **Deploy the functions:** on GitHub, go to **Actions → Deploy Supabase functions → Run workflow**. This deploys
    `billing` and `billing-webhook` along with the others.
 2. **Switch on:** add the repository variable `PAY_METHODS` with the ways you've set up, in the order you want them
-   shown. For example: `stripe,paypal,venmo`, or just `venmo`.
+   shown. For example: `stripe,paypal`, or just `stripe`.
 3. **Rebuild the site:** push anything to `main`, or re-run the latest **Deploy** workflow.
 
 Once the site's rebuilt:
@@ -135,7 +118,7 @@ Once the site's rebuilt:
 - the Pro features lock for everyone without Pro;
 - your own comp from step 2 keeps them open for you.
 
-## 7. Testing
+## 6. Testing
 
 - **Stripe test mode:**
   - Card `4242 4242 4242 4242`, any future date, any CVC.
@@ -143,9 +126,8 @@ Once the site's rebuilt:
   - Then try **Cancel subscription**: it should say **Pro until …**.
   - Then try **Keep my subscription**.
 - **PayPal sandbox:** subscribe with a sandbox *personal* account from developer.paypal.com → Sandbox accounts.
-- **Venmo:** pay the $5 from another account, or just approve the code yourself, to see the month turn on.
 
-## 8. Going live
+## 7. Going live
 
 - **Stripe:**
   1. Switch Stripe to live mode.
