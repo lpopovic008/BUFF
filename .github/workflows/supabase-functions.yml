@@ -23,11 +23,12 @@ jobs:
       - name: Deploy
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::The SUPABASE_ACCESS_TOKEN secret is needed (see docs/app-store.md)"; exit 1; }
+          # Each with --yes: the CLI asks to confirm a deploy, and a workflow has no one to answer.
           # Called with the app's publishable key, or by the schedule with its own secret: no user's token to verify.
-          supabase functions deploy league-sites --project-ref "$PROJECT" --no-verify-jwt
-          supabase functions deploy notify --project-ref "$PROJECT" --no-verify-jwt
+          supabase functions deploy league-sites --project-ref "$PROJECT" --no-verify-jwt --yes
+          supabase functions deploy notify --project-ref "$PROJECT" --no-verify-jwt --yes
           # Called by Stripe and PayPal, which send no user's token: each event's checked as theirs in it instead.
-          supabase functions deploy billing-webhook --project-ref "$PROJECT" --no-verify-jwt
+          supabase functions deploy billing-webhook --project-ref "$PROJECT" --no-verify-jwt --yes
           # Called by a signed-in user, with their token.
-          supabase functions deploy delete-account --project-ref "$PROJECT"
-          supabase functions deploy billing --project-ref "$PROJECT"
+          supabase functions deploy delete-account --project-ref "$PROJECT" --yes
+          supabase functions deploy billing --project-ref "$PROJECT" --yes
