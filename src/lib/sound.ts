@@ -93,11 +93,36 @@ let noise: AudioBuffer | null = null;
 const outputGain = () => 0.9 * soundVolume() ** 2;
 
 /**
+ * Whether the app's been away (switched off, its tab hidden, the phone locked) since its sound last started. An
+ * iPhone interrupts a page's sound as it goes, and coming back it may not start again — or say it's running and stay
+ * silent — so the next touch starts it afresh rather than trusting it.
+ */
+let away = false;
+let watching = false;
+
+/**
  * Starts the sound (a browser only lets a page make sound once it's been touched): call from a touch, click or key.
- * Cheap to call again.
+ * Cheap to call again. Back from being away (see `away`), or stopped by the system some other way, it's started anew.
  */
 export function unlockSound(): void {
   if (typeof window === "undefined") return;
+  if (!watching) {
+    watching = true;
+    const leaving = () => {
+      if (document.visibilityState === "hidden") away = true;
+    };
+    document.addEventListener("visibilitychange", leaving);
+    window.addEventListener("pagehide", () => (away = true));
+  }
+  // (An iPhone's own word for its sound being cut off by the system: "interrupted".)
+  const state = ctx?.state as AudioContextState | "interrupted" | undefined;
+  if (ctx && (away || state === "closed" || state === "interrupted")) {
+    void ctx.close().catch(() => {});
+    ctx = null;
+    master = null;
+    noise = null;
+  }
+  away = false;
   if (!ctx) {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;
@@ -126,7 +151,7 @@ export function unlockSound(): void {
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === "suspended") void ctx.resume();
+  if (ctx.state !== "running") void ctx.resume().catch(() => {});
 }
 
 // The scale quick taps climb: a major pentatonic, so any run of them is in tune with itself.
