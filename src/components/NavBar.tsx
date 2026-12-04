@@ -190,7 +190,7 @@ export function NavBar() {
 
         {centerTaken ? (
           // The page's leagues (see useClaimHeaderCenter): the one shown named here, to swipe or pick another.
-          <div ref={setHeaderCenterSlot} className="relative w-[min(26rem,40vw)] justify-self-center" />
+          <div ref={setHeaderCenterSlot} className="relative min-w-0 max-w-full justify-self-center" />
         ) : (
           week(false)
         )}

@@ -15,28 +15,31 @@ export interface RoomLeague {
 
 /**
  * A league's logo and name, centred (or `start`, against the left edge), with whatever goes after them (`after`) —
- * `large`, as big as the header's "Week N".
+ * `large`, as big as the header's "Week N" (on a phone's cleared header); `header`, a size down from that, in the
+ * middle of the header from tablet width up.
  */
 export function LeagueTitle({
   league,
   after,
   large = false,
+  header = false,
   start = false,
 }: {
   league: RoomLeague;
   after?: React.ReactNode;
   large?: boolean;
+  header?: boolean;
   start?: boolean;
 }) {
   return (
     <span
       className={`flex min-w-0 items-center ${start ? "justify-start" : "justify-center"} uppercase tracking-wide ${
-        large ? "gap-2 text-lg font-extrabold sm:text-3xl" : "gap-1.5 text-xs font-bold"
+        header ? "gap-2 text-lg font-extrabold sm:text-2xl" : large ? "gap-2 text-lg font-extrabold sm:text-3xl" : "gap-1.5 text-xs font-bold"
       }`}
     >
       {league.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper avatar on a static export; nothing for next/image to optimize
-        <img src={league.logo} alt="" draggable={false} className={`shrink-0 rounded-full object-cover ${large ? "h-5 w-5 sm:h-7 sm:w-7" : "h-4 w-4"}`} />
+        <img src={league.logo} alt="" draggable={false} className={`shrink-0 rounded-full object-cover ${header ? "h-5 w-5 sm:h-6 sm:w-6" : large ? "h-5 w-5 sm:h-7 sm:w-7" : "h-4 w-4"}`} />
       ) : null}
       <span className="min-w-0 truncate">{league.name}</span>
       {after}
@@ -174,6 +177,8 @@ export function LeagueDropdown({ leagues, selectedId, onSelect, label }: { leagu
  * On a phone, the league you're looking at in the middle of the page header (see header-slot.ts): its name, centred —
  * swiped sideways to the next league (or back) along with its lineups under it (see useSwipePager: `bar` is swiped,
  * `track` slides), or tapped to drop down every league to pick from, right across the screen under the header.
+ * In the middle of the header from tablet width up (`center`): a size smaller, and as wide as the league's whole name
+ * (as far as the header has room for it), not cut off.
  */
 export function LeagueSwitcher({
   leagues,
@@ -181,12 +186,14 @@ export function LeagueSwitcher({
   onSelect,
   bar,
   track,
+  center = false,
 }: {
   leagues: RoomLeague[];
   selectedId: string;
   onSelect: (leagueId: string) => void;
   bar: (el: HTMLElement | null) => void;
   track: (el: HTMLDivElement | null) => void;
+  center?: boolean;
 }) {
   const own = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -204,6 +211,8 @@ export function LeagueSwitcher({
   }, [open]);
 
   if (leagues.length === 0) return null;
+  const chevron = <ChevronDownIcon width={16} height={16} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />;
+  const picked = leagues.find((l) => l.leagueId === selectedId) ?? leagues[0];
   return (
     <nav
       ref={(el) => {
@@ -213,6 +222,13 @@ export function LeagueSwitcher({
       aria-label="Your leagues"
       className="touch-none select-none"
     >
+      {/* In the header's middle: as wide as the picked league's name, all of it — an unseen copy of it holds it open (the
+          names swiped through are each as wide as their row, so they'd hold nothing open themselves). */}
+      {center ? (
+        <div aria-hidden className="invisible h-0 overflow-hidden px-1">
+          <LeagueTitle league={picked} header after={chevron} />
+        </div>
+      ) : null}
       <div className="overflow-hidden">
         <div ref={track} className="flex will-change-transform">
           {leagues.map((league) => (
@@ -224,11 +240,7 @@ export function LeagueSwitcher({
               onClick={() => setOpen((o) => !o)}
               className="w-full shrink-0 px-1 text-ink-primary"
             >
-              <LeagueTitle
-                league={league}
-                large
-                after={<ChevronDownIcon width={16} height={16} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />}
-              />
+              <LeagueTitle league={league} large={!center} header={center} after={chevron} />
             </button>
           ))}
         </div>
@@ -299,5 +311,5 @@ export function HeaderLeagueSwitcher({
     index,
     onPick: (page) => onSelect(leagues[page].leagueId),
   });
-  return slot ? createPortal(<LeagueSwitcher leagues={leagues} selectedId={selectedId} onSelect={onSelect} bar={setBar} track={setNames} />, slot) : null;
+  return slot ? createPortal(<LeagueSwitcher leagues={leagues} selectedId={selectedId} onSelect={onSelect} bar={setBar} track={setNames} center={center} />, slot) : null;
 }
