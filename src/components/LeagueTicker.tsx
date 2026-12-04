@@ -185,12 +185,12 @@ function TickerTeamRow({ team, fitWidth, dense, small }: { team: MatchupRowTeam;
   // Its line under it, past the place's column, so it starts where the name does — close under it.
   return (
     <div className="relative">
-      {/* Its place, big and bold: from halfway down its name's line to halfway down the line under it, in the place's
-          column (and the room to its left) — nothing else moved for it. */}
+      {/* Its place, big and bold: as tall as its name's line and half the one under it, its top flush with the top of
+          its name — in the place's column (and the room to its left), nothing else moved for it. */}
       {team.standing?.rank != null ? (
         <span aria-hidden className={`absolute inset-y-0 left-0 flex w-[2ch] items-center justify-end ${small ? "text-[0.6875rem]" : "text-xs"}`}>
-          {/* (Nudged down a little: a numeral sits above the middle of its line, over the room for descenders.) */}
-          <span className={`${small ? "text-[1.125rem]" : "text-xl"} translate-y-[0.1em] font-bold leading-none tabular-nums ${team.winning ? "" : "text-accent"}`}>
+          {/* (Raised from the middle of its two lines till its numeral's top meets the name's capitals.) */}
+          <span className={`${small ? "text-[1.125rem]" : "text-xl"} -translate-y-[0.14em] font-bold leading-none tabular-nums ${team.winning ? "" : "text-accent"}`}>
             {team.standing.rank}
           </span>
         </span>
