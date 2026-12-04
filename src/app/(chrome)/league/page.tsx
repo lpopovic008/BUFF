@@ -16,7 +16,7 @@ import { LeagueDropdown, LeagueSwitcher, MIDDLE_OVER_SIDE, RoomLeague, roomTextZ
 import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupProviders, MatchupSlide, MatchupStack, useLineNoteOf, useLineupNumbers, useMatchupHeadToHead } from "@/components/LeagueMatchupCarousel";
 import { RoomBench, RoomGraph, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
-import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, floorButtonRow, FloorPager, FrontPanel } from "@/components/LeagueRoomFloor";
+import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, FloorArrows, floorButtonRow, FloorPager, FrontPanel } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
 import { FloorRace, type FloorRunner } from "@/components/FloorRace";
@@ -692,6 +692,11 @@ function LeaguePane({
  * From laptop width up: three columns with no backgrounds of their own, on the back wall down to the horizon and
  * reflected in the floor — each scrolling on its own, up behind the see-through header.
  */
+/** The League Room's views from tablet width up, after its lineups, in the order they're stepped through (the bench's
+ * its own button, beside the lineups). */
+const DESK_VIEWS: FloorAction[] = ["writeups", "graph", "payouts", "history"];
+const DESK_VIEW_LABELS = ["Lineups", "Write-ups", "Score graph", "Payouts", "History"];
+
 function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, room, floorAway, onFloorAway, onShare, share = HORIZON_SHARE }: RoomProps) {
   // The bench open from the start, in the right-hand column under the room's buttons.
   const { action, pick, close } = useFloorAction("bench");
@@ -840,6 +845,14 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
     if (action === next && !cardUp) close();
     else pick(next);
   };
+  // The room's views, stepped through by the arrows at the floor's edges or a swipe (see FloorArrows, FloorPager):
+  // the lineups (the bench up beside them, or not), then each of DESK_VIEWS, round again.
+  const view = action && action !== "bench" ? 1 + DESK_VIEWS.indexOf(action) : 0;
+  const toView = (next: number) => {
+    if (cardUp) setCloseCardAt((n) => n + 1);
+    if (next === 0) close();
+    else pick(DESK_VIEWS[next - 1]);
+  };
   const matchups = () =>
     shownGame
       ? providers(
@@ -987,7 +1000,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           <div ref={setMatchupColumn} data-scroll-list className={column} style={columnPad}>
             <div>
             <div ref={setSlider}>
-              <ActionTiles active={action} onPick={press} />
+              {/* Just the bench's: the room's other views are stepped through (see FloorArrows). */}
+              <ActionTiles active={action} onPick={press} only={["bench"]} />
             </div>
             {underButtons ? <div className="pt-3" style={{ zoom: middleZoom }}>{underButtons}</div> : null}
             </div>
@@ -1005,6 +1019,10 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
       {/* The floor's buttons at the front of the room between the columns, and the panel one brings up there. */}
       {room ? (
         <>
+          {/* The room's views: an arrow at each edge of the floor, halfway down it — or a swipe (a mouse dragged
+              sideways, a trackpad's two fingers). */}
+          <FloorPager pages={DESK_VIEW_LABELS.length} page={view} onPage={toView} hidden={cardUp} floorBottom={room.height} trackpad />
+          <FloorArrows labels={DESK_VIEW_LABELS} page={view} onPage={toView} top={(room.height * share + room.height) / 2} hidden={cardUp} />
           {/* The write-ups: the whole middle column on the back wall, from under the header down to the horizon. */}
           {middleBox ? (
             <WriteupsPanel

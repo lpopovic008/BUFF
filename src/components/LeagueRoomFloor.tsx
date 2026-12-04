@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FLOOR_TILT, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
-import { ChevronLeftIcon } from "@/components/ui/Icon";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/Icon";
 
 /** What the League Room's floor offers, each a button lying on a square of its grid. */
 export type FloorAction = "bench" | "graph" | "payouts" | "writeups" | "history";
@@ -454,7 +454,8 @@ function FloorButtonsDrawn({
  * round from the last to the first — the page whose view it is (`page`) told on (`onPage`), as its button would open
  * it. A sideways swipe anywhere under the header and over the tab bar, whatever it starts over: what's there carries on
  * as it would (a list still scrolls), left alone only where something moves sideways itself (`data-no-swipe`, the
- * payouts' floor). Under the tab bar's buttons, a dot for each page, the one shown lit.
+ * payouts' floor). Under the tab bar's buttons, a dot for each page, the one shown lit. From tablet width up (no tab
+ * bar, no dots), the same with a mouse dragged sideways — and (`trackpad`) a trackpad's two-finger swipe.
  */
 export function FloorPager({
   pages,
@@ -462,6 +463,7 @@ export function FloorPager({
   onPage,
   hidden,
   floorBottom,
+  trackpad = false,
 }: {
   pages: number;
   page: number;
@@ -470,6 +472,8 @@ export function FloorPager({
   hidden: boolean;
   /** Where the tab bar starts on the screen: swipes start above it. */
   floorBottom: number;
+  /** A trackpad's two-finger swipe sideways steps too. */
+  trackpad?: boolean;
 }) {
   // The page and its handler as they are when a swipe ends (the listeners kept, not added again for each).
   const now = useRef({ page, onPage });
@@ -508,6 +512,37 @@ export function FloorPager({
       window.removeEventListener("pointercancel", cancel, true);
     };
   }, [hidden, floorBottom, pages]);
+  // A trackpad's swipe: its sideways scrolling added up till it's far enough for a step — one a swipe, however long
+  // it coasts (the next only once it's been still a moment). Not over anything that scrolls sideways itself.
+  useEffect(() => {
+    if (hidden || !trackpad) return;
+    let sum = 0;
+    let spent = false;
+    let still = 0;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest("[data-no-swipe], input, textarea, select")) return;
+      for (let el = target; el && el !== document.body; el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+      }
+      window.clearTimeout(still);
+      still = window.setTimeout(() => {
+        sum = 0;
+        spent = false;
+      }, 280);
+      if (spent) return;
+      sum += e.deltaX;
+      if (Math.abs(sum) < 90) return;
+      spent = true;
+      now.current.onPage((now.current.page + (sum > 0 ? 1 : -1) + pages) % pages);
+    };
+    window.addEventListener("wheel", wheel, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", wheel);
+      window.clearTimeout(still);
+    };
+  }, [hidden, trackpad, pages]);
   if (typeof document === "undefined") return null;
   return createPortal(
     // In the strip under the tab bar's buttons: over the home indicator, on a phone with one (its top 13px up the 34px
@@ -559,7 +594,16 @@ const TILE_LABEL: Partial<Record<FloorAction, string>> = { history: "History" };
  * for (a bench, two teams' lines of points, a coin, a written page, a trophy) over its name. The one whose panel's
  * up, filled in ink; pointed at, outlined.
  */
-export function ActionTiles({ active, onPick }: { active: FloorAction | null; onPick: (action: FloorAction) => void }) {
+export function ActionTiles({
+  active,
+  onPick,
+  only,
+}: {
+  active: FloorAction | null;
+  onPick: (action: FloorAction) => void;
+  /** Just these of the room's buttons (from tablet width up: the bench, the rest stepped through, see FloorArrows). */
+  only?: FloorAction[];
+}) {
   // Slid by the wheel (down, along it) and dragged — kept from the column it's in, which would scroll instead.
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -601,7 +645,7 @@ export function ActionTiles({ active, onPick }: { active: FloorAction | null; on
   }, [row]);
   return (
     <div ref={setRow} className="flex select-none gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="toolbar" aria-label="The league's room">
-      {FLOOR_ACTIONS.map((action) => {
+      {FLOOR_ACTIONS.filter((action) => !only || only.includes(action.id)).map((action) => {
         const on = active === action.id;
         return (
           <button
@@ -624,6 +668,40 @@ export function ActionTiles({ active, onPick }: { active: FloorAction | null; on
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * The League Room's views stepped through from tablet width up (see FloorPager): an arrow at each outer edge of the
+ * floor, halfway down it (`top`, its middle's screen y), the view it goes to named under it — the one before at the
+ * left, the next at the right, round from the last to the first.
+ */
+export function FloorArrows({ labels, page, onPage, top, hidden = false }: { labels: string[]; page: number; onPage: (page: number) => void; top: number; hidden?: boolean }) {
+  const n = labels.length;
+  const arrow = (by: -1 | 1) => {
+    const to = (page + by + n) % n;
+    const Icon = by < 0 ? ChevronLeftIcon : ChevronRightIcon;
+    return (
+      <button
+        type="button"
+        onClick={() => onPage(to)}
+        aria-label={`${by < 0 ? "Back to" : "On to"} ${labels[to]}`}
+        title={labels[to]}
+        className={`group fixed z-[7] flex w-20 -translate-y-1/2 flex-col items-center gap-1.5 ${by < 0 ? "left-2" : "right-2"}`}
+        style={{ top }}
+      >
+        <span className="flex h-11 w-11 items-center justify-center border border-[color-mix(in_srgb,var(--ink-primary)_35%,transparent)] bg-page/60 text-ink-primary backdrop-blur-[2px] transition-[transform,border-color] group-hover:border-ink-primary group-active:scale-90">
+          <Icon width={20} height={20} />
+        </span>
+        <span className="max-w-full truncate text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted transition-colors group-hover:text-ink-primary">{labels[to]}</span>
+      </button>
+    );
+  };
+  return (
+    <div className={`transition-opacity duration-300 ${hidden ? "pointer-events-none opacity-0" : ""}`} inert={hidden}>
+      {arrow(-1)}
+      {arrow(1)}
     </div>
   );
 }
