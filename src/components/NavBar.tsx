@@ -81,22 +81,23 @@ export function NavBar() {
   // A page's leagues in the middle, from tablet width up (see useClaimHeaderCenter): the week over by your record.
   const centerTaken = useHeaderCenterTaken();
   const router = useRouter();
-  // A Commish Pro member's header: the logo and the page you're on in the neon's colors — and on Home, the week.
+  // A Commish Pro member's header: the logo, the week and the page you're on in the neon's colors.
   const member = useProMember();
 
-  // The week: the header's middle — or (`beside`) by your record on the right, as big as it is in the middle.
+  // The week: the header's middle — or (`beside`) by your record on the right, set as it is.
   const week = (beside: boolean) =>
     phase.loaded && phase.label ? (
       <span className={`flex items-baseline ${beside ? "" : "justify-self-center"}`}>
         {pickable ? (
           <WeekPicker
             {...pickable}
-            neon={member && home}
+            neon={member}
+            compact={beside}
             // The NFL's own label ("Playoffs · Week 15") for the week it's in; else just the week.
             label={pickable.week === phase.week && pickable.week > 0 ? phase.label : weekLabel(pickable.week)}
           />
         ) : (
-          <span className={`text-lg font-extrabold uppercase tracking-wide sm:text-3xl ${member && home ? "pro-ink" : "text-ink-primary"}`}>{phase.label}</span>
+          <span className={`font-extrabold uppercase tracking-wide ${beside ? RECORD_TEXT : "text-lg sm:text-3xl"} ${member ? "pro-ink" : "text-ink-primary"}`}>{phase.label}</span>
         )}
       </span>
     ) : beside ? null : (
