@@ -13,6 +13,7 @@ import { shownGrade, valueGrade } from "@/lib/player-values";
 import { canvasFile, drawTradeGraphic } from "@/lib/trade-graphic";
 import { getHomeView } from "@/lib/localStore";
 import { ImageIcon } from "@/components/ui/Icon";
+import { FloatingList, FloatingOption, Select } from "@/components/ui/Dropdown";
 
 
 const ADDED =
@@ -438,34 +439,71 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
 
 const FIELD = "min-w-0 border-b border-border bg-transparent py-1 text-xs text-ink-primary outline-none focus:border-ink-primary";
 
-/** Finding a player: typed and picked from everyone the trades moved — cleared, anyone's. */
+/**
+ * Finding a player: typed and picked from everyone the trades moved — those whose names have what's typed in them
+ * offered under it as every dropdown's options are (see FloatingList), the arrow keys and Enter picking one too —
+ * cleared, anyone's.
+ */
 function PlayerSearch({ players, player, onChange }: { players: string[]; player: string | null; onChange: (player: string | null) => void }) {
   const listId = useId();
   const [text, setText] = useState(player ?? "");
+  const [open, setOpen] = useState(false);
+  const [lit, setLit] = useState(-1);
+  const [box, setBox] = useState<HTMLInputElement | null>(null);
+  const typed = text.trim().toLowerCase();
+  const offered = useMemo(() => (typed ? players.filter((p) => p.toLowerCase().includes(typed)) : players).slice(0, 50), [players, typed]);
   // Typed out in full (any case), they're picked.
   const pickFrom = (value: string) => {
     setText(value);
-    const typed = value.trim().toLowerCase();
-    if (typed === "") return onChange(null);
-    const match = players.find((p) => p.toLowerCase() === typed);
+    setLit(-1);
+    setOpen(true);
+    const was = value.trim().toLowerCase();
+    if (was === "") return onChange(null);
+    const match = players.find((p) => p.toLowerCase() === was);
     if (match) onChange(match);
   };
+  const take = (name: string) => {
+    setText(name);
+    setOpen(false);
+    onChange(name);
+  };
+  // The one lit from the keyboard kept in sight as it moves down the list.
+  useEffect(() => {
+    if (open && lit >= 0) document.getElementById(listId)?.children[lit]?.scrollIntoView({ block: "nearest" });
+  }, [lit, open, listId]);
   return (
     <>
       <input
+        ref={setBox}
         type="search"
         aria-label="Player"
         placeholder="Any player"
-        list={listId}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls={listId}
+        aria-expanded={open}
         value={text}
         onChange={(e) => pickFrom(e.target.value)}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") return setOpen(false);
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter") return;
+          e.preventDefault();
+          if (e.key === "ArrowDown") {
+            setOpen(true);
+            setLit((i) => Math.min(offered.length - 1, i + 1));
+          } else if (e.key === "ArrowUp") setLit((i) => Math.max(0, i - 1));
+          else if (offered[Math.max(0, lit)]) take(offered[Math.max(0, lit)]);
+        }}
         className={`${FIELD} w-32 ${player ? "border-ink-primary" : ""}`}
       />
-      <datalist id={listId}>
-        {players.map((p) => (
-          <option key={p} value={p} />
+      <FloatingList anchor={box} open={open && offered.length > 0} onClose={() => setOpen(false)} id={listId} label="Players" takeFocus={false}>
+        {offered.map((p, i) => (
+          <FloatingOption key={p} lit={i === lit} selected={p === player && lit < 0} keepFocus onPointerEnter={() => setLit(i)} onSelect={() => take(p)}>
+            {p}
+          </FloatingOption>
         ))}
-      </datalist>
+      </FloatingList>
     </>
   );
 }
@@ -489,30 +527,29 @@ function TradeFilters({
   const players = useMemo(() => tradedPlayers(trades), [trades]);
   return (
       <div className="flex flex-wrap gap-x-2.5 gap-y-1">
-        <select aria-label="Season" value={filter.season ?? ""} onChange={(e) => onChange({ ...filter, season: e.target.value || null })} className={FIELD}>
-          <option value="">All seasons</option>
-          {seasons.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Team" value={filter.team ?? ""} onChange={(e) => onChange({ ...filter, team: e.target.value === "" ? null : Number(e.target.value) })} className={`${FIELD} max-w-[9rem]`}>
-          <option value="">All teams</option>
-          {teams.map((t) => (
-            <option key={t.rosterId} value={t.rosterId}>
-              {t.name}
-            </option>
-          ))}
-        </select>
+        <Select
+          aria-label="Season"
+          value={filter.season ?? ""}
+          onChange={(season) => onChange({ ...filter, season: season || null })}
+          options={[{ value: "", label: "All seasons" }, ...seasons.map((s) => ({ value: s, label: s }))]}
+          className={FIELD}
+        />
+        <Select<number | "">
+          aria-label="Team"
+          value={filter.team ?? ""}
+          onChange={(team) => onChange({ ...filter, team: team === "" ? null : team })}
+          options={[{ value: "", label: "All teams" }, ...teams.map((t) => ({ value: t.rosterId, label: t.name }))]}
+          className={`${FIELD} max-w-[9rem]`}
+        />
         <PlayerSearch players={players} player={filter.player} onChange={(player) => onChange({ ...filter, player })} />
-        <select aria-label="Sort" value={filter.sort} onChange={(e) => onChange({ ...filter, sort: e.target.value as TradeSort })} className={FIELD}>
-          {TRADE_SORTS.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        <Select<TradeSort>
+          aria-label="Sort"
+          value={filter.sort}
+          onChange={(sort) => onChange({ ...filter, sort })}
+          options={TRADE_SORTS.map((s) => ({ value: s.id, label: s.label }))}
+          align="end"
+          className={FIELD}
+        />
       </div>
   );
 }

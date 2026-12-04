@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { FloatingList, FloatingOption } from "@/components/ui/Dropdown";
 
 /** "Week 4", or "Preseason" for week 0. */
 export function weekLabel(week: number): string {
@@ -8,10 +9,9 @@ export function weekLabel(week: number): string {
 }
 
 /**
- * The header's week, underlined, as a button that opens the season's weeks to pick from —
- * the current one marked, playoff weeks labeled. Opens scrolled to put the week
- * shown in its middle, the weeks either side of it in view. Closes on a pick, a
- * click elsewhere, or Escape.
+ * The header's week, underlined, as a button that drops the season's weeks down to pick from (see FloatingList) —
+ * the current one marked, playoff weeks labeled. Opens scrolled to put the week shown in its middle, the weeks
+ * either side of it in view. Closes on a pick, a click elsewhere, or Escape.
  */
 export function WeekPicker({
   label,
@@ -41,38 +41,13 @@ export function WeekPicker({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-
-  // Opened with the week shown in the list's middle (before it's drawn, so it doesn't jump there).
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    const picked = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!open || !list || !picked) return;
-    list.scrollTop = picked.offsetTop - (list.clientHeight - picked.offsetHeight) / 2;
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(e: PointerEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
 
   const last = Math.max(lastWeek, currentWeek, week);
   const weeks = Array.from({ length: last - firstWeek + 1 }, (_, i) => firstWeek + i);
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="relative" ref={setRoot}>
       <button
         type="button"
         aria-haspopup="listbox"
@@ -83,38 +58,30 @@ export function WeekPicker({
       >
         {label}
       </button>
-      {open ? (
-        <ul
-          ref={listRef}
-          role="listbox"
-          aria-label="Week"
-          className="absolute left-1/2 top-full z-20 mt-2 max-h-72 w-40 -translate-x-1/2 animate-[dropdown_0.12s_ease-out] overflow-y-auto border border-border bg-surface-raised py-1 shadow-lg"
-        >
-          {weeks.map((w) => {
-            const selected = w === week;
-            const playoffs = regularSeasonWeeks != null && w > regularSeasonWeeks;
-            return (
-              <li key={w} role="option" aria-selected={selected}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChange(w);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-baseline justify-between gap-2 px-3 py-1.5 text-left text-xs tabular-nums transition-colors ${
-                    selected ? "bg-[var(--map-tag)] font-bold text-[var(--map-tag-ink)]" : "text-ink-primary hover:bg-page"
-                  }`}
-                >
-                  <span>{weekLabel(w)}</span>
-                  <span className={`text-[0.625rem] uppercase tracking-wide ${selected ? "" : "text-ink-muted"}`}>
-                    {w === currentWeek ? "Now" : playoffs ? "Playoffs" : ""}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      <FloatingList anchor={root} open={open} onClose={() => setOpen(false)} align="center" label="Week" maxHeight={288}>
+        {weeks.map((w) => {
+          const selected = w === week;
+          const playoffs = regularSeasonWeeks != null && w > regularSeasonWeeks;
+          return (
+            <FloatingOption
+              key={w}
+              selected={selected}
+              onSelect={() => {
+                onChange(w);
+                setOpen(false);
+              }}
+              note={
+                w === currentWeek || playoffs ? (
+                  <span className={`text-[0.625rem] uppercase tracking-wide ${selected ? "" : "text-ink-muted"}`}>{w === currentWeek ? "Now" : "Playoffs"}</span>
+                ) : null
+              }
+              className="min-w-40 tabular-nums"
+            >
+              {weekLabel(w)}
+            </FloatingOption>
+          );
+        })}
+      </FloatingList>
     </div>
   );
 }

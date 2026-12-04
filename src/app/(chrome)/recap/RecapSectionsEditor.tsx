@@ -37,6 +37,7 @@ import { ProBadge } from "@/components/ProBadge";
 import { ordinal, rankTone } from "@/lib/format";
 import { TeamPointsStats } from "@/lib/recap-graphic";
 import { droppedMatchup, isMatchupDrag } from "@/lib/matchup-drag";
+import { Select } from "@/components/ui/Dropdown";
 import {
   GraphicTeam,
   decidedMatchupFor,
@@ -170,14 +171,13 @@ function TeamSelect({
   return (
     <div className="rn-team-col">
       <Avatar url={picked?.avatar ?? null} name={picked?.teamName ?? "?"} />
-      <select value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : "")} className="rn-team-select">
-        <option value="">— Select a team —</option>
-        {options.map((t) => (
-          <option key={t.rosterId} value={t.rosterId}>
-            {t.teamName}
-          </option>
-        ))}
-      </select>
+      <Select<number | "">
+        aria-label="Team"
+        value={value}
+        onChange={onChange}
+        options={[{ value: "", label: "— Select a team —" }, ...options.map((t) => ({ value: t.rosterId, label: t.teamName }))]}
+        className="rn-team-select"
+      />
     </div>
   );
 }
@@ -983,29 +983,23 @@ export function RecapSectionsEditor({
       {onAddSection && missing.length > 0 && (only === undefined || only === "add") && (controls || !room) ? (
         <label className={`rn-add-section ${room ? "" : "md:hidden"}`}>
           <span>+ Add a section</span>
-          <select
+          {/* This week's recap, then next week's previews — each under its own heading. */}
+          <Select<RecapSectionKey | "">
+            aria-label="Add a section"
             value=""
-            onChange={(e) => {
-              if (e.target.value) onAddSection(e.target.value as RecapSectionKey);
+            onChange={(k) => {
+              if (k) onAddSection(k);
             }}
-          >
-            <option value="">Choose…</option>
-            {/* This week's recap, then next week's previews — each under its own heading. */}
-            {[
-              { label: "This week's recap", keys: missing.filter((k) => !isUpcomingSection(k)) },
-              { label: `Upcoming week ${model.upcomingWeek}`, keys: missing.filter((k) => isUpcomingSection(k)) },
-            ].map((group) =>
-              group.keys.length > 0 ? (
-                <optgroup key={group.label} label={group.label}>
-                  {group.keys.map((k) => (
-                    <option key={k} value={k}>
-                      {sectionName(k, model).emoji} {sectionName(k, model).label}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null
-            )}
-          </select>
+            options={[
+              { value: "" as const, label: "Choose…" },
+              ...[
+                { label: "This week's recap", keys: missing.filter((k) => !isUpcomingSection(k)) },
+                { label: `Upcoming week ${model.upcomingWeek}`, keys: missing.filter((k) => isUpcomingSection(k)) },
+              ].flatMap((group) => group.keys.map((k) => ({ value: k, label: `${sectionName(k, model).emoji} ${sectionName(k, model).label}`, group: group.label }))),
+            ]}
+            align="end"
+            className="rn-add-pick"
+          />
         </label>
       ) : null}
     </div>

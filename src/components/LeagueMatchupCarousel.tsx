@@ -16,6 +16,7 @@ import { getHomeView, saveHomeView } from "@/lib/localStore";
 import { ResolvedPlayer } from "@/lib/players";
 import { LineupNumbers, PlayerCareer } from "@/components/PlayerCareer";
 import type { CareerStage } from "@/components/FloorCareer";
+import { Select } from "@/components/ui/Dropdown";
 
 /**
  * How a starter's points read, by player id: "pre" before they've played (a dash), "good" on pace for
@@ -419,20 +420,17 @@ export function Bench({ bench }: { bench: ResolvedSlot[] }) {
     <div className="flex flex-col gap-2.5 border-t border-border pt-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted sm:text-[0.6875rem]">Bench</p>
-        <label className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted sm:text-[0.6875rem]">
+        <span className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted sm:text-[0.6875rem]">
           Sort
-          <select
+          <Select
+            aria-label="Sort the bench"
             value={sort.id}
-            onChange={(e) => pick(e.target.value)}
+            onChange={pick}
+            options={BENCH_SORTS.map((s) => ({ value: s.id, label: s.label(dynasty) }))}
+            align="end"
             className="border border-ink-primary bg-page px-1 py-px font-bold uppercase text-ink-primary"
-          >
-            {BENCH_SORTS.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label(dynasty)}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        </span>
       </div>
       {positions.map((position, row) => {
         const players = bench.filter((s) => s.player!.position === position).sort((a, b) => keyOf(b) - keyOf(a));

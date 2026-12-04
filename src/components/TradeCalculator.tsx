@@ -1,8 +1,9 @@
 "use client";
 
 import { PickFaceIcon } from "@/components/ui/Icon";
-import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { TradeCalcFloorContext } from "@/components/FloorTradeCalc";
+import { FloatingList, FloatingOption, Select, type SelectOption } from "@/components/ui/Dropdown";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { TradeMonitor } from "@/hooks/useTradeMonitor";
 import { ordinal } from "@/lib/format";
@@ -22,23 +23,19 @@ interface Piece {
 }
 
 const grade = (value: number) => shownGrade(valueGrade(value));
-/** The least a search's list is ever given to show its names in, however little room's left under it (px). */
-const LEAST_LIST_PX = 120;
 
 /**
  * Finding a piece to add by its name: typed, every match offered under it as it's typed (names starting with it first,
  * then any with it in them), the first taken with Enter. Focused before anything's typed, every one there is to add,
- * most valuable first. As many shown at once as there's room for under it, down to the bottom of the column it's in
- * (or the screen), the rest scrolled to.
+ * most valuable first. Offered as every dropdown's options are (see FloatingList), as many at once as there's room for
+ * under it, the rest scrolled to.
  */
 function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onAdd: (id: string) => void }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(0);
   const listId = useId();
-  const box = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const [room, setRoom] = useState(LEAST_LIST_PX);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   const offered = useMemo(() => {
     const typed = text.trim().toLowerCase();
     if (!typed) return pool;
@@ -47,32 +44,10 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
     const within = pool.filter((p) => !starts.includes(p) && words(p).includes(typed));
     return [...starts, ...within];
   }, [pool, text]);
-  // Open, as much room as there is under it: down to the bottom of the column it's in, or the screen's.
-  useLayoutEffect(() => {
-    if (!open || !box.current) return;
-    const el = box.current;
-    const measure = () => {
-      const column = el.closest("[data-scroll-list]")?.getBoundingClientRect();
-      const bottom = Math.min(window.innerHeight, column?.bottom ?? Infinity);
-      setRoom(Math.max(LEAST_LIST_PX, bottom - el.getBoundingClientRect().bottom - 8));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [open]);
   // The one lit from the keyboard kept in sight as it moves down the list.
   useEffect(() => {
-    list.current?.children[lit]?.scrollIntoView({ block: "nearest" });
-  }, [lit]);
-  // A tap anywhere else puts the list away.
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
+    if (open) document.getElementById(listId)?.children[lit]?.scrollIntoView({ block: "nearest" });
+  }, [lit, open, listId]);
   const add = (piece: Piece | undefined) => {
     if (!piece) return;
     onAdd(piece.id);
@@ -82,7 +57,7 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
     setOpen(false);
   };
   return (
-    <div ref={box} className="relative">
+    <div ref={setBox} className="relative">
       <input
         type="search"
         value={text}
@@ -108,25 +83,26 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
         aria-autocomplete="list"
         className="w-full min-w-0 border-b border-border bg-transparent py-1 text-xs text-ink-primary outline-none placeholder:text-ink-muted focus:border-ink-primary"
       />
-      {open && offered.length > 0 ? (
-        <ul ref={list} id={listId} role="listbox" className="absolute inset-x-0 top-full z-30 mt-0.5 overflow-y-auto overscroll-contain border border-border bg-page shadow-lg" style={{ maxHeight: room }}>
-          {offered.map((p, i) => (
-            <li key={p.id} role="option" aria-selected={i === lit}>
-              <button
-                type="button"
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={() => add(p)}
-                onPointerEnter={() => setLit(i)}
-                className={`flex w-full items-center gap-1.5 px-1.5 py-1 text-left text-xs ${i === lit ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : "text-ink-primary"}`}
-              >
-                <span className="min-w-0 flex-1 truncate font-bold">{p.label}</span>
-                {p.player ? <span className={`shrink-0 text-[0.625rem] font-semibold uppercase ${i === lit ? "" : (POSITION_TEXT_COLOR[p.position] ?? "text-ink-muted")}`}>{p.position}</span> : null}
-                <span className="shrink-0 tabular-nums">{p.value != null ? grade(p.value) : "–"}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <FloatingList anchor={box} open={open && offered.length > 0} onClose={() => setOpen(false)} id={listId} label={label} takeFocus={false} maxHeight={480}>
+        {offered.map((p, i) => (
+          <FloatingOption
+            key={p.id}
+            lit={i === lit}
+            keepFocus
+            onSelect={() => add(p)}
+            onPointerEnter={() => setLit(i)}
+            note={
+              <span className="flex items-center gap-1.5">
+                {p.player ? <span className={`text-[0.625rem] font-semibold uppercase ${i === lit ? "" : (POSITION_TEXT_COLOR[p.position] ?? "text-ink-muted")}`}>{p.position}</span> : null}
+                <span className="tabular-nums">{p.value != null ? grade(p.value) : "–"}</span>
+              </span>
+            }
+            className="font-bold"
+          >
+            {p.label}
+          </FloatingOption>
+        ))}
+      </FloatingList>
     </div>
   );
 }
@@ -149,7 +125,7 @@ function TeamCircle({
   shown: { name: string; logo: string | null } | null;
   value: number | null;
   onPick: (rosterId: number | null) => void;
-  options: React.ReactNode;
+  options: SelectOption<number>[];
   /** What "no team picked" reads as in the list. */
   blank: string;
   /** Taking the side out of the trade (with three sides or more). */
@@ -178,15 +154,15 @@ function TeamCircle({
           )}
         </span>
         {/* The league's teams, opened by a tap anywhere on the circle. */}
-        <select
+        <Select<number | "">
           aria-label={label}
           value={value ?? ""}
-          onChange={(e) => onPick(e.target.value === "" ? null : Number(e.target.value))}
+          options={[{ value: "", label: blank }, ...options]}
+          onChange={(v) => onPick(v === "" ? null : v)}
+          align="center"
+          chevron={false}
           className="absolute inset-0 cursor-pointer rounded-full opacity-0"
-        >
-          <option value="">{blank}</option>
-          {options}
-        </select>
+        />
         {onRemove ? (
           <button
             type="button"
@@ -269,18 +245,14 @@ function Side({
                 {dest ? (
                   <label className="flex min-w-0 items-baseline gap-1 text-[0.625rem] uppercase text-ink-muted">
                     <span aria-hidden>→</span>
-                    <select
+                    <Select
                       value={dest.to}
-                      onChange={(e) => dest.onMove(Number(e.target.value))}
+                      options={dest.options.map((o) => ({ value: o.key, label: o.name }))}
+                      onChange={dest.onMove}
                       aria-label={`Where ${p.label} goes`}
+                      chevron={false}
                       className="min-w-0 truncate bg-transparent font-bold uppercase text-ink-secondary outline-none hover:text-ink-primary"
-                    >
-                      {dest.options.map((o) => (
-                        <option key={o.key} value={o.key}>
-                          {o.name}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </label>
                 ) : null}
               </span>
@@ -477,11 +449,7 @@ export function TradeCalculator({
   const winner = verdict.margin > 0 ? leftName : rightName;
   const pickedElsewhere = (i: number) => new Set(sides.filter((_, j) => j !== i).map((s) => s.team));
   const teamOptions = (i: number) =>
-    monitor.teams.map((t) => (
-      <option key={t.rosterId} value={t.rosterId} disabled={pickedElsewhere(i).has(t.rosterId)}>
-        {t.mine ? `${t.name} (you)` : t.name}
-      </option>
-    ));
+    monitor.teams.map((t) => ({ value: t.rosterId, label: t.mine ? `${t.name} (you)` : t.name, disabled: pickedElsewhere(i).has(t.rosterId) }));
   const youWord = (name: string, verb: string) => (name === "You" ? verb : `${verb}s`);
 
   return (

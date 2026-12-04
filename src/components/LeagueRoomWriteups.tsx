@@ -3,7 +3,7 @@
 import { useIsNativeApp } from "@/lib/native";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, CopyIcon, UploadIcon } from "@/components/ui/Icon";
+import { CheckIcon, ChevronLeftIcon, CopyIcon, UploadIcon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
 import { CloseButton } from "@/components/LeagueRoomFloor";
 import { recapDisplayFont } from "@/lib/fonts";
@@ -15,6 +15,7 @@ import { useRecapWriteup } from "@/app/(chrome)/recap/useRecapWriteup";
 import { RecapEditor } from "@/app/(chrome)/recap/RecapEditor";
 import { RecapContents } from "@/app/(chrome)/recap/RecapContents";
 import { FloorFolder, FloorFolders } from "@/components/FloorFolders";
+import { Select } from "@/components/ui/Dropdown";
 
 /** The weeks there's a write-up for to pick from (the preseason's, 0, and the NFL's 18 — more if the league runs on). */
 const RECAP_WEEKS = 18;
@@ -222,21 +223,13 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
             <h2 className="text-xs font-bold uppercase tracking-wide text-ink-primary">Write-ups</h2>
             {/* Which week's write-up — its own, apart from the week shown above. */}
             {week !== null ? (
-              <label className="relative ml-1 flex items-center">
-                <span className="sr-only">Week written up</span>
-                <select
-                  value={week}
-                  onChange={(e) => setPicked(Number(e.target.value))}
-                  className="cursor-pointer appearance-none border border-ink-primary bg-transparent py-0.5 pl-1.5 pr-5 text-xs font-bold uppercase tracking-wide text-ink-primary outline-none"
-                >
-                  {Array.from({ length: Math.max(RECAP_WEEKS, week) + 1 }, (_, w) => (
-                    <option key={w} value={w} className="bg-page text-ink-primary">
-                      {w === 0 ? "Preseason" : `Week ${w}`}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDownIcon width={12} height={12} className="pointer-events-none absolute right-1 text-ink-primary" aria-hidden />
-              </label>
+              <Select
+                aria-label="Week written up"
+                value={week}
+                onChange={setPicked}
+                options={Array.from({ length: Math.max(RECAP_WEEKS, week) + 1 }, (_, w) => ({ value: w, label: w === 0 ? "Preseason" : `Week ${w}` }))}
+                className="ml-1 cursor-pointer border border-ink-primary bg-transparent py-0.5 pl-1.5 pr-1 text-xs font-bold uppercase tracking-wide text-ink-primary outline-none"
+              />
             ) : null}
             <span className="ml-auto text-[0.625rem] text-ink-muted">
               {actions.lastSavedAt ? `Saved ${new Date(actions.lastSavedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ready ? "Not saved yet" : ""}

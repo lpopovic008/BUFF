@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDownIcon } from "@/components/ui/Icon";
+import { FloatingList, FloatingOption } from "@/components/ui/Dropdown";
 import { useSwipePager } from "@/hooks/useSwipePager";
 import { setHeaderBare, useBackStep, useClaimHeaderCenter, useHeaderCenterSlot, useHeaderSlot } from "@/lib/header-slot";
 
@@ -119,29 +120,16 @@ export function RoomLeagueList({
 
 /**
  * The league picked, as a header: its logo and name against the left edge, a chevron at the right — tapped, every
- * league to pick from dropped down under it (see RoomLeagueList), put away again by a pick, a tap anywhere else, or
+ * league to pick from dropped down under it (see FloatingList), put away again by a pick, a tap anywhere else, or
  * Escape.
  */
 export function LeagueDropdown({ leagues, selectedId, onSelect, label }: { leagues: RoomLeague[]; selectedId: string | null; onSelect: (leagueId: string) => void; label: string }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", key);
-    };
-  }, [open]);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   const picked = leagues.find((l) => l.leagueId === selectedId) ?? leagues[0];
   if (!picked) return null;
   return (
-    <div ref={box} className="relative">
+    <div ref={setBox} className="relative">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -155,20 +143,20 @@ export function LeagueDropdown({ leagues, selectedId, onSelect, label }: { leagu
         </span>
         <ChevronDownIcon width={14} height={14} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-      {open ? (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 border border-border bg-page p-1 shadow-lg">
-          <RoomLeagueList
-            leagues={leagues}
-            selectedId={picked.leagueId}
-            onSelect={(id) => {
-              onSelect(id);
+      <FloatingList anchor={box} open={open} onClose={() => setOpen(false)} label={label}>
+        {leagues.map((league) => (
+          <FloatingOption
+            key={league.leagueId}
+            selected={league.leagueId === picked.leagueId}
+            onSelect={() => {
+              onSelect(league.leagueId);
               setOpen(false);
             }}
-            label={label}
-            zoomed={false}
-          />
-        </div>
-      ) : null}
+          >
+            <LeagueTitle league={league} start />
+          </FloatingOption>
+        ))}
+      </FloatingList>
     </div>
   );
 }
@@ -176,7 +164,7 @@ export function LeagueDropdown({ leagues, selectedId, onSelect, label }: { leagu
 /**
  * On a phone, the league you're looking at in the middle of the page header (see header-slot.ts): its name, centred —
  * swiped sideways to the next league (or back) along with its lineups under it (see useSwipePager: `bar` is swiped,
- * `track` slides), or tapped to drop down every league to pick from, right across the screen under the header.
+ * `track` slides), or tapped to drop down every league to pick from under it.
  * In the middle of the header from tablet width up (`center`): a size smaller, and as wide as the league's whole name
  * (as far as the header has room for it), not cut off.
  */
@@ -195,20 +183,10 @@ export function LeagueSwitcher({
   track: (el: HTMLDivElement | null) => void;
   center?: boolean;
 }) {
-  const own = useRef<HTMLElement | null>(null);
+  const [own, setOwn] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   // Dropped down, a back button's one step back puts it away.
   useBackStep(open, () => setOpen(false));
-
-  // A tap anywhere else puts the list away.
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!own.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("pointerdown", away);
-    return () => window.removeEventListener("pointerdown", away);
-  }, [open]);
 
   if (leagues.length === 0) return null;
   const chevron = <ChevronDownIcon width={16} height={16} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />;
@@ -216,7 +194,7 @@ export function LeagueSwitcher({
   return (
     <nav
       ref={(el) => {
-        own.current = el;
+        setOwn(el);
         bar(el);
       }}
       aria-label="Your leagues"
@@ -245,31 +223,21 @@ export function LeagueSwitcher({
           ))}
         </div>
       </div>
-      {/* Every league, to pick one from — under the header, right across it (its row is what it's placed against). */}
-      {open ? (
-        <ul className="absolute inset-x-0 top-full max-h-[50svh] overflow-y-auto bg-page">
-          {leagues.map((league) => {
-            const on = league.leagueId === selectedId;
-            return (
-              <li key={league.leagueId}>
-                <button
-                  type="button"
-                  aria-current={on || undefined}
-                  onClick={() => {
-                    setOpen(false);
-                    onSelect(league.leagueId);
-                  }}
-                  className={`w-full px-4 py-2.5 transition-colors ${
-                    on ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : "text-ink-secondary active:text-ink-primary"
-                  }`}
-                >
-                  <LeagueTitle league={league} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {/* Every league, to pick one from, floating under the header's middle (see FloatingList). */}
+      <FloatingList anchor={own} open={open} onClose={() => setOpen(false)} align="center" label="Your leagues">
+        {leagues.map((league) => (
+          <FloatingOption
+            key={league.leagueId}
+            selected={league.leagueId === selectedId}
+            onSelect={() => {
+              setOpen(false);
+              onSelect(league.leagueId);
+            }}
+          >
+            <LeagueTitle league={league} />
+          </FloatingOption>
+        ))}
+      </FloatingList>
     </nav>
   );
 }

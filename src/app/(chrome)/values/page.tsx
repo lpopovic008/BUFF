@@ -23,6 +23,7 @@ import { getNFLState } from "@/lib/sleeper";
 import { formatStat, loadSeasonStats, offeredMetrics, passesStatFilter, SeasonStats, StatFilter, StatMetric } from "@/lib/season-stats";
 import { MonitorPlayer, Reason } from "@/lib/trade-monitor";
 import { useProMember } from "@/lib/billing";
+import { Select } from "@/components/ui/Dropdown";
 
 const snapshot = rawSnapshot as unknown as PlayerValuesSnapshot;
 
@@ -87,17 +88,7 @@ function StatFilters({
   onFilters: (next: StatFilter[]) => void;
 }) {
   const groups = [...new Set(metrics.map((m) => m.group))];
-  const options = groups.map((g) => (
-    <optgroup key={g} label={g}>
-      {metrics
-        .filter((m) => m.group === g)
-        .map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.label}
-          </option>
-        ))}
-    </optgroup>
-  ));
+  const options = groups.flatMap((g) => metrics.filter((m) => m.group === g).map((m) => ({ value: m.id, label: m.label, group: g })));
   const change = (i: number, next: Partial<StatFilter>) => onFilters(filters.map((f, k) => (k === i ? { ...f, ...next } : f)));
   return (
     <section className="flex flex-col gap-2">
@@ -110,16 +101,17 @@ function StatFilters({
         <>
           <label className="flex items-center gap-2 text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted">
             Sort by
-            <select value={sortBy ?? ""} onChange={(e) => onSort(e.target.value || null)} className={`${FIELD} flex-1 font-bold text-ink-primary`}>
-              <option value="">Value</option>
-              {options}
-            </select>
+            <Select
+              aria-label="Sort by"
+              value={sortBy ?? ""}
+              onChange={(v) => onSort(v || null)}
+              options={[{ value: "", label: "Value" }, ...options]}
+              className={`${FIELD} flex-1 font-bold text-ink-primary`}
+            />
           </label>
           {filters.map((f, i) => (
             <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem_auto] items-center gap-1.5">
-              <select value={f.metric} onChange={(e) => change(i, { metric: e.target.value })} aria-label="Stat" className={`${FIELD} font-bold`}>
-                {options}
-              </select>
+              <Select value={f.metric} onChange={(metric) => change(i, { metric })} options={options} aria-label="Stat" className={`${FIELD} font-bold`} />
               <button
                 type="button"
                 onClick={() => change(i, { at: f.at === "least" ? "most" : "least" })}

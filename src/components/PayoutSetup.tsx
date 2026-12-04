@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/Card";
+import { Select } from "@/components/ui/Dropdown";
 import {
   AmountKind,
   AWARDS,
@@ -312,69 +313,49 @@ function RuleEditor({
                   className="w-20"
                 />
               ) : null}
-              <select
+              <Select<AmountKind>
                 aria-label="Amount type"
                 value={rule.amountKind}
-                onChange={(e) =>
-                  set({ amountKind: e.target.value as AmountKind })
-                }
+                onChange={(amountKind) => set({ amountKind })}
+                options={[
+                  { value: "dollars", label: "dollars" },
+                  { value: "percent", label: "% of the pot" },
+                  { value: "remainder", label: "the rest of the pot" },
+                ]}
                 className={FIELD}
-              >
-                <option value="dollars">dollars</option>
-                <option value="percent">% of the pot</option>
-                <option value="remainder">the rest of the pot</option>
-              </select>
+              />
             </span>
           </label>
 
           <label className="flex min-w-0 flex-col gap-1">
             <span className={LABEL}>Paid to</span>
-            <select
+            <Select<AwardKind>
               aria-label="Paid to"
               value={rule.award}
-              onChange={(e) => setAward(e.target.value as AwardKind)}
+              onChange={setAward}
+              options={[
+                ...AWARDS.filter((a) => a.timing === "weekly").map((a) => ({ value: a.kind, label: a.label, group: "Each week" })),
+                ...AWARDS.filter((a) => a.timing === "season").map((a) => ({ value: a.kind, label: a.label, group: "End of season" })),
+              ]}
               className={`${FIELD} max-w-full`}
-            >
-              <optgroup label="Each week">
-                {AWARDS.filter((a) => a.timing === "weekly").map((a) => (
-                  <option key={a.kind} value={a.kind}>
-                    {a.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="End of season">
-                {AWARDS.filter((a) => a.timing === "season").map((a) => (
-                  <option key={a.kind} value={a.kind}>
-                    {a.label}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+            />
           </label>
 
           {info.ranked ? (
             <label className="flex flex-col gap-1">
               <span className={LABEL}>Which</span>
               <span className="flex items-center gap-1">
-                <select
+                <Select<RankSpec["mode"]>
                   aria-label="Which places"
                   value={rule.rank.mode}
-                  onChange={(e) =>
-                    set({
-                      rank: {
-                        ...rule.rank,
-                        mode: e.target.value as RankSpec["mode"],
-                      },
-                    })
-                  }
+                  onChange={(mode) => set({ rank: { ...rule.rank, mode } })}
+                  options={[
+                    { value: "place", label: "only place" },
+                    { value: "top", label: "the top" },
+                    ...(info.modes.includes("bottom") ? [{ value: "bottom" as const, label: "the bottom" }] : []),
+                  ]}
                   className={FIELD}
-                >
-                  <option value="place">only place</option>
-                  <option value="top">the top</option>
-                  {info.modes.includes("bottom") ? (
-                    <option value="bottom">the bottom</option>
-                  ) : null}
-                </select>
+                />
                 <NumberField
                   label="Place or count"
                   value={rule.rank.n}
@@ -433,17 +414,16 @@ function RuleEditor({
           {canTie(rule) ? (
             <label className="flex flex-col gap-1">
               <span className={LABEL}>Ties</span>
-              <select
+              <Select<PayoutRule["ties"]>
                 aria-label="Ties"
                 value={rule.ties}
-                onChange={(e) =>
-                  set({ ties: e.target.value as PayoutRule["ties"] })
-                }
+                onChange={(ties) => set({ ties })}
+                options={[
+                  { value: "split", label: "split the money" },
+                  { value: "each", label: "each get it all" },
+                ]}
                 className={FIELD}
-              >
-                <option value="split">split the money</option>
-                <option value="each">each get it all</option>
-              </select>
+              />
             </label>
           ) : null}
 

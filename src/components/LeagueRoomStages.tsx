@@ -24,6 +24,7 @@ import { useBackStep } from "@/lib/header-slot";
 import { statTier } from "@/lib/stat-tiers";
 import type { ResolvedSlot } from "@/hooks/useLeagueMatchupCarousel";
 import { getTeamSeason, type NFLGame, type TeamSeason } from "@/lib/nfl-schedule";
+import { Select } from "@/components/ui/Dropdown";
 
 /** How long a stage takes to come in, or go (ms) — as the room's panels rise. */
 export const STAGE_MS = 450;
@@ -1012,21 +1013,16 @@ export function RoomBench({
         className={`fixed z-[7] transition-opacity ease-out ${stage.up ? "opacity-100" : "pointer-events-none opacity-0"}`}
         style={{ top: floor.bottom - 32, left: floor.left, width: Math.min(floor.width, 288), transitionDuration: `${STAGE_MS}ms` }}
       >
-        <select
+        <Select
           aria-label="Your bench player shown"
           value={slot.player!.playerId}
-          onChange={(e) => setPickedId(e.target.value)}
-          className="h-8 w-full border border-border bg-page px-2 text-xs font-bold text-ink-primary"
-        >
-          {list.entries.map(({ id, note }) => {
+          onChange={setPickedId}
+          options={list.entries.flatMap(({ id, note }) => {
             const p = byId.get(id)?.player;
-            return p ? (
-              <option key={id} value={id}>
-                {`${p.position} ${p.name}${note ? ` · ${note}` : ""}`}
-              </option>
-            ) : null;
+            return p ? [{ value: id, label: `${p.position} ${p.name}${note ? ` · ${note}` : ""}` }] : [];
           })}
-        </select>
+          className="h-8 w-full border border-border bg-page px-2 text-xs font-bold text-ink-primary"
+        />
       </div>
     </>
   );

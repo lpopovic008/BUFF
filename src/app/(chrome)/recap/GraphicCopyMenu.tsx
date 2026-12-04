@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, ImageIcon } from "@/components/ui/Icon";
 import { useProAccess } from "@/lib/billing";
 import { ProBadge } from "@/components/ProBadge";
+import { FloatingHeading, FloatingList, FloatingOption } from "@/components/ui/Dropdown";
 
 type GraphicStatus = "idle" | "copying" | "copied" | "error";
 type SplitStatus = "idle" | "generating" | "copied" | "needs-parts" | "error";
@@ -52,23 +53,7 @@ export function GraphicCopyMenu({
   const { pro } = useProAccess();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(e: PointerEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
 
   // A one-shot copy (the whole graphic, or every split image at once)
   // closes the menu right away — there's nothing left to do here. The
@@ -101,7 +86,7 @@ export function GraphicCopyMenu({
           : "Copy graphic";
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="relative" ref={setRoot}>
       <button
         type="button"
         aria-label={triggerLabel}
@@ -117,62 +102,49 @@ export function GraphicCopyMenu({
         {triggerCopied ? <CheckIcon className={small ? "h-3.5 w-3.5" : "h-4 w-4"} /> : <ImageIcon className={small ? "h-3.5 w-3.5" : "h-4 w-4"} />}
       </button>
 
-      {open ? (
-        <div role="menu" className="absolute right-0 top-full z-20 mt-2 w-64 border border-border bg-surface-raised shadow-lg">
-          {splitStatus !== "needs-parts" ? (
-            <div className="flex flex-col p-1">
-              <button
-                type="button"
+      {/* Its choices floating under it, as every dropdown's are (see FloatingList). */}
+      <FloatingList anchor={root} open={open} onClose={() => setOpen(false)} align="end" role="menu" label="Copy graphic">
+        {splitStatus !== "needs-parts" ? (
+          <>
+            <FloatingOption
+              role="menuitem"
+              disabled={busy}
+              onSelect={onCopyFull}
+              note={graphicStatus === "copying" ? <span className="text-ink-muted">Rendering…</span> : null}
+              className="min-w-56"
+            >
+              Full graphic
+            </FloatingOption>
+            <FloatingOption
+              role="menuitem"
+              disabled={busy}
+              // Commish Pro's (see pro.ts): without it, to where to subscribe.
+              onSelect={pro ? onCopySplit : () => router.push("/settings#pro")}
+              note={splitStatus === "generating" ? <span className="text-ink-muted">Rendering…</span> : pro ? null : <ProBadge />}
+              className="min-w-56"
+            >
+              Split for group chats
+            </FloatingOption>
+          </>
+        ) : (
+          <>
+            <FloatingHeading>Copy and paste one at a time.</FloatingHeading>
+            {Array.from({ length: splitPartCount }).map((_, i) => (
+              <FloatingOption
+                key={i}
                 role="menuitem"
-                disabled={busy}
-                onClick={onCopyFull}
-                className="flex items-center justify-between px-3 py-2 text-left text-sm text-ink-primary transition-colors hover:bg-page disabled:opacity-30"
+                onSelect={() => onCopySplitPart(i)}
+                note={partCopied[i] ? <CheckIcon className="h-4 w-4 text-status-good" /> : null}
+                className="min-w-56"
               >
-                <span>Full graphic</span>
-                {graphicStatus === "copying" ? <span className="text-xs text-ink-muted">Rendering…</span> : null}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={busy}
-                // Commish Pro's (see pro.ts): without it, to where to subscribe.
-                onClick={pro ? onCopySplit : () => router.push("/settings#pro")}
-                className="flex items-center justify-between px-3 py-2 text-left text-sm text-ink-primary transition-colors hover:bg-page disabled:opacity-30"
-              >
-                <span className="flex items-center gap-1.5">
-                  Split for group chats
-                  {pro ? null : <ProBadge />}
-                </span>
-                {splitStatus === "generating" ? <span className="text-xs text-ink-muted">Rendering…</span> : null}
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col p-1">
-              <p className="px-3 pb-1 pt-2 text-xs text-ink-muted">Copy and paste one at a time.</p>
-              {Array.from({ length: splitPartCount }).map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => onCopySplitPart(i)}
-                  className="flex items-center justify-between px-3 py-2 text-left text-sm text-ink-primary transition-colors hover:bg-page"
-                >
-                  <span>
-                    Image {i + 1} of {splitPartCount}
-                  </span>
-                  {partCopied[i] ? <CheckIcon className="h-4 w-4 text-status-good" /> : null}
-                </button>
-              ))}
-            </div>
-          )}
-          {graphicStatus === "error" && graphicError ? (
-            <p className="border-t border-border px-3 py-2 text-xs text-status-critical">{graphicError}</p>
-          ) : null}
-          {splitStatus === "error" && splitError ? (
-            <p className="border-t border-border px-3 py-2 text-xs text-status-critical">{splitError}</p>
-          ) : null}
-        </div>
-      ) : null}
+                Image {i + 1} of {splitPartCount}
+              </FloatingOption>
+            ))}
+          </>
+        )}
+        {graphicStatus === "error" && graphicError ? <FloatingHeading className="normal-case text-status-critical">{graphicError}</FloatingHeading> : null}
+        {splitStatus === "error" && splitError ? <FloatingHeading className="normal-case text-status-critical">{splitError}</FloatingHeading> : null}
+      </FloatingList>
     </div>
   );
 }

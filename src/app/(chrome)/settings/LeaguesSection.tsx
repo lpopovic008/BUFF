@@ -14,6 +14,7 @@ import { forgetKept, relayConfigured } from "@/lib/sites/fetch";
 import { myId } from "@/lib/sites/teams";
 import { yahooClientId, yahooSignInUrl } from "@/lib/sites/yahoo";
 import { DiscoverForm } from "./DiscoverForm";
+import { Select } from "@/components/ui/Dropdown";
 
 const FIELD = "w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary";
 const LINK_BUTTON =
@@ -266,21 +267,16 @@ function TeamPicker({ league, onChange }: { league: TrackedLeague; onChange: () 
   return (
     <label className="flex min-w-0 items-center gap-2">
       <span className="shrink-0">Your team</span>
-      <select
+      <Select
+        aria-label="Your team"
         value={value}
-        onChange={(e) => {
-          setMyTeam(league.leagueId, e.target.value || null);
+        onChange={(v) => {
+          setMyTeam(league.leagueId, v || null);
           onChange();
         }}
+        options={[{ value: "", label: "Pick yours…" }, ...teams.map((t) => ({ value: t.id, label: t.name }))]}
         className="min-w-0 truncate border border-border bg-transparent px-2 py-1 text-xs font-bold text-ink-primary outline-none focus:border-ink-primary"
-      >
-        <option value="">Pick yours…</option>
-        {teams.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
-      </select>
+      />
     </label>
   );
 }
