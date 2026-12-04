@@ -246,10 +246,12 @@ export function playSound(cue: Cue, { dir = 1, pitch }: { dir?: number; pitch?: 
       break;
     }
     case "press": {
-      // A button: a soft, low thock under a crisp click — the click climbing with quick presses.
-      const p = climb(now) * drift();
-      tone(c, t, { type: "sine", from: 260 * drift(), to: 120, peak: 0.32, decay: 0.07 });
-      click(c, t + 0.002, p, 0.11);
+      // A button: a soft, round pop — a cork, a bubble — its note springing up and settling, a breath of air at its
+      // start. The same note every time (a touch of drift aside): it doesn't climb, however quickly they come.
+      const f = 330 * drift(25);
+      tone(c, t, { type: "sine", from: f, to: f * 2.1, peak: 0.4, attack: 0.004, decay: 0.022 });
+      tone(c, t + 0.022, { type: "sine", from: f * 2.1, to: f * 1.6, peak: 0.26, attack: 0.003, decay: 0.06 });
+      hiss(c, t, { type: "bandpass", from: 1400, q: 1.2, peak: 0.03, decay: 0.012 });
       break;
     }
     case "toggleOn":
