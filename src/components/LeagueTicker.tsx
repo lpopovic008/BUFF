@@ -180,11 +180,21 @@ export interface MatchupRowTeam {
  */
 function TickerTeamRow({ team, fitWidth, dense, small }: { team: MatchupRowTeam; fitWidth: boolean; dense: boolean; small: boolean }) {
   // With a line under it, set tight, so the two read as one.
-  const row = <TeamLine team={team} fitWidth={fitWidth} dense={dense || !!team.below} small={small} />;
+  const row = <TeamLine team={team} fitWidth={fitWidth} dense={dense || !!team.below} small={small} bigRank={!!team.below} />;
   if (!team.below) return row;
   // Its line under it, past the place's column, so it starts where the name does — close under it.
   return (
-    <div>
+    <div className="relative">
+      {/* Its place, big and bold: from halfway down its name's line to halfway down the line under it, in the place's
+          column (and the room to its left) — nothing else moved for it. */}
+      {team.standing?.rank != null ? (
+        <span aria-hidden className={`absolute inset-y-0 left-0 flex w-[2ch] items-center justify-end ${small ? "text-[0.6875rem]" : "text-xs"}`}>
+          {/* (Nudged down a little: a numeral sits above the middle of its line, over the room for descenders.) */}
+          <span className={`${small ? "text-[1.125rem]" : "text-xl"} translate-y-[0.1em] font-bold leading-none tabular-nums ${team.winning ? "" : "text-accent"}`}>
+            {team.standing.rank}
+          </span>
+        </span>
+      ) : null}
       {row}
       <div className="flex items-baseline gap-1.5 leading-none">
         <span aria-hidden className={`w-[2ch] shrink-0 ${small ? "text-[0.6875rem]" : "text-xs"}`} />
@@ -195,7 +205,20 @@ function TickerTeamRow({ team, fitWidth, dense, small }: { team: MatchupRowTeam;
 }
 
 /** `small`: its name (in bold) and score in the League page's lineups' size, the rest a step under it. */
-function TeamLine({ team, fitWidth, dense, small = false }: { team: MatchupRowTeam; fitWidth: boolean; dense: boolean; small?: boolean }) {
+function TeamLine({
+  team,
+  fitWidth,
+  dense,
+  small = false,
+  bigRank = false,
+}: {
+  team: MatchupRowTeam;
+  fitWidth: boolean;
+  dense: boolean;
+  small?: boolean;
+  /** Its place drawn big over its two lines instead (see TickerTeamRow): its column here kept, empty. */
+  bigRank?: boolean;
+}) {
   const { name, points, standing, mine = false, winning = false } = team;
   const [minor, main, score] = small ? ["text-[0.6875rem]", "text-[0.8125rem]", "text-[0.8125rem]"] : ["text-xs", "text-sm", "text-base"];
   const { rank, record, streak } = standing ?? {};
@@ -209,8 +232,11 @@ function TeamLine({ team, fitWidth, dense, small = false }: { team: MatchupRowTe
       }`}
     >
       <div className={`flex items-center gap-1.5 whitespace-nowrap ${fitWidth ? "min-w-0" : ""}`}>
-        {/* The place as a bare number in a fixed two digits, right-aligned, so every team name starts at the same x. */}
-        <span className={`w-[2ch] shrink-0 text-right ${minor} font-medium tabular-nums ${winning ? "" : "text-accent"}`}>{rank ?? ""}</span>
+        {/* The place as a bare number in a fixed two digits, right-aligned, so every team name starts at the same x — on
+            the ticker (dense) a touch bigger than its column's size, the column kept as it was. */}
+        <span className={`w-[2ch] shrink-0 text-right ${minor} font-medium tabular-nums ${winning ? "" : "text-accent"} ${bigRank ? "invisible" : ""}`}>
+          {dense && !small && !bigRank ? <span className="text-sm leading-none">{rank ?? ""}</span> : (rank ?? "")}
+        </span>
         <span
           className={`${main} ${fitWidth ? "min-w-0 truncate" : ""} ${
             winning ? "font-bold" : small ? "font-bold text-ink-primary" : mine && HIGHLIGHT_MINE ? MY_TEAM_NAME_CLASS : "font-medium text-ink-primary"
