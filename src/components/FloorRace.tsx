@@ -9,6 +9,8 @@ import { useProMember } from "@/lib/billing";
 export interface FloorRunner {
   key: string;
   points: number;
+  /** Its projected total for the week (see liveProjection) — none until the projections load. */
+  projected?: number | null;
   /** Read out for it, as a button. */
   label: string;
   /** Its logo — its initial, with none. */
@@ -26,9 +28,11 @@ const FULL_RACE_POINTS = 150;
 const MOVE_MS = 900;
 /** How wide a team's line is on the floor (floor px) — wider toward you, as anything on the floor is. */
 const LINE_FLOOR_PX = 2.4;
+/** How strongly a line's still-to-come part is drawn, on toward its projected total ahead of its logo. */
+const AHEAD_OPACITY = 0.35;
 
-/** Each team's points as shown: eased to its score as that changes, from nothing at first (the race run in). */
-function useEasedPoints(runners: FloorRunner[]): Map<string, number> {
+/** Each team's points (or projected total) as shown: eased to it as it changes, from nothing at first (the race run in). */
+function useEasedPoints(runners: { key: string; points: number }[]): Map<string, number> {
   const [shown, setShown] = useState<Map<string, number>>(() => new Map());
   const now = useRef(shown);
   useEffect(() => {
@@ -88,9 +92,10 @@ function useFloorColor(): string {
 /**
  * Every team's score as a race down the room's floor: each team a lane, its logo starting at the back of the floor (the
  * horizon, where it meets the back wall) and coming toward the front as it scores, a line in its logo's main color —
- * its second, where the main one would be lost on the floor — run along the floor behind it from the horizon to where
- * it's got to — yours, for a Commish Pro member, in the neon's pink, cyan and green instead, pink at the horizon to
- * green at its logo. Lanes in the order given (a matchup's two side by side), laid on the floor in its perspective —
+ * its second, where the main one would be lost on the floor — run along the floor from the horizon to its projected
+ * total for the week: full strength behind its logo (what it's scored), dimmer on ahead of it (what's still to come) —
+ * yours, for a Commish Pro member, in the neon's pink, cyan and green instead, pink at the horizon to green at the
+ * line's end. Lanes in the order given (a matchup's two side by side), laid on the floor in its perspective —
  * closing in toward the back, a logo smaller the further back it is. Each is a button (the arrow keys move along
  * them). `box` is where it's drawn on the screen, in a room `room` big whose horizon is `share` of the way down.
  */
@@ -111,6 +116,7 @@ export function FloorRace({
 }) {
   const id = useId().replace(/:/g, "");
   const shown = useEasedPoints(runners);
+  const shownProjected = useEasedPoints(runners.map((r) => ({ key: r.key, points: r.projected ?? 0 })));
   const colors = useLogoColors(runners.map((r) => r.logo));
   const floorColor = useFloorColor();
   const member = useProMember();
@@ -127,7 +133,7 @@ export function FloorRace({
   const across = (box.left + box.width / 2 - W / 2) / sF;
   const span = (box.width - 2 * rFront) / sF;
   const lane = span / n;
-  const full = Math.max(FULL_RACE_POINTS, ...runners.map((r) => r.points));
+  const full = Math.max(FULL_RACE_POINTS, ...runners.map((r) => Math.max(r.points, r.projected ?? 0)));
   // A floor point on the screen, in the box.
   const at = (a: number, d: number): [number, number] => {
     const [x, y] = floorPoint(a, d, W, H, share);
@@ -138,19 +144,24 @@ export function FloorRace({
   const lanes = runners.map((runner, i) => {
     const a = across - span / 2 + lane * (i + 0.5);
     const p = Math.max(0, shown.get(runner.key) ?? 0);
-    const d = dBack + ((dFront - dBack) * Math.min(p, full)) / full;
+    const depth = (points: number) => dBack + ((dFront - dBack) * Math.min(points, full)) / full;
+    const d = depth(p);
+    // Where its projected total would have it (never short of where it's got to).
+    const dEnd = depth(Math.max(p, shownProjected.get(runner.key) ?? 0));
     const [cx, cy] = at(a, d);
     const r = Math.max(4, (rFront * floorScale(d)) / sF);
     const w = LINE_FLOOR_PX / 2;
     const line = pts([at(a - w, dBack), at(a + w, dBack), at(a + w, d), at(a - w, d)]);
+    const ahead = dEnd > d ? pts([at(a - w, d), at(a + w, d), at(a + w, dEnd), at(a - w, dEnd)]) : null;
     const neon = member && !!runner.mine;
     const color = neon
       ? `url(#${id}-neon-ring)`
       : (runner.logo && colorOnFloor(colors.get(runner.logo) ?? [], floorColor)) || "var(--ink-secondary)";
     const [bx, by] = at(a, dBack);
-    // Its line's own run from the horizon to its logo, for the neon (along the line, not across it).
-    const trail = neon ? { x1: bx, y1: by, x2: cx, y2: cy } : null;
-    return { runner, i, cx, cy, r, line, color, trail };
+    const [ex, ey] = at(a, Math.max(d, dEnd));
+    // Its line's own run from the horizon to its end, for the neon (along the line, not across it).
+    const trail = neon ? { x1: bx, y1: by, x2: ex, y2: ey } : null;
+    return { runner, i, cx, cy, r, line, ahead, color, trail };
   });
   // The back of the floor where they start, across every lane.
   const [startL, startR] = [at(across - span / 2, dBack), at(across + span / 2, dBack)];
@@ -158,7 +169,7 @@ export function FloorRace({
   return (
     <svg className="absolute inset-0 h-full w-full overflow-visible" role="group" aria-label={label}>
       <line x1={startL[0]} y1={startL[1]} x2={startR[0]} y2={startR[1]} stroke="var(--ink-secondary)" strokeOpacity={0.35} strokeWidth={Math.max(0.5, sB / sF)} aria-hidden />
-      {/* The neon (a member's own team): its ring corner to corner, its line horizon to logo. */}
+      {/* The neon (a member's own team): its ring corner to corner, its line horizon to end. */}
       {lanes.some((l) => l.trail) ? (
         <defs>
           <linearGradient id={`${id}-neon-ring`} x1="0" y1="0" x2="1" y2="1">
@@ -177,18 +188,13 @@ export function FloorRace({
           )}
         </defs>
       ) : null}
-      {/* The lines first, every logo over all of them. */}
+      {/* The lines first — what's scored, then dimmer what's still to come — every logo over all of them. */}
       <g aria-hidden>
         {lanes.map((l) => (
-          <polygon
-            key={l.runner.key}
-            points={l.line}
-            fill={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color}
-            stroke="var(--page)"
-            strokeOpacity={0.5}
-            strokeWidth={0.5}
-            strokeLinejoin="round"
-          />
+          <g key={l.runner.key} fill={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color} stroke="var(--page)" strokeOpacity={0.5} strokeWidth={0.5} strokeLinejoin="round">
+            <polygon points={l.line} />
+            {l.ahead ? <polygon points={l.ahead} fillOpacity={AHEAD_OPACITY} /> : null}
+          </g>
         ))}
       </g>
       {lanes.map((l) => (

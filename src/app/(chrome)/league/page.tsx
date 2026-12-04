@@ -97,27 +97,41 @@ function useLeagueRoom(league: RoomLeagueData, week: number | null, userId: stri
       {children}
     </MatchupProviders>
   );
-  return { leagueId, standings, owners, myRosterId, carousel, allTime, providers, weekGames, projectionStats, scoring };
+  return { leagueId, standings, owners, myRosterId, carousel, allTime, providers, weekGames, projectionStats, scoring, projected };
 }
 
 /**
  * Every team in a league's week as a runner in the race down the floor (see FloorRace), its score how far it's got,
- * marked by its team's logo (`teams`) — a matchup's two side by side, so each lane stays put as the scores change —
- * yours (`myRosterId`) marked so, and which matchup each team's in.
+ * marked by its team's logo (`teams`), its projected total (`projected`, by roster) where its line runs on to — a
+ * matchup's two side by side, so each lane stays put as the scores change — yours (`myRosterId`) marked so, and which
+ * matchup each team's in.
  */
-function teamRace(games: ResolvedMatchupGame[], teams: LeagueTeamOption[] | null, myRosterId: number | null): { runners: FloorRunner[]; matchupOf: number[] } {
+function teamRace(
+  games: ResolvedMatchupGame[],
+  teams: LeagueTeamOption[] | null,
+  myRosterId: number | null,
+  projected: Map<number, number> | null | undefined
+): { runners: FloorRunner[]; matchupOf: number[] } {
   const logos = new Map((teams ?? []).map((t) => [t.rosterId, t.avatar]));
   const all = games.flatMap((g) => g.teams.map((t) => ({ team: t, matchupId: g.matchupId })));
   return {
     runners: all.map(({ team }) => ({
       key: String(team.rosterId),
       points: team.points,
-      label: `${team.teamName}: ${team.points.toFixed(2)}`,
+      projected: projected?.get(team.rosterId) ?? null,
+      label: `${team.teamName}: ${team.points.toFixed(2)}${projected?.has(team.rosterId) ? `, projected ${projected.get(team.rosterId)!.toFixed(2)}` : ""}`,
       logo: logos.get(team.rosterId) ?? null,
       mine: team.rosterId === myRosterId,
     })),
     matchupOf: all.map(({ matchupId }) => matchupId),
   };
+}
+
+/** A league's week's matchups as a pane has them (and as they're scored, live), and each team's projected total. */
+interface PaneGames {
+  leagueId: string;
+  games: ResolvedMatchupGame[];
+  projected: Map<number, number> | null;
 }
 
 /** How long the room takes to look from the lineups to a stage on its floor, or back (ms). */
@@ -419,11 +433,14 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   const slot = useHeaderSlot();
   // Every team's score this week as bars on the floor (see teamScoreBars), the first of what's swiped through there.
   const shownLeague = leagues[index].leagueId;
-  const [paneGames, setPaneGames] = useState<{ leagueId: string; games: ResolvedMatchupGame[] } | null>(null);
+  const [paneGames, setPaneGames] = useState<PaneGames | null>(null);
   const leagueTeams = useLeagueTeams(shownLeague);
   const myRosterId = rooms[index].official.standings.find((r) => r.ownerId === userId)?.rosterId ?? null;
   const race = useMemo(
-    () => teamRace(paneGames?.leagueId === shownLeague ? paneGames.games : [], leagueTeams, myRosterId),
+    () =>
+      paneGames?.leagueId === shownLeague
+        ? teamRace(paneGames.games, leagueTeams, myRosterId, paneGames.projected)
+        : teamRace([], leagueTeams, myRosterId, null),
     [paneGames, shownLeague, leagueTeams, myRosterId]
   );
   // The bench's and the score graph's stages: on the back wall where the lineups were (they step aside), and the floor.
@@ -628,12 +645,12 @@ function LeaguePane({
   share: number;
   onBriefEnd?: (y: number) => void;
   /** Told its league's week's matchups as they come in (and as they're scored, live). */
-  onGames?: (games: { leagueId: string; games: ResolvedMatchupGame[] }) => void;
+  onGames?: (games: PaneGames) => void;
 }) {
-  const { leagueId, standings, owners, myRosterId, carousel, allTime, providers } = useLeagueRoom(league, week, userId);
+  const { leagueId, standings, owners, myRosterId, carousel, allTime, providers, projected } = useLeagueRoom(league, week, userId);
   useEffect(() => {
-    if (carousel && carousel.leagueId === leagueId) onGames?.({ leagueId, games: carousel.games });
-  }, [carousel, leagueId, onGames]);
+    if (carousel && carousel.leagueId === leagueId) onGames?.({ leagueId, games: carousel.games, projected });
+  }, [carousel, leagueId, onGames, projected]);
   const [column, setColumn] = useState<HTMLDivElement | null>(null);
   const [briefList, setBriefList] = useState<HTMLDivElement | null>(null);
   useBottom(brief ? briefList : null, onBriefEnd);
@@ -820,15 +837,15 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
         width: (action === "graph" && sideBox ? sideBox.left - PANEL_GAP_PX : room.width - PANEL_GAP_PX) - PANEL_GAP_PX,
       }
     : null;
-  const { leagueId, standings, owners, myRosterId, carousel, allTime, providers } = useLeagueRoom(rooms[index], week, userId);
+  const { leagueId, standings, owners, myRosterId, carousel, allTime, providers, projected } = useLeagueRoom(rooms[index], week, userId);
   // The matchup whose lineups are in the middle: yours, until another's picked — in that league, that week.
   const [picked, setPicked] = useState<{ leagueId: string; week: number | null; id: number } | null>(null);
   // Every team's score this week as a race down the floor, each marked by its logo — tapped, its matchup's lineups shown.
   const leagueTeams = useLeagueTeams(leagueId);
   const race = useMemo(() => {
-    const made = teamRace(carousel?.leagueId === leagueId ? carousel.games : [], leagueTeams, myRosterId);
+    const made = teamRace(carousel?.leagueId === leagueId ? carousel.games : [], leagueTeams, myRosterId, projected);
     return { ...made, runners: made.runners.map((r) => ({ ...r, label: `${r.label} — show its matchup` })) };
-  }, [carousel, leagueId, leagueTeams, myRosterId]);
+  }, [carousel, leagueId, leagueTeams, myRosterId, projected]);
   const games = carousel?.games ?? [];
   const chosen = picked && picked.leagueId === leagueId && picked.week === week ? games.find((g) => g.matchupId === picked.id) : undefined;
   const shownGame = chosen ?? games.find((g) => g.teams.some((t) => t.rosterId === myRosterId)) ?? games[0];

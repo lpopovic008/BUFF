@@ -81,23 +81,22 @@ export function NavBar() {
   // A page's leagues in the middle, from tablet width up (see useClaimHeaderCenter): the week over by your record.
   const centerTaken = useHeaderCenterTaken();
   const router = useRouter();
-  // A Commish Pro member's header: the logo, the week, your record and the page you're on in the neon's colors.
+  // A Commish Pro member's header: the logo and the page you're on in the neon's colors — and on Home, the week.
   const member = useProMember();
 
-  // The week: the header's middle — or (`beside`) by your record on the right, set as it is.
+  // The week: the header's middle — or (`beside`) by your record on the right, as big as it is in the middle.
   const week = (beside: boolean) =>
     phase.loaded && phase.label ? (
       <span className={`flex items-baseline ${beside ? "" : "justify-self-center"}`}>
         {pickable ? (
           <WeekPicker
             {...pickable}
-            neon={member}
-            compact={beside}
+            neon={member && home}
             // The NFL's own label ("Playoffs · Week 15") for the week it's in; else just the week.
             label={pickable.week === phase.week && pickable.week > 0 ? phase.label : weekLabel(pickable.week)}
           />
         ) : (
-          <span className={`font-extrabold uppercase tracking-wide ${beside ? RECORD_TEXT : "text-lg sm:text-3xl"} ${member ? "pro-ink" : "text-ink-primary"}`}>{phase.label}</span>
+          <span className={`text-lg font-extrabold uppercase tracking-wide sm:text-3xl ${member && home ? "pro-ink" : "text-ink-primary"}`}>{phase.label}</span>
         )}
       </span>
     ) : beside ? null : (
@@ -200,7 +199,7 @@ export function NavBar() {
           {/* The week, beside your record, while the middle's a page's leagues. */}
           {centerTaken ? week(true) : null}
           {/* Your record across the leagues you show (those hidden in Settings left out). */}
-          {record ? <span className={`${RECORD_TEXT} ${member ? "pro-ink" : "text-ink-primary"}`}>{record}</span> : null}
+          {record ? <span className={`${RECORD_TEXT} text-ink-primary`}>{record}</span> : null}
           <Link
             href={profile.href}
             aria-label={profile.label}

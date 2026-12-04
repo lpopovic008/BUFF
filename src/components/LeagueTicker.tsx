@@ -204,7 +204,7 @@ function TickerTeamRow({ team, fitWidth, dense, small }: { team: MatchupRowTeam;
   );
 }
 
-/** `small`: its name (in bold) and score in the League page's lineups' size, the rest a step under it. */
+/** `small` (the League page's matchups): its name (in bold), record, streak and score all one size, the lineups' names'. */
 function TeamLine({
   team,
   fitWidth,
@@ -220,8 +220,8 @@ function TeamLine({
   bigRank?: boolean;
 }) {
   const { name, points, standing, mine = false, winning = false } = team;
-  // (Small, the League page's matchups: the name a step over the score, to stand out from what's around it.)
-  const [minor, main, score] = small ? ["text-[0.6875rem]", "text-[0.9375rem]", "text-[0.8125rem]"] : ["text-xs", "text-sm", "text-base"];
+  // (Small, the League page's matchups: its name, record, streak and score all as big as the lineups' names.)
+  const [minor, main, score] = small ? ["text-[0.6875rem]", "text-[0.9375rem]", "text-[0.9375rem]"] : ["text-xs", "text-sm", "text-base"];
   const { rank, record, streak } = standing ?? {};
   // A plain flex row, standing and score pushed apart: it sizes to its own content in every browser, so
   // the box it's in is always wide enough for the name and the score. The winner's whole row — rank
@@ -246,11 +246,11 @@ function TeamLine({
           {name}
         </span>
         {record ? (
-          <span className={`shrink-0 ${minor} tabular-nums ${winning ? "opacity-75" : "text-ink-muted"}`}>
+          <span className={`shrink-0 ${small ? main : minor} tabular-nums ${winning ? "opacity-75" : "text-ink-muted"}`}>
             ({formatRecord(record.wins, record.losses, record.ties)})
           </span>
         ) : null}
-        <StreakBadge streak={streak} onTag={winning} />
+        <StreakBadge streak={streak} onTag={winning} sizeClass={small ? main : undefined} />
       </div>
       {/* Room for a five-digit score ("163.80") at the least, so the scores always line up and always fit. */}
       <span

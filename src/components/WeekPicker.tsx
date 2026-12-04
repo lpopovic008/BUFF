@@ -22,7 +22,6 @@ export function WeekPicker({
   firstWeek = 1,
   onChange,
   neon = false,
-  compact = false,
 }: {
   /** What the button reads, e.g. "Week 5". */
   label: string;
@@ -37,8 +36,6 @@ export function WeekPicker({
   onChange: (week: number) => void;
   /** Its label in the neon's pink, cyan and green (a Commish Pro member's header, see useProMember). */
   neon?: boolean;
-  /** Set as your record beside it is (the header's right, its middle taken by a page's leagues). */
-  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -79,7 +76,7 @@ export function WeekPicker({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         // Underlined, rather than an arrow, to say it opens.
-        className={`font-extrabold uppercase tracking-wide underline decoration-2 underline-offset-[0.2em] ${compact ? "text-sm sm:text-lg" : "text-lg sm:text-3xl sm:decoration-[3px]"} ${neon ? "pro-ink" : "text-ink-primary"}`}
+        className={`text-lg font-extrabold uppercase tracking-wide underline decoration-2 underline-offset-[0.2em] sm:text-3xl sm:decoration-[3px] ${neon ? "pro-ink" : "text-ink-primary"}`}
       >
         {label}
       </button>

@@ -107,15 +107,19 @@ function matchupColor(share: number): string {
   return `color-mix(in oklab, ${MATCHUP_STOPS[i + 1]} ${Math.round((span - i) * 100)}%, ${MATCHUP_STOPS[i]})`;
 }
 
-/** A starter's points in the lineup: a dash before they've played; green on pace, red behind — their projection under them, small. */
+/**
+ * A starter's points in the lineup: a dash before they've played; green on pace, red behind — their projection under
+ * them, small. On the League page (`FullNamesContext`), as big as his name beside them.
+ */
 function SlotPoints({ resolved, align }: { resolved: ResolvedSlot; align: "left" | "right" }) {
+  const full = useContext(FullNamesContext);
   const tone = useContext(LineToneContext).get(resolved.player?.playerId ?? "");
   const projected = useContext(LineNoteContext).get(resolved.player?.playerId ?? "")?.projected ?? null;
   const notYet = tone === "pre" && resolved.livePoints === 0;
   const color = tone === "good" ? "text-status-good" : tone === "bad" ? "text-status-critical" : "text-ink-secondary";
   return (
     <span className={`flex flex-col tabular-nums ${align === "right" ? "items-end" : "items-start"}`}>
-      <span className={`${ROW_TEXT} font-bold leading-tight ${notYet ? "text-ink-muted" : color}`}>{notYet ? "–" : formatPoints(resolved.livePoints)}</span>
+      <span className={`${full ? NAME_TEXT_FULL : ROW_TEXT} font-bold leading-tight ${notYet ? "text-ink-muted" : color}`}>{notYet ? "–" : formatPoints(resolved.livePoints)}</span>
       <span className={`${NOTE_TEXT} text-ink-muted`} title="Projected">
         {projected !== null ? formatPoints(projected) : "\u00a0"}
       </span>
@@ -173,6 +177,9 @@ function slotLabel(slot: string): string {
 // right-to-left (points nearest the middle, headshot on the outside).
 const MY_ROW_COLS = "grid-cols-[1.875rem_minmax(0,1fr)_1.75rem] sm:grid-cols-[2.125rem_minmax(0,1fr)_2.5rem]";
 const THEIR_ROW_COLS = "grid-cols-[1.75rem_minmax(0,1fr)_1.875rem] sm:grid-cols-[2.5rem_minmax(0,1fr)_2.125rem]";
+// On the League page (see FullNamesContext), the points column wide enough for "102.40" as big as the names.
+const MY_ROW_COLS_FULL = "grid-cols-[1.875rem_minmax(0,1fr)_2.125rem] sm:grid-cols-[2.125rem_minmax(0,1fr)_2.875rem]";
+const THEIR_ROW_COLS_FULL = "grid-cols-[2.125rem_minmax(0,1fr)_1.875rem] sm:grid-cols-[2.875rem_minmax(0,1fr)_2.125rem]";
 // The middle column fits the widest slot label (FLEX) in bold, and no more; every slot box fills it.
 const SLOT_COLS = "grid-cols-[1fr_1.5rem_1fr] sm:grid-cols-[1fr_1.8rem_1fr]";
 const ROW_TEXT = "text-[0.6875rem] sm:text-[0.8125rem]";
@@ -279,9 +286,11 @@ function SlotStats({ resolved, align, className }: { resolved: ResolvedSlot; ali
 }
 
 function MySlotPlayer({ resolved }: { resolved: ResolvedSlot }) {
+  const full = useContext(FullNamesContext);
+  const cols = full ? MY_ROW_COLS_FULL : MY_ROW_COLS;
   if (!resolved.player) {
     return (
-      <div className={`grid ${MY_ROW_COLS} items-center gap-0.5 sm:gap-1 ${ROW_TEXT} text-ink-muted`}>
+      <div className={`grid ${cols} items-center gap-0.5 sm:gap-1 ${full ? NAME_TEXT_FULL : ROW_TEXT} text-ink-muted`}>
         <span />
         <span>Empty</span>
         <span />
@@ -290,7 +299,7 @@ function MySlotPlayer({ resolved }: { resolved: ResolvedSlot }) {
   }
   return (
     // (No gap between its rows: the stats under it sit as close as its name and numbers do — see SlotStats.)
-    <div className={`grid ${MY_ROW_COLS} items-center gap-x-0.5 sm:gap-x-1`}>
+    <div className={`grid ${cols} items-center gap-x-0.5 sm:gap-x-1`}>
       <OpensCareer resolved={resolved}>
         <SlotPhoto player={resolved.player} />
       </OpensCareer>
@@ -302,9 +311,11 @@ function MySlotPlayer({ resolved }: { resolved: ResolvedSlot }) {
 }
 
 function TheirSlotPlayer({ resolved }: { resolved: ResolvedSlot }) {
+  const full = useContext(FullNamesContext);
+  const cols = full ? THEIR_ROW_COLS_FULL : THEIR_ROW_COLS;
   if (!resolved.player) {
     return (
-      <div className={`grid ${THEIR_ROW_COLS} items-center gap-0.5 sm:gap-1 ${ROW_TEXT} text-ink-muted`}>
+      <div className={`grid ${cols} items-center gap-0.5 sm:gap-1 ${full ? NAME_TEXT_FULL : ROW_TEXT} text-ink-muted`}>
         <span />
         <span className="text-right">Empty</span>
         <span />
@@ -313,7 +324,7 @@ function TheirSlotPlayer({ resolved }: { resolved: ResolvedSlot }) {
   }
   return (
     // (No gap between its rows: the stats under it sit as close as its name and numbers do — see SlotStats.)
-    <div className={`grid ${THEIR_ROW_COLS} items-center gap-x-0.5 sm:gap-x-1`}>
+    <div className={`grid ${cols} items-center gap-x-0.5 sm:gap-x-1`}>
       <SlotPoints resolved={resolved} align="left" />
       <RankedName resolved={resolved} align="right" />
       <OpensCareer resolved={resolved}>
