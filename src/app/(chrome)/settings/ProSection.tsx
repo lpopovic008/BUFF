@@ -13,6 +13,7 @@ import {
 } from "@/lib/billing";
 import { openExternal, useIsNativeApp } from "@/lib/native";
 import { SITE_URL } from "@/lib/site";
+import { playSound } from "@/lib/sound";
 
 const BUTTON = "border border-ink-primary px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-ink-primary transition-colors hover:bg-[var(--map-tag)] hover:text-[var(--map-tag-ink)] disabled:opacity-40";
 const QUIET = "text-xs font-bold uppercase tracking-wide text-ink-muted underline decoration-dotted hover:text-ink-primary disabled:opacity-40";
@@ -62,6 +63,12 @@ export function ProSection() {
       setBusy(false);
     }
   };
+
+  // Welcomed in (back from paying, and it's come through): its chord (see sound.ts).
+  const welcomed = welcome && !!sub && sub.status !== "canceled" && pro;
+  useEffect(() => {
+    if (welcomed) playSound("confirm");
+  }, [welcomed]);
 
   if (!signedIn) {
     return (

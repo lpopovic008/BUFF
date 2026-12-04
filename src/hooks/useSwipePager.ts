@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { playSound } from "@/lib/sound";
 
 /** How far a finger goes before it's a swipe, not a tap (px). */
 const SLOP = 6;
@@ -184,7 +185,11 @@ export function useSwipePager({
       slideTo(
         target,
         () => {
-          if (target !== index) latest.current.onPick(target);
+          if (target !== index) {
+            // The pages' own sound, sweeping the way they went.
+            playSound("swipe", { dir: target > index ? 1 : -1 });
+            latest.current.onPick(target);
+          }
         },
         -v
       );

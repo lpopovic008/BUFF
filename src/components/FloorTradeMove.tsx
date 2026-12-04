@@ -11,6 +11,7 @@ import { POSITION_COLOR_VAR } from "@/lib/position-colors";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { NEON_SIDE } from "@/lib/trades";
 import { inkClass, inkColor, NEON_STOPS } from "@/lib/neon";
+import { playSound } from "@/lib/sound";
 
 /** A trade drawn on the room's floor (see FloorTradeMove): the rosters it changed, and what moved. */
 export interface FloorTrade {
@@ -527,6 +528,7 @@ function FloorTimeline({
           const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
           if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return onTapAt?.(e.clientX);
           if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy)) return;
+          playSound("swipe", { dir: dx < 0 ? 1 : -1 });
           onStep(dx < 0 ? 1 : -1);
         }}
         onPointerCancel={() => (swipe.current = null)}

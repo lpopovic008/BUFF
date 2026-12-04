@@ -20,6 +20,7 @@ import { ByeTeam, LeagueLegendEntry, StartersByGame, viewPlayers } from "@/compo
 import { NFL_TEAMS } from "@/lib/nfl-logos";
 import { PointsGraphGrid } from "@/components/PointsGraph";
 import { RedZone } from "@/components/RedZone";
+import { playSound } from "@/lib/sound";
 import type { FeedEntry } from "@/hooks/useRedZoneFeed";
 import type { GamePlay } from "@/lib/play-by-play";
 import type { NFLGame } from "@/lib/nfl-schedule";
@@ -261,6 +262,8 @@ export default function DashboardPage() {
   const [redZoneSinking, setRedZoneSinking] = useState(false);
   // Put away from wherever it stands (its header where it is, to the end); back to its first step only once it's gone.
   const switchRedZone = (on: boolean) => {
+    // Up off the floor, or back down into it: its sound.
+    if (on !== redZoneUp) playSound(on ? "rise" : "sink");
     setRedZoneUp(on);
     setRedZoneSinking(!on);
     if (!on) return;

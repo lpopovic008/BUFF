@@ -20,6 +20,7 @@ import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, floorButtonRow, F
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
 import { FloorRace, type FloorRunner } from "@/components/FloorRace";
+import { playSound } from "@/lib/sound";
 import { LeagueTeamOption, useLeagueTeams } from "@/hooks/useLeagueTeams";
 import type { ResolvedMatchupGame } from "@/hooks/useLeagueMatchupCarousel";
 import { weighProjection } from "@/lib/sleeper";
@@ -307,7 +308,15 @@ function useShareFor(onShare: (share: number) => void, lineups: number, stage: b
 /** The floor's button that's open (its panel up), closed again by Escape. */
 function useFloorAction(initial: FloorAction | null = null) {
   const [action, setAction] = useState<FloorAction | null>(initial);
-  const close = useCallback(() => setAction(null), []);
+  // (What's up now, for its sound going down: see close.)
+  const up = useRef(action);
+  useEffect(() => {
+    up.current = action;
+  }, [action]);
+  const close = useCallback(() => {
+    if (up.current) playSound("sink");
+    setAction(null);
+  }, []);
   useEffect(() => {
     if (!action) return;
     const onKey = (e: KeyboardEvent) => {
@@ -319,6 +328,8 @@ function useFloorAction(initial: FloorAction | null = null) {
   // Kept while it sinks, so its panel still says what it is.
   const [last, setLast] = useState<FloorAction>(initial ?? "bench");
   const pick = useCallback((next: FloorAction) => {
+    // Standing up off the floor — or, from another one up, its sound as it swaps in.
+    playSound(up.current ? "swipe" : "rise");
     setLast(next);
     setAction(next);
   }, []);

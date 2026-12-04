@@ -1,5 +1,6 @@
 import { NavBar } from "@/components/NavBar";
 import { TabBar } from "@/components/TabBar";
+import { SoundEffects } from "@/components/SoundEffects";
 
 /** The bar-and-column shell every page sits in: the header, the page itself, and on a phone the tab bar along the bottom. */
 export default function ChromeLayout({ children }: { children: React.ReactNode }) {
@@ -13,6 +14,7 @@ export default function ChromeLayout({ children }: { children: React.ReactNode }
       {/* On a phone, room under the page's end for the tab bar along the bottom. */}
       <main className="w-full min-w-0 flex-1 overflow-x-clip px-4 py-6 max-md:pb-[calc(1.5rem+var(--tabbar-h,0px))] sm:px-6 sm:py-8 md:px-1">{children}</main>
       <TabBar />
+      <SoundEffects />
     </div>
   );
 }
