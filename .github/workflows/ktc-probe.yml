@@ -36,8 +36,8 @@ jobs:
           echo
           echo "----- around playersVersion / fetch -----"
           grep -o '.\{0,300\}\(fetch\|XMLHttpRequest\|/api/\).\{0,300\}' probe/dataCache.js | head -20
-      - name: Look at them
-        run: for f in probe/*.html; do node repo/scripts/ktc-probe.mjs "$f"; done
+      - name: Look at the data endpoints
+        run: node repo/scripts/ktc-probe.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: ktc-probe
