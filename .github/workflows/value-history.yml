@@ -1,17 +1,12 @@
 name: Update value history
 
 # KTC values over time, for the values page's trade analyzer — daily, after
-# the day's values (13:00 UTC), and on demand. A daily run only fetches the
-# pages of players it hasn't got yet; "full" fetches every page again.
+# the day's values (13:00 UTC), and on demand. Each run gets every ranked
+# player's whole history at once, so any week a run missed is filled in.
 on:
   schedule:
     - cron: "40 13 * * *"
   workflow_dispatch:
-    inputs:
-      full:
-        description: "Fetch every player's page again (a long run) instead of only new ones"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -31,7 +26,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx tsx scripts/fetch-value-history.ts ${{ inputs.full && '--full' || '' }}
+      - run: npx tsx scripts/fetch-value-history.ts
       - name: Commit updated history
         id: commit
         run: |

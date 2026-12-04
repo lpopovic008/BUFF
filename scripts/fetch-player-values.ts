@@ -23,6 +23,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { PlayerValue, PlayerValuesSnapshot } from "../src/lib/player-values";
+import { fetchPlayerPool, type KtcRoute } from "./ktc-pages";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const OUT_PATH = path.join(process.cwd(), "src", "data", "player-values.json");
@@ -307,7 +308,22 @@ function normalize(raw: unknown[]): PlayerValue[] {
   return rows;
 }
 
-async function fetchRanking(url: string, label: string): Promise<PlayerValue[]> {
+async function fetchRanking(route: KtcRoute, label: string): Promise<PlayerValue[]> {
+  // The rankings' player pool: since late November 2026 where KTC's pages load their players from (see ktc-pages.ts).
+  console.log(`Fetching the ${label}' player pool`);
+  try {
+    const pool = await fetchPlayerPool(route);
+    console.log(`  ${pool.length} entries`);
+    const normalized = normalize(pool);
+    if (normalized.length > 0) return normalized;
+    console.log(`  normalize() found 0 valid rows; sample raw entry:`);
+    console.log(JSON.stringify(pool[0], null, 2));
+  } catch (err) {
+    console.log(`  the player pool failed (${err instanceof Error ? err.message : err}) — trying the page itself`);
+  }
+
+  // The page itself, as KTC served its players before (in case it goes back to that).
+  const url = `https://keeptradecut.com/${route}-rankings`;
   console.log(`Fetching ${label} from ${url}`);
   const html = await fetchHtml(url);
   console.log(`  received ${html.length} bytes`);
@@ -352,8 +368,8 @@ async function fetchRanking(url: string, label: string): Promise<PlayerValue[]> 
 
 async function main() {
   const [dynasty, fantasy] = await Promise.all([
-    fetchRanking("https://keeptradecut.com/dynasty-rankings", "dynasty rankings"),
-    fetchRanking("https://keeptradecut.com/fantasy-rankings", "fantasy (redraft) rankings"),
+    fetchRanking("dynasty", "dynasty rankings"),
+    fetchRanking("fantasy", "fantasy (redraft) rankings"),
   ]);
 
   const snapshot: PlayerValuesSnapshot = {
