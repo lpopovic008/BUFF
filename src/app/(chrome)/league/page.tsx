@@ -16,7 +16,7 @@ import { LeagueDropdown, LeagueSwitcher, MIDDLE_OVER_SIDE, RoomLeague, roomTextZ
 import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupProviders, MatchupSlide, MatchupStack, useLineNoteOf, useLineupNumbers, useMatchupHeadToHead } from "@/components/LeagueMatchupCarousel";
 import { RoomBench, RoomGraph, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
-import { ActionTiles, CloseButton, FLOOR_ACTIONS, FloorAction, FloorArrows, floorButtonRow, FloorPager, FrontPanel } from "@/components/LeagueRoomFloor";
+import { CloseButton, FLOOR_ACTIONS, FloorAction, FloorArrows, floorButtonRow, FloorPager, FrontPanel } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
 import { FloorRace, type FloorRunner } from "@/components/FloorRace";
@@ -698,8 +698,10 @@ const DESK_VIEWS: FloorAction[] = ["writeups", "graph", "payouts", "history"];
 const DESK_VIEW_LABELS = ["Lineups", "Write-ups", "Score graph", "Payouts", "History"];
 
 function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, room, floorAway, onFloorAway, onShare, share = HORIZON_SHARE }: RoomProps) {
-  // The bench open from the start, in the right-hand column under the room's buttons.
-  const { action, pick, close } = useFloorAction("bench");
+  // The bench in the right-hand column beside the lineups whenever none of the room's other views is up (there's no
+  // button for it: it's simply there, see DESK_VIEWS).
+  const { action: openView, pick, close } = useFloorAction("bench");
+  const action: FloorAction = openView ?? "bench";
   // The write-ups up: the write-up the whole middle column, from under the header to the screen's bottom; and its
   // contents in the right-hand column under the room's buttons.
   const writeups = action === "writeups";
@@ -836,15 +838,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
     setCarry(cardUp && cardPlayer ? { player: cardPlayer, leagueId: id } : null);
     onPick(id);
   };
-  // A tile pressed: its panel up — or, already up, down again.
-  // A tile pressed: any player's card put away first (see CareerStage's closeAt), then its panel up — or, already up,
-  // down again.
+  // Any player's card put away first, when the view's changed (see CareerStage's closeAt).
   const [closeCardAt, setCloseCardAt] = useState(0);
-  const press = (next: FloorAction) => {
-    if (cardUp) setCloseCardAt((n) => n + 1);
-    if (action === next && !cardUp) close();
-    else pick(next);
-  };
   // The room's views, stepped through by the arrows at the floor's edges or a swipe (see FloorArrows, FloorPager):
   // the lineups (the bench up beside them, or not), then each of DESK_VIEWS, round again.
   const view = action && action !== "bench" ? 1 + DESK_VIEWS.indexOf(action) : 0;
@@ -993,17 +988,16 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           <ScrollThumb source={lineupColumn} />
         </div>
 
-        {/* The room's buttons, square tiles in a row that slides (see ActionTiles), and under them what one opens there —
-            with the write-ups up, the write-up's contents. With the payouts up, standing on as the leagues do (their
-            button there to put them away). */}
+        {/* The right-hand column: the bench beside the lineups (a stage over it, see RoomStagePanel), or what another
+            of the room's views puts here — with the write-ups up, the write-up's contents; with the history, the
+            league's. With the payouts up, standing on as the leagues do. */}
         <div ref={setSide} className="relative min-w-0" style={{ flex: `${SIDE_SHARE} 1 0%` }}>
           <div ref={setMatchupColumn} data-scroll-list className={column} style={columnPad}>
             <div>
-            <div ref={setSlider}>
-              {/* Just the bench's: the room's other views are stepped through (see FloorArrows). */}
-              <ActionTiles active={action} onPick={press} only={["bench"]} />
-            </div>
-            {underButtons ? <div className="pt-3" style={{ zoom: middleZoom }}>{underButtons}</div> : null}
+            {/* (No buttons: the bench is there beside the lineups, the room's other views stepped through — see
+                FloorArrows. Where they'd end, the column's top, is still what the stages there go under.) */}
+            <div ref={setSlider} />
+            {underButtons ? <div style={{ zoom: middleZoom }}>{underButtons}</div> : null}
             </div>
           </div>
           <ScrollThumb source={matchupColumn} />

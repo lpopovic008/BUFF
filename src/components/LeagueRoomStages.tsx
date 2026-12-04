@@ -936,7 +936,8 @@ export function RoomBench({
       <div data-floor-ui className="fixed z-[7] text-sm text-ink-secondary" style={{ top: stage.places.wall.top, left: stage.places.wall.left, width: stage.places.wall.width }}>
         <div className="flex items-center gap-2" style={wallZoom(stage.places)}>
           <span className="min-w-0 flex-1">No one&rsquo;s on your bench.</span>
-          <CloseButton onClose={stage.onClose} />
+          {/* (Beside the lineups, from laptop width up, it's always there: nothing to close.) */}
+          {stage.floorless ? null : <CloseButton onClose={stage.onClose} />}
         </div>
       </div>
     );
@@ -974,9 +975,9 @@ export function RoomBench({
         style={{ ...stage.places.wall, transitionDuration: `${STAGE_MS}ms` }}
       >
         <div className="flex h-full min-h-0 flex-col gap-2" style={wallZoom(stage.places)}>
+        {/* Its ways to look through it at the top — and no ×: beside the lineups it's always there (see DesktopRoom). */}
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">{filterRow}</div>
-          <CloseButton onClose={stage.onClose} />
         </div>
         {list.entries.length === 0 ? (
           <span className="text-xs text-ink-muted">No one.</span>
