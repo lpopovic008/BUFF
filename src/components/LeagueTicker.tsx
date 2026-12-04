@@ -190,7 +190,7 @@ function TickerTeamRow({ team, fitWidth, dense, small }: { team: MatchupRowTeam;
       {team.standing?.rank != null ? (
         <span aria-hidden className={`absolute inset-y-0 left-0 flex w-[2ch] items-center justify-end ${small ? "text-[0.6875rem]" : "text-xs"}`}>
           {/* (Raised from the middle of its two lines till its numeral's top meets the name's capitals.) */}
-          <span className={`${small ? "text-[1.125rem]" : "text-xl"} -translate-y-[0.14em] font-bold leading-none tabular-nums ${team.winning ? "" : "text-accent"}`}>
+          <span className={`${small ? "text-[1.125rem]" : "text-xl"} -translate-y-[0.24em] font-bold leading-none tabular-nums ${team.winning ? "" : "text-accent"}`}>
             {team.standing.rank}
           </span>
         </span>
@@ -220,7 +220,8 @@ function TeamLine({
   bigRank?: boolean;
 }) {
   const { name, points, standing, mine = false, winning = false } = team;
-  const [minor, main, score] = small ? ["text-[0.6875rem]", "text-[0.8125rem]", "text-[0.8125rem]"] : ["text-xs", "text-sm", "text-base"];
+  // (Small, the League page's matchups: the name a step over the score, to stand out from what's around it.)
+  const [minor, main, score] = small ? ["text-[0.6875rem]", "text-[0.9375rem]", "text-[0.8125rem]"] : ["text-xs", "text-sm", "text-base"];
   const { rank, record, streak } = standing ?? {};
   // A plain flex row, standing and score pushed apart: it sizes to its own content in every browser, so
   // the box it's in is always wide enough for the name and the score. The winner's whole row — rank

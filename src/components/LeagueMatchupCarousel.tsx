@@ -176,8 +176,9 @@ const THEIR_ROW_COLS = "grid-cols-[1.75rem_minmax(0,1fr)_1.875rem] sm:grid-cols-
 // The middle column fits the widest slot label (FLEX) in bold, and no more; every slot box fills it.
 const SLOT_COLS = "grid-cols-[1fr_1.5rem_1fr] sm:grid-cols-[1fr_1.8rem_1fr]";
 const ROW_TEXT = "text-[0.6875rem] sm:text-[0.8125rem]";
-// A starter's name written out in full (see FullNamesContext): on a phone a little bigger than the row's text.
-const NAME_TEXT_FULL = "text-[0.75rem] sm:text-[0.8125rem]";
+// A starter's name written out in full (see FullNamesContext — the League page's lineups and bench): bigger than the
+// row's text, so the name stands out from the numbers around it.
+const NAME_TEXT_FULL = "text-[0.8125rem] sm:text-[0.9375rem]";
 // A starter's second line, under their name and points: smaller, set tight, so the two lines take about the photo's height.
 const NOTE_TEXT = "text-[0.5625rem] leading-none sm:text-[0.625rem] sm:leading-none";
 

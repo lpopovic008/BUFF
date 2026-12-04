@@ -144,7 +144,8 @@ function PlayerLine({
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="flex min-h-4 items-center gap-x-2">
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5">
-            <span data-rz-name className="min-w-0 break-words text-[0.8125rem] font-bold leading-[1.1] text-ink-primary">
+            {/* (A step over the play's other lines, so who it was stands out.) */}
+            <span data-rz-name className="min-w-0 break-words text-[0.9375rem] font-bold leading-[1.1] text-ink-primary">
               {line.name}
             </span>
             {/* His position, after his name. */}
