@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDownIcon } from "@/components/ui/Icon";
 import { useSwipePager } from "@/hooks/useSwipePager";
-import { setHeaderBare, useBackStep, useHeaderSlot } from "@/lib/header-slot";
+import { setHeaderBare, useBackStep, useClaimHeaderCenter, useHeaderCenterSlot, useHeaderSlot } from "@/lib/header-slot";
 
 /** A league as the League Room lists it: its name and logo. */
 export interface RoomLeague {
@@ -271,16 +271,23 @@ export function HeaderLeagueSwitcher({
   leagues,
   selectedId,
   onSelect,
+  center = false,
 }: {
   leagues: RoomLeague[];
   selectedId: string;
   onSelect: (leagueId: string) => void;
+  /** From tablet width up: in the middle of the header as it is (its tabs, the week by your record), not a cleared one. */
+  center?: boolean;
 }) {
   useEffect(() => {
+    if (center) return;
     setHeaderBare(true);
     return () => setHeaderBare(false);
-  }, []);
-  const slot = useHeaderSlot();
+  }, [center]);
+  useClaimHeaderCenter(center);
+  const bareSlot = useHeaderSlot();
+  const centerSlot = useHeaderCenterSlot();
+  const slot = center ? centerSlot : bareSlot;
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [names, setNames] = useState<HTMLDivElement | null>(null);
   const index = Math.max(0, leagues.findIndex((l) => l.leagueId === selectedId));

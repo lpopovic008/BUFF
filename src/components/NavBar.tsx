@@ -8,7 +8,7 @@ import { useCombinedRecord } from "@/hooks/useCombinedRecord";
 import { appPages } from "@/components/TabBar";
 import { useHeaderWeek } from "@/lib/header-week";
 import { WeekPicker, weekLabel } from "@/components/WeekPicker";
-import { setHeaderSlot, takeBackStep, useHeaderBare } from "@/lib/header-slot";
+import { setHeaderCenterSlot, setHeaderSlot, takeBackStep, useHeaderBare, useHeaderCenterTaken } from "@/lib/header-slot";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
 import { litPlate, useProMember } from "@/lib/billing";
 
@@ -78,9 +78,31 @@ export function NavBar() {
   const home = pathname === "/";
   // A page that's taken the header over (see header-slot.ts).
   const bare = useHeaderBare();
+  // A page's leagues in the middle, from tablet width up (see useClaimHeaderCenter): the week over by your record.
+  const centerTaken = useHeaderCenterTaken();
   const router = useRouter();
   // A Commish Pro member's header: the logo, the week, your record and the page you're on in the neon's colors.
   const member = useProMember();
+
+  // The week: the header's middle — or (`beside`) by your record on the right, set as it is.
+  const week = (beside: boolean) =>
+    phase.loaded && phase.label ? (
+      <span className={`flex items-baseline ${beside ? "" : "justify-self-center"}`}>
+        {pickable ? (
+          <WeekPicker
+            {...pickable}
+            neon={member}
+            compact={beside}
+            // The NFL's own label ("Playoffs · Week 15") for the week it's in; else just the week.
+            label={pickable.week === phase.week && pickable.week > 0 ? phase.label : weekLabel(pickable.week)}
+          />
+        ) : (
+          <span className={`font-extrabold uppercase tracking-wide ${beside ? RECORD_TEXT : "text-lg sm:text-3xl"} ${member ? "pro-ink" : "text-ink-primary"}`}>{phase.label}</span>
+        )}
+      </span>
+    ) : beside ? null : (
+      <span />
+    );
 
   useEffect(() => {
     const el = ref.current;
@@ -166,25 +188,17 @@ export function NavBar() {
           </nav>
         </div>
 
-        {phase.loaded && phase.label ? (
-          <span className="flex items-baseline justify-self-center">
-            {pickable ? (
-              <WeekPicker
-                {...pickable}
-                neon={member}
-                // The NFL's own label ("Playoffs · Week 15") for the week it's in; else just the week.
-                label={pickable.week === phase.week && pickable.week > 0 ? phase.label : weekLabel(pickable.week)}
-              />
-            ) : (
-              <span className={`text-lg font-extrabold uppercase tracking-wide sm:text-3xl ${member ? "pro-ink" : "text-ink-primary"}`}>{phase.label}</span>
-            )}
-          </span>
+        {centerTaken ? (
+          // The page's leagues (see useClaimHeaderCenter): the one shown named here, to swipe or pick another.
+          <div ref={setHeaderCenterSlot} className="relative w-[min(26rem,40vw)] justify-self-center" />
         ) : (
-          <span />
+          week(false)
         )}
 
         {/* From tablet width up, the profile button's icon halfway between your record and the screen's edge. */}
         <div className="flex items-center justify-self-end gap-2 sm:gap-4 md:gap-2.5">
+          {/* The week, beside your record, while the middle's a page's leagues. */}
+          {centerTaken ? week(true) : null}
           {/* Your record across the leagues you show (those hidden in Settings left out). */}
           {record ? <span className={`${RECORD_TEXT} ${member ? "pro-ink" : "text-ink-primary"}`}>{record}</span> : null}
           <Link

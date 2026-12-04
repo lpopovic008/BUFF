@@ -12,7 +12,7 @@ import { FloorReflection } from "@/components/FloorReflection";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { useSwipePager } from "@/hooks/useSwipePager";
 import { LIST_MOVE, useListScroll } from "@/hooks/useListScroll";
-import { LeagueDropdown, LeagueSwitcher, MIDDLE_OVER_SIDE, RoomLeague, roomTextZoom } from "@/components/LeagueSwitcher";
+import { HeaderLeagueSwitcher, LeagueSwitcher, MIDDLE_OVER_SIDE, RoomLeague, roomTextZoom } from "@/components/LeagueSwitcher";
 import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupProviders, MatchupSlide, MatchupStack, useLineNoteOf, useLineupNumbers, useMatchupHeadToHead } from "@/components/LeagueMatchupCarousel";
 import { RoomBench, RoomGraph, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
@@ -923,18 +923,15 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
     <CareerStageContext.Provider value={cardStage}>
       {/* On the back wall, down to just over the horizon wherever it is — each column scrolling to what's below. */}
       <div ref={setWallBox} className={`fixed inset-x-0 top-0 flex gap-4 px-4 ${floorAway ? "" : "transition-[height] duration-700 ease-out"}`} style={{ height: columnsHeight }}>
-        {/* Your leagues in a dropdown, picking the one shown, its matchups under it (with the write-ups up, the
-            write-up's contents instead). With the payouts up, standing on down to where the wall meets their board. */}
+        {/* The league's matchups (the league itself picked in the header, see HeaderLeagueSwitcher). With the payouts up,
+            standing on down to where the wall meets their board. */}
         <div className="relative min-w-0" style={{ flex: `${SIDE_SHARE} 1 0%` }}>
           <div ref={setLeagueColumn} data-scroll-list className={column} style={columnPad}>
             <div>
             <div style={{ zoom: middleZoom }}>
-            {/* The league shown, picked from a dropdown — and under it its matchups, picking the one whose lineups are in
-                the middle, each team's PF and PA ranks and projected total under it. */}
-            <div className="flex flex-col gap-2">
-              <LeagueDropdown leagues={leagues} selectedId={leagueId} onSelect={openLeague} label="Your leagues" />
-              {matchups()}
-            </div>
+            {/* Its matchups, picking the one whose lineups are in the middle, each team's PF and PA ranks and projected
+                total under it. */}
+            <div className="flex flex-col gap-2">{matchups()}</div>
             </div>
             </div>
           </div>
@@ -1013,6 +1010,9 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
       {/* The floor's buttons at the front of the room between the columns, and the panel one brings up there. */}
       {room ? (
         <>
+          {/* Your leagues in the header's middle: the one shown named there, swiped or picked from (see
+              HeaderLeagueSwitcher) — the week over by your record. */}
+          <HeaderLeagueSwitcher leagues={leagues} selectedId={leagueId} onSelect={openLeague} center />
           {/* The room's views: an arrow at each edge of the floor, halfway down it — or a swipe (a mouse dragged
               sideways, a trackpad's two fingers). */}
           <FloorPager pages={DESK_VIEW_LABELS.length} page={view} onPage={toView} hidden={cardUp} floorBottom={room.height} trackpad />

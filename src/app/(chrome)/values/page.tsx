@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { SearchIcon, CrownIcon, CalendarIcon, SuperflexIcon, OneQBIcon, PlusCircleIcon, DotIcon } from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/IconButton";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { HeaderLeagueSwitcher, LeagueDropdown } from "@/components/LeagueSwitcher";
+import { HeaderLeagueSwitcher } from "@/components/LeagueSwitcher";
 import { AssetRow } from "@/components/AssetRow";
 import { useConfig } from "@/hooks/useConfig";
 import { useMyLeagues } from "@/hooks/useMyLeagues";
@@ -463,7 +463,6 @@ export default function ValuesPage() {
 
   // All players and each of your leagues, to pick from: from laptop width up, a dropdown at the top of the left column.
   const roomLeagues = [{ leagueId: ALL_PLAYERS, name: "All players", logo: null }, ...(myLeagues ?? []).map((l) => ({ leagueId: l.leagueId, name: l.leagueName, logo: l.logo }))];
-  const leagues = <LeagueDropdown leagues={roomLeagues} selectedId={picked?.leagueId ?? ALL_PLAYERS} onSelect={setPickedId} label="All players and each of your leagues" />;
 
   // What the players are filtered by: the search, each pair of toggles under the name of what it sets (for every
   // player's card: a league's lists are in its own values), the positions, and the stats.
@@ -591,12 +590,10 @@ export default function ValuesPage() {
     <>
       <WallRoom title="Values" card={card} onCloseCard={() => setCard(null)}>
         {desktop ? (
-          // Three columns, as the League Room's: the leagues, the players, and what they're filtered by.
+          // The players across where the League Room's left and middle columns are, and what they're filtered by at
+          // the right — All players or one of your leagues picked in the header (see HeaderLeagueSwitcher).
           <>
-            <RoomColumn label="All players and your leagues" style={{ flex: "1 1 0%" }} head={leagues}>
-              {null}
-            </RoomColumn>
-            <RoomColumn label={picked ? `${picked.leagueName}: who to buy and sell` : "Players"} style={{ flex: "1.6 1 0%" }} stage head={tableHead}>
+            <RoomColumn label={picked ? `${picked.leagueName}: who to buy and sell` : "Players"} style={{ flex: "2.6 1 0%" }} stage head={tableHead}>
               {main}
             </RoomColumn>
             <RoomColumn label="What the players are filtered by" style={{ flex: "1 1 0%" }}>
@@ -621,8 +618,9 @@ export default function ValuesPage() {
           </RoomColumn>
         )}
       </WallRoom>
-      {/* On a phone, All players and each of your leagues switched in the page header, as the League Room's leagues are. */}
-      {desktop ? null : <HeaderLeagueSwitcher leagues={roomLeagues} selectedId={picked?.leagueId ?? ALL_PLAYERS} onSelect={setPickedId} />}
+      {/* All players and each of your leagues switched in the page header, as the League Room's leagues are — from
+          tablet width up in its middle, the week over by your record. */}
+      <HeaderLeagueSwitcher leagues={roomLeagues} selectedId={picked?.leagueId ?? ALL_PLAYERS} onSelect={setPickedId} center={desktop} />
     </>
   );
 }

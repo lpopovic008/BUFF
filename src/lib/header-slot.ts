@@ -37,6 +37,41 @@ export function useHeaderSlot(): HTMLElement | null {
   return useSyncExternalStore(subscribe, () => slot, () => null);
 }
 
+// From tablet width up, a page that picks between leagues (the League Room, Values, Trades) takes the header's middle
+// for it, as a phone's cleared header has it: the week moved over beside your record (see NavBar).
+let centerClaims = 0;
+let centerSlot: HTMLElement | null = null;
+
+/** Takes the header's middle while mounted (from tablet width up), for the page to put its league switcher in. */
+export function useClaimHeaderCenter(on = true): void {
+  useEffect(() => {
+    if (!on) return;
+    centerClaims++;
+    notify();
+    return () => {
+      centerClaims--;
+      notify();
+    };
+  }, [on]);
+}
+
+/** Whether a page has taken the header's middle. */
+export function useHeaderCenterTaken(): boolean {
+  return useSyncExternalStore(subscribe, () => centerClaims > 0, () => false);
+}
+
+/** The header's middle, taken by a page (set by the header). */
+export function setHeaderCenterSlot(el: HTMLElement | null): void {
+  if (el === centerSlot) return;
+  centerSlot = el;
+  notify();
+}
+
+/** The header's middle for the page that's taken it, once it's drawn. */
+export function useHeaderCenterSlot(): HTMLElement | null {
+  return useSyncExternalStore(subscribe, () => centerSlot, () => null);
+}
+
 // What's open over a page, in the order it opened (a floor's panel, a player's card over it, a list dropped down…):
 // a back button closes the last of them — one step back — and only with nothing open goes back a page.
 const steps: (() => void)[] = [];

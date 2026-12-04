@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { HeaderLeagueSwitcher, LeagueDropdown } from "@/components/LeagueSwitcher";
+import { HeaderLeagueSwitcher } from "@/components/LeagueSwitcher";
 import { TradeAnalyzer } from "@/components/TradeAnalyzer";
 import { StatusChip } from "@/components/AssetRow";
 import { SectionTitle } from "@/components/ui/SectionTitle";
@@ -189,13 +189,9 @@ export default function MonitorPage() {
           ? (room: Parameters<typeof FloorTradeCalc>[0]["room"]) => <FloorTradeMove key={floorMove.key} move={floorMove} room={room} />
           : null;
 
-  // Your leagues to pick from: from laptop width up, a dropdown at the top of the left column, over the calculator;
-  // on a phone, switched in the page header (see HeaderLeagueSwitcher), as the League Room's are.
+  // Your leagues to pick from: switched in the page header (see HeaderLeagueSwitcher), as the League Room's are — from
+  // laptop width up in its middle, the week over by your record.
   const roomLeagues = (myLeagues ?? []).map((l) => ({ leagueId: l.leagueId, name: l.leagueName, logo: l.logo }));
-  const leagues =
-    myLeagues && myLeagues.length > 0 ? (
-      <LeagueDropdown leagues={roomLeagues} selectedId={picked?.leagueId ?? null} onSelect={setPickedId} label="Your leagues" />
-    ) : null;
   const waiting = myLeagues ? <Empty>Add a Sleeper league in Settings to watch its trade market.</Empty> : <Empty>Loading your leagues…</Empty>;
 
   return (
@@ -210,12 +206,11 @@ export default function MonitorPage() {
                 leagueName={picked.leagueName}
                 myUserId={config.sleeperUserId}
                 wide={wide}
-                leagues={leagues}
                 onOpen={setCard}
               />
             ) : wide ? (
               <>
-                <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }} head={leagues}>
+                <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }}>
                   {null}
                 </RoomColumn>
                 <RoomColumn label="Trades" style={{ flex: "1.6 1 0%" }}>
@@ -231,7 +226,7 @@ export default function MonitorPage() {
               </RoomColumn>
             )}
           </WallRoom>
-          {!wide && picked && myLeagues ? <HeaderLeagueSwitcher leagues={roomLeagues} selectedId={picked.leagueId} onSelect={setPickedId} /> : null}
+          {picked && myLeagues ? <HeaderLeagueSwitcher leagues={roomLeagues} selectedId={picked.leagueId} onSelect={setPickedId} center={wide} /> : null}
         </PlayerPathFloorContext.Provider>
       </TradeFloorContext.Provider>
     </TradeCalcFloorContext.Provider>
@@ -243,14 +238,12 @@ function LeagueMonitor({
   leagueName,
   myUserId,
   wide,
-  leagues,
   onOpen,
 }: {
   leagueId: string;
   leagueName: string;
   myUserId: string | null;
   wide: boolean;
-  leagues: React.ReactNode;
   onOpen: (card: RoomCard) => void;
 }) {
   const monitor = useTradeMonitor(leagueId, myUserId);
@@ -278,7 +271,7 @@ function LeagueMonitor({
             <>
               {/* The league picked staying put at the top, the calculator a column of its own under it, the first team's
                   side over the second's. */}
-              <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }} head={leagues}>
+              <RoomColumn label="Trade calculator" style={{ flex: "1 1 0%" }}>
                 <div className="pt-3">{stackedCalc}</div>
               </RoomColumn>
               {/* The filters staying put over the trades, scrolled through under them. */}
