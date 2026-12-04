@@ -1,7 +1,19 @@
 {
-  "updatedAt": "2026-12-04T18:01:18.396Z",
+  "updatedAt": "2026-12-04T21:16:57.664Z",
   "source": "keeptradecut",
   "dynasty": [
+    {
+      "name": "Jahmyr Gibbs",
+      "position": "RB",
+      "team": "DET",
+      "age": 24.7,
+      "values": {
+        "oneQBStandard": 9999,
+        "oneQBTep": 9999,
+        "superflexStandard": 9999,
+        "superflexTep": 9999
+      }
+    },
     {
       "name": "Jaxon Smith-Njigba",
       "position": "WR",
@@ -15,27 +27,15 @@
       }
     },
     {
-      "name": "Jahmyr Gibbs",
-      "position": "RB",
-      "team": "DET",
-      "age": 24.7,
-      "values": {
-        "oneQBStandard": 9998,
-        "oneQBTep": 9998,
-        "superflexStandard": 9998,
-        "superflexTep": 9998
-      }
-    },
-    {
       "name": "Bijan Robinson",
       "position": "RB",
       "team": "ATL",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 9303,
-        "oneQBTep": 9303,
-        "superflexStandard": 9209,
-        "superflexTep": 9209
+        "oneQBStandard": 9298,
+        "oneQBTep": 9298,
+        "superflexStandard": 9212,
+        "superflexTep": 9212
       }
     },
     {
@@ -44,10 +44,10 @@
       "team": "CIN",
       "age": 26.8,
       "values": {
-        "oneQBStandard": 9146,
-        "oneQBTep": 9146,
-        "superflexStandard": 8975,
-        "superflexTep": 8975
+        "oneQBStandard": 9158,
+        "oneQBTep": 9158,
+        "superflexStandard": 8976,
+        "superflexTep": 8976
       }
     },
     {
@@ -58,8 +58,8 @@
       "values": {
         "oneQBStandard": 8030,
         "oneQBTep": 8886,
-        "superflexStandard": 7957,
-        "superflexTep": 8807
+        "superflexStandard": 7963,
+        "superflexTep": 8813
       }
     },
     {
@@ -68,10 +68,10 @@
       "team": "DET",
       "age": 27.1,
       "values": {
-        "oneQBStandard": 7895,
-        "oneQBTep": 7895,
-        "superflexStandard": 7746,
-        "superflexTep": 7746
+        "oneQBStandard": 7887,
+        "oneQBTep": 7887,
+        "superflexStandard": 7735,
+        "superflexTep": 7735
       }
     },
     {
@@ -80,10 +80,10 @@
       "team": "BUF",
       "age": 30.5,
       "values": {
-        "oneQBStandard": 7745,
-        "oneQBTep": 7745,
-        "superflexStandard": 9731,
-        "superflexTep": 9731
+        "oneQBStandard": 7742,
+        "oneQBTep": 7742,
+        "superflexStandard": 9712,
+        "superflexTep": 9712
       }
     },
     {
@@ -92,10 +92,10 @@
       "team": "DAL",
       "age": 27.6,
       "values": {
-        "oneQBStandard": 7642,
-        "oneQBTep": 7642,
-        "superflexStandard": 7402,
-        "superflexTep": 7402
+        "oneQBStandard": 7630,
+        "oneQBTep": 7630,
+        "superflexStandard": 7387,
+        "superflexTep": 7387
       }
     },
     {
@@ -104,10 +104,10 @@
       "team": "NYG",
       "age": 23.4,
       "values": {
-        "oneQBStandard": 7558,
-        "oneQBTep": 7558,
-        "superflexStandard": 7286,
-        "superflexTep": 7286
+        "oneQBStandard": 7561,
+        "oneQBTep": 7561,
+        "superflexStandard": 7295,
+        "superflexTep": 7295
       }
     },
     {
@@ -116,10 +116,10 @@
       "team": "KCC",
       "age": 26.1,
       "values": {
-        "oneQBStandard": 7381,
-        "oneQBTep": 7381,
-        "superflexStandard": 6921,
-        "superflexTep": 6921
+        "oneQBStandard": 7383,
+        "oneQBTep": 7383,
+        "superflexStandard": 6915,
+        "superflexTep": 6915
       }
     },
     {
@@ -128,10 +128,10 @@
       "team": "LAR",
       "age": 25.5,
       "values": {
-        "oneQBStandard": 7333,
-        "oneQBTep": 7333,
-        "superflexStandard": 7074,
-        "superflexTep": 7074
+        "oneQBStandard": 7331,
+        "oneQBTep": 7331,
+        "superflexStandard": 7088,
+        "superflexTep": 7088
       }
     },
     {
@@ -140,10 +140,10 @@
       "team": "ARI",
       "age": 27,
       "values": {
-        "oneQBStandard": 7252,
-        "oneQBTep": 8033,
-        "superflexStandard": 7018,
-        "superflexTep": 7778
+        "oneQBStandard": 7254,
+        "oneQBTep": 8035,
+        "superflexStandard": 7027,
+        "superflexTep": 7788
       }
     },
     {
@@ -152,10 +152,10 @@
       "team": "MIN",
       "age": 27.5,
       "values": {
-        "oneQBStandard": 6938,
-        "oneQBTep": 6938,
-        "superflexStandard": 6689,
-        "superflexTep": 6689
+        "oneQBStandard": 6939,
+        "oneQBTep": 6939,
+        "superflexStandard": 6696,
+        "superflexTep": 6696
       }
     },
     {
@@ -166,8 +166,8 @@
       "values": {
         "oneQBStandard": 6868,
         "oneQBTep": 6868,
-        "superflexStandard": 6554,
-        "superflexTep": 6554
+        "superflexStandard": 6551,
+        "superflexTep": 6551
       }
     },
     {
@@ -176,10 +176,10 @@
       "team": "GBP",
       "age": 23.3,
       "values": {
-        "oneQBStandard": 6710,
-        "oneQBTep": 6710,
-        "superflexStandard": 6328,
-        "superflexTep": 6328
+        "oneQBStandard": 6700,
+        "oneQBTep": 6700,
+        "superflexStandard": 6324,
+        "superflexTep": 6324
       }
     },
     {
@@ -188,10 +188,10 @@
       "team": "ATL",
       "age": 25.4,
       "values": {
-        "oneQBStandard": 6667,
-        "oneQBTep": 6667,
-        "superflexStandard": 6307,
-        "superflexTep": 6307
+        "oneQBStandard": 6679,
+        "oneQBTep": 6679,
+        "superflexStandard": 6308,
+        "superflexTep": 6308
       }
     },
     {
@@ -200,10 +200,10 @@
       "team": "BUF",
       "age": 27.2,
       "values": {
-        "oneQBStandard": 6646,
-        "oneQBTep": 6646,
-        "superflexStandard": 6311,
-        "superflexTep": 6311
+        "oneQBStandard": 6641,
+        "oneQBTep": 6641,
+        "superflexStandard": 6309,
+        "superflexTep": 6309
       }
     },
     {
@@ -212,10 +212,10 @@
       "team": "JAC",
       "age": 24.7,
       "values": {
-        "oneQBStandard": 6572,
-        "oneQBTep": 6572,
-        "superflexStandard": 6110,
-        "superflexTep": 6110
+        "oneQBStandard": 6571,
+        "oneQBTep": 6571,
+        "superflexStandard": 6113,
+        "superflexTep": 6113
       }
     },
     {
@@ -224,10 +224,10 @@
       "team": "LVR",
       "age": 23,
       "values": {
-        "oneQBStandard": 6565,
-        "oneQBTep": 6565,
-        "superflexStandard": 6025,
-        "superflexTep": 6025
+        "oneQBStandard": 6567,
+        "oneQBTep": 6567,
+        "superflexStandard": 6042,
+        "superflexTep": 6042
       }
     },
     {
@@ -236,8 +236,8 @@
       "team": "TBB",
       "age": 24.3,
       "values": {
-        "oneQBStandard": 6541,
-        "oneQBTep": 6541,
+        "oneQBStandard": 6544,
+        "oneQBTep": 6544,
         "superflexStandard": 6084,
         "superflexTep": 6084
       }
@@ -248,10 +248,10 @@
       "team": "CHI",
       "age": 23,
       "values": {
-        "oneQBStandard": 6518,
-        "oneQBTep": 6518,
-        "superflexStandard": 6026,
-        "superflexTep": 6026
+        "oneQBStandard": 6520,
+        "oneQBTep": 6520,
+        "superflexStandard": 6028,
+        "superflexTep": 6028
       }
     },
     {
@@ -272,10 +272,10 @@
       "team": "TEN",
       "age": 21.9,
       "values": {
-        "oneQBStandard": 6412,
-        "oneQBTep": 6412,
-        "superflexStandard": 5900,
-        "superflexTep": 5900
+        "oneQBStandard": 6419,
+        "oneQBTep": 6419,
+        "superflexStandard": 5899,
+        "superflexTep": 5899
       }
     },
     {
@@ -284,10 +284,10 @@
       "team": "BAL",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 6393,
-        "oneQBTep": 6393,
-        "superflexStandard": 5971,
-        "superflexTep": 5971
+        "oneQBStandard": 6386,
+        "oneQBTep": 6386,
+        "superflexStandard": 5976,
+        "superflexTep": 5976
       }
     },
     {
@@ -296,10 +296,10 @@
       "team": "CAR",
       "age": 23.7,
       "values": {
-        "oneQBStandard": 6309,
-        "oneQBTep": 6309,
-        "superflexStandard": 5966,
-        "superflexTep": 5966
+        "oneQBStandard": 6318,
+        "oneQBTep": 6318,
+        "superflexStandard": 5971,
+        "superflexTep": 5971
       }
     },
     {
@@ -308,10 +308,10 @@
       "team": "NOS",
       "age": 26.4,
       "values": {
-        "oneQBStandard": 6292,
-        "oneQBTep": 6292,
-        "superflexStandard": 5882,
-        "superflexTep": 5882
+        "oneQBStandard": 6295,
+        "oneQBTep": 6295,
+        "superflexStandard": 5881,
+        "superflexTep": 5881
       }
     },
     {
@@ -320,10 +320,10 @@
       "team": "CIN",
       "age": 30,
       "values": {
-        "oneQBStandard": 6281,
-        "oneQBTep": 6281,
-        "superflexStandard": 8167,
-        "superflexTep": 8167
+        "oneQBStandard": 6278,
+        "oneQBTep": 6278,
+        "superflexStandard": 8169,
+        "superflexTep": 8169
       }
     },
     {
@@ -332,8 +332,8 @@
       "team": "CHI",
       "age": 25,
       "values": {
-        "oneQBStandard": 6207,
-        "oneQBTep": 6207,
+        "oneQBStandard": 6204,
+        "oneQBTep": 6204,
         "superflexStandard": 8339,
         "superflexTep": 8339
       }
@@ -346,8 +346,8 @@
       "values": {
         "oneQBStandard": 6165,
         "oneQBTep": 6165,
-        "superflexStandard": 5669,
-        "superflexTep": 5669
+        "superflexStandard": 5663,
+        "superflexTep": 5663
       }
     },
     {
@@ -356,10 +356,10 @@
       "team": "DAL",
       "age": 25.8,
       "values": {
-        "oneQBStandard": 6150,
-        "oneQBTep": 6150,
-        "superflexStandard": 5762,
-        "superflexTep": 5762
+        "oneQBStandard": 6144,
+        "oneQBTep": 6144,
+        "superflexStandard": 5755,
+        "superflexTep": 5755
       }
     },
     {
@@ -368,10 +368,10 @@
       "team": "GBP",
       "age": 27.6,
       "values": {
-        "oneQBStandard": 6148,
-        "oneQBTep": 6148,
-        "superflexStandard": 5807,
-        "superflexTep": 5807
+        "oneQBStandard": 6143,
+        "oneQBTep": 6143,
+        "superflexStandard": 5804,
+        "superflexTep": 5804
       }
     },
     {
@@ -380,10 +380,10 @@
       "team": "CIN",
       "age": 27.9,
       "values": {
-        "oneQBStandard": 6130,
-        "oneQBTep": 6130,
-        "superflexStandard": 5761,
-        "superflexTep": 5761
+        "oneQBStandard": 6134,
+        "oneQBTep": 6134,
+        "superflexStandard": 5764,
+        "superflexTep": 5764
       }
     },
     {
@@ -392,22 +392,10 @@
       "team": "JAC",
       "age": 23.8,
       "values": {
-        "oneQBStandard": 6050,
-        "oneQBTep": 6050,
+        "oneQBStandard": 6059,
+        "oneQBTep": 6059,
         "superflexStandard": 5534,
         "superflexTep": 5534
-      }
-    },
-    {
-      "name": "Nico Collins",
-      "position": "WR",
-      "team": "HOU",
-      "age": 27.7,
-      "values": {
-        "oneQBStandard": 6001,
-        "oneQBTep": 6001,
-        "superflexStandard": 5590,
-        "superflexTep": 5590
       }
     },
     {
@@ -416,10 +404,22 @@
       "team": "MIA",
       "age": 25.1,
       "values": {
-        "oneQBStandard": 5994,
-        "oneQBTep": 5994,
+        "oneQBStandard": 6000,
+        "oneQBTep": 6000,
         "superflexStandard": 5596,
         "superflexTep": 5596
+      }
+    },
+    {
+      "name": "Nico Collins",
+      "position": "WR",
+      "team": "HOU",
+      "age": 27.7,
+      "values": {
+        "oneQBStandard": 5996,
+        "oneQBTep": 5996,
+        "superflexStandard": 5587,
+        "superflexTep": 5587
       }
     },
     {
@@ -428,10 +428,10 @@
       "team": "IND",
       "age": 27.9,
       "values": {
-        "oneQBStandard": 5981,
-        "oneQBTep": 5981,
-        "superflexStandard": 5492,
-        "superflexTep": 5492
+        "oneQBStandard": 5978,
+        "oneQBTep": 5978,
+        "superflexStandard": 5489,
+        "superflexTep": 5489
       }
     },
     {
@@ -440,22 +440,10 @@
       "team": "NYJ",
       "age": 26.4,
       "values": {
-        "oneQBStandard": 5965,
-        "oneQBTep": 5965,
-        "superflexStandard": 5533,
-        "superflexTep": 5533
-      }
-    },
-    {
-      "name": "2028 Early 1st",
-      "position": "RDP",
-      "team": "FA",
-      "age": 0,
-      "values": {
-        "oneQBStandard": 5938,
-        "oneQBTep": 5938,
-        "superflexStandard": 5553,
-        "superflexTep": 5553
+        "oneQBStandard": 5966,
+        "oneQBTep": 5966,
+        "superflexStandard": 5525,
+        "superflexTep": 5525
       }
     },
     {
@@ -464,10 +452,22 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 5937,
-        "oneQBTep": 5937,
-        "superflexStandard": 5501,
-        "superflexTep": 5501
+        "oneQBStandard": 5938,
+        "oneQBTep": 5938,
+        "superflexStandard": 5504,
+        "superflexTep": 5504
+      }
+    },
+    {
+      "name": "2028 Early 1st",
+      "position": "RDP",
+      "team": "FA",
+      "age": 0,
+      "values": {
+        "oneQBStandard": 5932,
+        "oneQBTep": 5932,
+        "superflexStandard": 5565,
+        "superflexTep": 5565
       }
     },
     {
@@ -476,10 +476,10 @@
       "team": "SFO",
       "age": 30.5,
       "values": {
-        "oneQBStandard": 5906,
-        "oneQBTep": 5906,
-        "superflexStandard": 5505,
-        "superflexTep": 5505
+        "oneQBStandard": 5891,
+        "oneQBTep": 5891,
+        "superflexStandard": 5492,
+        "superflexTep": 5492
       }
     },
     {
@@ -488,10 +488,10 @@
       "team": "NOS",
       "age": 22.3,
       "values": {
-        "oneQBStandard": 5871,
-        "oneQBTep": 5871,
-        "superflexStandard": 5421,
-        "superflexTep": 5421
+        "oneQBStandard": 5867,
+        "oneQBTep": 5867,
+        "superflexStandard": 5424,
+        "superflexTep": 5424
       }
     },
     {
@@ -500,10 +500,10 @@
       "team": "SFO",
       "age": 26.9,
       "values": {
-        "oneQBStandard": 5849,
-        "oneQBTep": 5849,
-        "superflexStandard": 7400,
-        "superflexTep": 7400
+        "oneQBStandard": 5846,
+        "oneQBTep": 5846,
+        "superflexStandard": 7398,
+        "superflexTep": 7398
       }
     },
     {
@@ -512,10 +512,10 @@
       "team": "CHI",
       "age": 22.6,
       "values": {
-        "oneQBStandard": 5826,
-        "oneQBTep": 6480,
-        "superflexStandard": 5426,
-        "superflexTep": 6044
+        "oneQBStandard": 5832,
+        "oneQBTep": 6487,
+        "superflexStandard": 5444,
+        "superflexTep": 6063
       }
     },
     {
@@ -526,8 +526,8 @@
       "values": {
         "oneQBStandard": 5806,
         "oneQBTep": 5806,
-        "superflexStandard": 7176,
-        "superflexTep": 7176
+        "superflexStandard": 7190,
+        "superflexTep": 7190
       }
     },
     {
@@ -536,10 +536,10 @@
       "team": "CAR",
       "age": 27.5,
       "values": {
-        "oneQBStandard": 5758,
-        "oneQBTep": 5758,
-        "superflexStandard": 5200,
-        "superflexTep": 5200
+        "oneQBStandard": 5760,
+        "oneQBTep": 5760,
+        "superflexStandard": 5199,
+        "superflexTep": 5199
       }
     },
     {
@@ -550,8 +550,8 @@
       "values": {
         "oneQBStandard": 5657,
         "oneQBTep": 5657,
-        "superflexStandard": 5067,
-        "superflexTep": 5067
+        "superflexStandard": 5065,
+        "superflexTep": 5065
       }
     },
     {
@@ -560,10 +560,10 @@
       "team": "LAC",
       "age": 23.7,
       "values": {
-        "oneQBStandard": 5638,
-        "oneQBTep": 5638,
-        "superflexStandard": 5024,
-        "superflexTep": 5024
+        "oneQBStandard": 5646,
+        "oneQBTep": 5646,
+        "superflexStandard": 5031,
+        "superflexTep": 5031
       }
     },
     {
@@ -572,10 +572,10 @@
       "team": "PHI",
       "age": 28,
       "values": {
-        "oneQBStandard": 5603,
-        "oneQBTep": 5603,
-        "superflexStandard": 4996,
-        "superflexTep": 4996
+        "oneQBStandard": 5601,
+        "oneQBTep": 5601,
+        "superflexStandard": 5003,
+        "superflexTep": 5003
       }
     },
     {
@@ -584,10 +584,10 @@
       "team": "LAR",
       "age": 26,
       "values": {
-        "oneQBStandard": 5590,
-        "oneQBTep": 5590,
-        "superflexStandard": 4912,
-        "superflexTep": 4912
+        "oneQBStandard": 5594,
+        "oneQBTep": 5594,
+        "superflexStandard": 4915,
+        "superflexTep": 4915
       }
     },
     {
@@ -596,10 +596,10 @@
       "team": "JAC",
       "age": 27.2,
       "values": {
-        "oneQBStandard": 5568,
-        "oneQBTep": 5568,
-        "superflexStandard": 7067,
-        "superflexTep": 7067
+        "oneQBStandard": 5560,
+        "oneQBTep": 5560,
+        "superflexStandard": 7060,
+        "superflexTep": 7060
       }
     },
     {
@@ -608,10 +608,10 @@
       "team": "CLE",
       "age": 22.2,
       "values": {
-        "oneQBStandard": 5546,
-        "oneQBTep": 5546,
-        "superflexStandard": 4972,
-        "superflexTep": 4972
+        "oneQBStandard": 5549,
+        "oneQBTep": 5549,
+        "superflexStandard": 4963,
+        "superflexTep": 4963
       }
     },
     {
@@ -620,10 +620,10 @@
       "team": "BAL",
       "age": 29.9,
       "values": {
-        "oneQBStandard": 5531,
-        "oneQBTep": 5531,
-        "superflexStandard": 6160,
-        "superflexTep": 6160
+        "oneQBStandard": 5534,
+        "oneQBTep": 5534,
+        "superflexStandard": 6156,
+        "superflexTep": 6156
       }
     },
     {
@@ -632,10 +632,10 @@
       "team": "NYJ",
       "age": 25.5,
       "values": {
-        "oneQBStandard": 5504,
-        "oneQBTep": 5504,
-        "superflexStandard": 4826,
-        "superflexTep": 4826
+        "oneQBStandard": 5510,
+        "oneQBTep": 5510,
+        "superflexStandard": 4815,
+        "superflexTep": 4815
       }
     },
     {
@@ -644,10 +644,10 @@
       "team": "CHI",
       "age": 24.5,
       "values": {
-        "oneQBStandard": 5496,
-        "oneQBTep": 5496,
-        "superflexStandard": 4877,
-        "superflexTep": 4877
+        "oneQBStandard": 5499,
+        "oneQBTep": 5499,
+        "superflexStandard": 4884,
+        "superflexTep": 4884
       }
     },
     {
@@ -656,34 +656,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 5464,
-        "oneQBTep": 5464,
-        "superflexStandard": 4799,
-        "superflexTep": 4799
-      }
-    },
-    {
-      "name": "D'Andre Swift",
-      "position": "RB",
-      "team": "CHI",
-      "age": 27.9,
-      "values": {
-        "oneQBStandard": 5456,
-        "oneQBTep": 5456,
-        "superflexStandard": 4761,
-        "superflexTep": 4761
-      }
-    },
-    {
-      "name": "Harold Fannin",
-      "position": "TE",
-      "team": "CLE",
-      "age": 22.4,
-      "values": {
-        "oneQBStandard": 5449,
-        "oneQBTep": 6072,
-        "superflexStandard": 4912,
-        "superflexTep": 5484
+        "oneQBStandard": 5463,
+        "oneQBTep": 5463,
+        "superflexStandard": 4801,
+        "superflexTep": 4801
       }
     },
     {
@@ -692,10 +668,34 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 5445,
-        "oneQBTep": 5445,
-        "superflexStandard": 4840,
-        "superflexTep": 4840
+        "oneQBStandard": 5448,
+        "oneQBTep": 5448,
+        "superflexStandard": 4855,
+        "superflexTep": 4855
+      }
+    },
+    {
+      "name": "Harold Fannin",
+      "position": "TE",
+      "team": "CLE",
+      "age": 22.4,
+      "values": {
+        "oneQBStandard": 5443,
+        "oneQBTep": 6066,
+        "superflexStandard": 4900,
+        "superflexTep": 5472
+      }
+    },
+    {
+      "name": "D'Andre Swift",
+      "position": "RB",
+      "team": "CHI",
+      "age": 27.9,
+      "values": {
+        "oneQBStandard": 5443,
+        "oneQBTep": 5443,
+        "superflexStandard": 4751,
+        "superflexTep": 4751
       }
     },
     {
@@ -706,8 +706,8 @@
       "values": {
         "oneQBStandard": 5432,
         "oneQBTep": 6055,
-        "superflexStandard": 4940,
-        "superflexTep": 5514
+        "superflexStandard": 4937,
+        "superflexTep": 5511
       }
     },
     {
@@ -718,8 +718,8 @@
       "values": {
         "oneQBStandard": 5416,
         "oneQBTep": 5416,
-        "superflexStandard": 6586,
-        "superflexTep": 6586
+        "superflexStandard": 6574,
+        "superflexTep": 6574
       }
     },
     {
@@ -730,8 +730,8 @@
       "values": {
         "oneQBStandard": 5408,
         "oneQBTep": 5408,
-        "superflexStandard": 4809,
-        "superflexTep": 4809
+        "superflexStandard": 4814,
+        "superflexTep": 4814
       }
     },
     {
@@ -740,22 +740,10 @@
       "team": "TBB",
       "age": 24.1,
       "values": {
-        "oneQBStandard": 5380,
-        "oneQBTep": 5380,
-        "superflexStandard": 4797,
-        "superflexTep": 4797
-      }
-    },
-    {
-      "name": "Jameson Williams",
-      "position": "WR",
-      "team": "DET",
-      "age": 25.7,
-      "values": {
-        "oneQBStandard": 5376,
-        "oneQBTep": 5376,
-        "superflexStandard": 4776,
-        "superflexTep": 4776
+        "oneQBStandard": 5382,
+        "oneQBTep": 5382,
+        "superflexStandard": 4804,
+        "superflexTep": 4804
       }
     },
     {
@@ -764,10 +752,22 @@
       "team": "CLE",
       "age": 23,
       "values": {
-        "oneQBStandard": 5369,
-        "oneQBTep": 5369,
-        "superflexStandard": 4748,
-        "superflexTep": 4748
+        "oneQBStandard": 5377,
+        "oneQBTep": 5377,
+        "superflexStandard": 4744,
+        "superflexTep": 4744
+      }
+    },
+    {
+      "name": "Jameson Williams",
+      "position": "WR",
+      "team": "DET",
+      "age": 25.7,
+      "values": {
+        "oneQBStandard": 5373,
+        "oneQBTep": 5373,
+        "superflexStandard": 4773,
+        "superflexTep": 4773
       }
     },
     {
@@ -778,20 +778,8 @@
       "values": {
         "oneQBStandard": 5360,
         "oneQBTep": 5360,
-        "superflexStandard": 4688,
-        "superflexTep": 4688
-      }
-    },
-    {
-      "name": "Kyren Williams",
-      "position": "RB",
-      "team": "LAR",
-      "age": 26.3,
-      "values": {
-        "oneQBStandard": 5344,
-        "oneQBTep": 5344,
-        "superflexStandard": 4638,
-        "superflexTep": 4638
+        "superflexStandard": 4697,
+        "superflexTep": 4697
       }
     },
     {
@@ -800,10 +788,22 @@
       "team": "IND",
       "age": 24.5,
       "values": {
-        "oneQBStandard": 5338,
-        "oneQBTep": 5955,
-        "superflexStandard": 4813,
-        "superflexTep": 5378
+        "oneQBStandard": 5342,
+        "oneQBTep": 5959,
+        "superflexStandard": 4819,
+        "superflexTep": 5384
+      }
+    },
+    {
+      "name": "Kyren Williams",
+      "position": "RB",
+      "team": "LAR",
+      "age": 26.3,
+      "values": {
+        "oneQBStandard": 5340,
+        "oneQBTep": 5340,
+        "superflexStandard": 4632,
+        "superflexTep": 4632
       }
     },
     {
@@ -812,10 +812,10 @@
       "team": "CLE",
       "age": 23.1,
       "values": {
-        "oneQBStandard": 5281,
-        "oneQBTep": 5281,
-        "superflexStandard": 4662,
-        "superflexTep": 4662
+        "oneQBStandard": 5282,
+        "oneQBTep": 5282,
+        "superflexStandard": 4655,
+        "superflexTep": 4655
       }
     },
     {
@@ -826,8 +826,8 @@
       "values": {
         "oneQBStandard": 5208,
         "oneQBTep": 5208,
-        "superflexStandard": 6325,
-        "superflexTep": 6325
+        "superflexStandard": 6318,
+        "superflexTep": 6318
       }
     },
     {
@@ -836,10 +836,10 @@
       "team": "CIN",
       "age": 26.7,
       "values": {
-        "oneQBStandard": 5172,
-        "oneQBTep": 5172,
-        "superflexStandard": 4305,
-        "superflexTep": 4305
+        "oneQBStandard": 5165,
+        "oneQBTep": 5165,
+        "superflexStandard": 4269,
+        "superflexTep": 4269
       }
     },
     {
@@ -850,8 +850,8 @@
       "values": {
         "oneQBStandard": 5110,
         "oneQBTep": 5110,
-        "superflexStandard": 6131,
-        "superflexTep": 6131
+        "superflexStandard": 6119,
+        "superflexTep": 6119
       }
     },
     {
@@ -860,10 +860,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 5104,
-        "oneQBTep": 5104,
-        "superflexStandard": 4528,
-        "superflexTep": 4528
+        "oneQBStandard": 5101,
+        "oneQBTep": 5101,
+        "superflexStandard": 4529,
+        "superflexTep": 4529
       }
     },
     {
@@ -872,10 +872,10 @@
       "team": "PHI",
       "age": 22.5,
       "values": {
-        "oneQBStandard": 5073,
-        "oneQBTep": 5073,
-        "superflexStandard": 4535,
-        "superflexTep": 4535
+        "oneQBStandard": 5074,
+        "oneQBTep": 5074,
+        "superflexStandard": 4545,
+        "superflexTep": 4545
       }
     },
     {
@@ -884,34 +884,10 @@
       "team": "NYJ",
       "age": 23,
       "values": {
-        "oneQBStandard": 5068,
-        "oneQBTep": 5068,
-        "superflexStandard": 4456,
-        "superflexTep": 4456
-      }
-    },
-    {
-      "name": "Jadarian Price",
-      "position": "RB",
-      "team": "SEA",
-      "age": 23.2,
-      "values": {
-        "oneQBStandard": 5053,
-        "oneQBTep": 5053,
-        "superflexStandard": 4396,
-        "superflexTep": 4396
-      }
-    },
-    {
-      "name": "Ladd McConkey",
-      "position": "WR",
-      "team": "LAC",
-      "age": 25.1,
-      "values": {
-        "oneQBStandard": 5051,
-        "oneQBTep": 5051,
-        "superflexStandard": 4436,
-        "superflexTep": 4436
+        "oneQBStandard": 5067,
+        "oneQBTep": 5067,
+        "superflexStandard": 4473,
+        "superflexTep": 4473
       }
     },
     {
@@ -920,10 +896,34 @@
       "team": "DET",
       "age": 25.9,
       "values": {
+        "oneQBStandard": 5052,
+        "oneQBTep": 5645,
+        "superflexStandard": 4462,
+        "superflexTep": 5000
+      }
+    },
+    {
+      "name": "Ladd McConkey",
+      "position": "WR",
+      "team": "LAC",
+      "age": 25.1,
+      "values": {
         "oneQBStandard": 5047,
-        "oneQBTep": 5640,
-        "superflexStandard": 4456,
-        "superflexTep": 4993
+        "oneQBTep": 5047,
+        "superflexStandard": 4434,
+        "superflexTep": 4434
+      }
+    },
+    {
+      "name": "Jadarian Price",
+      "position": "RB",
+      "team": "SEA",
+      "age": 23.2,
+      "values": {
+        "oneQBStandard": 5046,
+        "oneQBTep": 5046,
+        "superflexStandard": 4399,
+        "superflexTep": 4399
       }
     },
     {
@@ -932,10 +932,10 @@
       "team": "NYG",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 5036,
-        "oneQBTep": 5036,
-        "superflexStandard": 4214,
-        "superflexTep": 4214
+        "oneQBStandard": 5023,
+        "oneQBTep": 5023,
+        "superflexStandard": 4202,
+        "superflexTep": 4202
       }
     },
     {
@@ -956,10 +956,10 @@
       "team": "PIT",
       "age": 28.1,
       "values": {
-        "oneQBStandard": 4933,
-        "oneQBTep": 4933,
-        "superflexStandard": 4102,
-        "superflexTep": 4102
+        "oneQBStandard": 4935,
+        "oneQBTep": 4935,
+        "superflexStandard": 4101,
+        "superflexTep": 4101
       }
     },
     {
@@ -968,10 +968,10 @@
       "team": "KCC",
       "age": 26.6,
       "values": {
-        "oneQBStandard": 4866,
-        "oneQBTep": 4866,
-        "superflexStandard": 4166,
-        "superflexTep": 4166
+        "oneQBStandard": 4869,
+        "oneQBTep": 4869,
+        "superflexStandard": 4159,
+        "superflexTep": 4159
       }
     },
     {
@@ -980,10 +980,10 @@
       "team": "WAS",
       "age": 22.4,
       "values": {
-        "oneQBStandard": 4837,
-        "oneQBTep": 4837,
-        "superflexStandard": 4121,
-        "superflexTep": 4121
+        "oneQBStandard": 4842,
+        "oneQBTep": 4842,
+        "superflexStandard": 4120,
+        "superflexTep": 4120
       }
     },
     {
@@ -992,10 +992,10 @@
       "team": "SFO",
       "age": 33.2,
       "values": {
-        "oneQBStandard": 4806,
-        "oneQBTep": 5378,
-        "superflexStandard": 4100,
-        "superflexTep": 4608
+        "oneQBStandard": 4814,
+        "oneQBTep": 5387,
+        "superflexStandard": 4096,
+        "superflexTep": 4603
       }
     },
     {
@@ -1004,10 +1004,10 @@
       "team": "GBP",
       "age": 26.1,
       "values": {
-        "oneQBStandard": 4772,
-        "oneQBTep": 5341,
-        "superflexStandard": 4183,
-        "superflexTep": 4697
+        "oneQBStandard": 4779,
+        "oneQBTep": 5349,
+        "superflexStandard": 4191,
+        "superflexTep": 4706
       }
     },
     {
@@ -1016,8 +1016,8 @@
       "team": "LVR",
       "age": 23.2,
       "values": {
-        "oneQBStandard": 4747,
-        "oneQBTep": 4747,
+        "oneQBStandard": 4746,
+        "oneQBTep": 4746,
         "superflexStandard": 6020,
         "superflexTep": 6020
       }
@@ -1030,8 +1030,8 @@
       "values": {
         "oneQBStandard": 4702,
         "oneQBTep": 4702,
-        "superflexStandard": 5410,
-        "superflexTep": 5410
+        "superflexStandard": 5413,
+        "superflexTep": 5413
       }
     },
     {
@@ -1040,10 +1040,10 @@
       "team": "HOU",
       "age": 25.2,
       "values": {
-        "oneQBStandard": 4688,
-        "oneQBTep": 4688,
-        "superflexStandard": 6161,
-        "superflexTep": 6161
+        "oneQBStandard": 4685,
+        "oneQBTep": 4685,
+        "superflexStandard": 6152,
+        "superflexTep": 6152
       }
     },
     {
@@ -1052,10 +1052,10 @@
       "team": "NYJ",
       "age": 22.9,
       "values": {
-        "oneQBStandard": 4630,
-        "oneQBTep": 4630,
-        "superflexStandard": 3958,
-        "superflexTep": 3958
+        "oneQBStandard": 4640,
+        "oneQBTep": 4640,
+        "superflexStandard": 3971,
+        "superflexTep": 3971
       }
     },
     {
@@ -1064,10 +1064,10 @@
       "team": "CAR",
       "age": 25.1,
       "values": {
-        "oneQBStandard": 4576,
-        "oneQBTep": 4576,
-        "superflexStandard": 3996,
-        "superflexTep": 3996
+        "oneQBStandard": 4586,
+        "oneQBTep": 4586,
+        "superflexStandard": 4005,
+        "superflexTep": 4005
       }
     },
     {
@@ -1076,10 +1076,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 4571,
-        "oneQBTep": 4571,
-        "superflexStandard": 3965,
-        "superflexTep": 3965
+        "oneQBStandard": 4568,
+        "oneQBTep": 4568,
+        "superflexStandard": 3973,
+        "superflexTep": 3973
       }
     },
     {
@@ -1088,10 +1088,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 4566,
-        "oneQBTep": 4566,
-        "superflexStandard": 3933,
-        "superflexTep": 3933
+        "oneQBStandard": 4555,
+        "oneQBTep": 4555,
+        "superflexStandard": 3939,
+        "superflexTep": 3939
       }
     },
     {
@@ -1100,10 +1100,10 @@
       "team": "ARI",
       "age": 26.8,
       "values": {
-        "oneQBStandard": 4547,
-        "oneQBTep": 4547,
-        "superflexStandard": 3760,
-        "superflexTep": 3760
+        "oneQBStandard": 4549,
+        "oneQBTep": 4549,
+        "superflexStandard": 3763,
+        "superflexTep": 3763
       }
     },
     {
@@ -1112,10 +1112,10 @@
       "team": "NYJ",
       "age": 21.8,
       "values": {
-        "oneQBStandard": 4497,
-        "oneQBTep": 5043,
-        "superflexStandard": 3932,
-        "superflexTep": 4425
+        "oneQBStandard": 4500,
+        "oneQBTep": 5046,
+        "superflexStandard": 3926,
+        "superflexTep": 4419
       }
     },
     {
@@ -1124,10 +1124,10 @@
       "team": "CHI",
       "age": 24.5,
       "values": {
-        "oneQBStandard": 4469,
-        "oneQBTep": 4469,
-        "superflexStandard": 3747,
-        "superflexTep": 3747
+        "oneQBStandard": 4472,
+        "oneQBTep": 4472,
+        "superflexStandard": 3752,
+        "superflexTep": 3752
       }
     },
     {
@@ -1136,10 +1136,10 @@
       "team": "KCC",
       "age": 25.3,
       "values": {
-        "oneQBStandard": 4457,
-        "oneQBTep": 4457,
-        "superflexStandard": 3777,
-        "superflexTep": 3777
+        "oneQBStandard": 4455,
+        "oneQBTep": 4455,
+        "superflexStandard": 3781,
+        "superflexTep": 3781
       }
     },
     {
@@ -1148,22 +1148,10 @@
       "team": "MIA",
       "age": 22.9,
       "values": {
-        "oneQBStandard": 4426,
-        "oneQBTep": 4426,
-        "superflexStandard": 3693,
-        "superflexTep": 3693
-      }
-    },
-    {
-      "name": "Saquon Barkley",
-      "position": "RB",
-      "team": "PHI",
-      "age": 29.8,
-      "values": {
-        "oneQBStandard": 4422,
-        "oneQBTep": 4422,
-        "superflexStandard": 3712,
-        "superflexTep": 3712
+        "oneQBStandard": 4427,
+        "oneQBTep": 4427,
+        "superflexStandard": 3697,
+        "superflexTep": 3697
       }
     },
     {
@@ -1172,22 +1160,22 @@
       "team": "DAL",
       "age": 33.4,
       "values": {
-        "oneQBStandard": 4419,
-        "oneQBTep": 4419,
+        "oneQBStandard": 4422,
+        "oneQBTep": 4422,
         "superflexStandard": 5327,
         "superflexTep": 5327
       }
     },
     {
-      "name": "Caleb Douglas",
-      "position": "WR",
-      "team": "MIA",
-      "age": 23.2,
+      "name": "Saquon Barkley",
+      "position": "RB",
+      "team": "PHI",
+      "age": 29.8,
       "values": {
-        "oneQBStandard": 4365,
-        "oneQBTep": 4365,
-        "superflexStandard": 3650,
-        "superflexTep": 3650
+        "oneQBStandard": 4419,
+        "oneQBTep": 4419,
+        "superflexStandard": 3697,
+        "superflexTep": 3697
       }
     },
     {
@@ -1196,10 +1184,22 @@
       "team": "SEA",
       "age": 25.9,
       "values": {
-        "oneQBStandard": 4361,
-        "oneQBTep": 4361,
-        "superflexStandard": 3682,
-        "superflexTep": 3682
+        "oneQBStandard": 4372,
+        "oneQBTep": 4372,
+        "superflexStandard": 3686,
+        "superflexTep": 3686
+      }
+    },
+    {
+      "name": "Caleb Douglas",
+      "position": "WR",
+      "team": "MIA",
+      "age": 23.2,
+      "values": {
+        "oneQBStandard": 4368,
+        "oneQBTep": 4368,
+        "superflexStandard": 3653,
+        "superflexTep": 3653
       }
     },
     {
@@ -1208,8 +1208,8 @@
       "team": "PIT",
       "age": 23,
       "values": {
-        "oneQBStandard": 4318,
-        "oneQBTep": 4318,
+        "oneQBStandard": 4319,
+        "oneQBTep": 4319,
         "superflexStandard": 3660,
         "superflexTep": 3660
       }
@@ -1220,10 +1220,10 @@
       "team": "BUF",
       "age": 29.6,
       "values": {
-        "oneQBStandard": 4306,
-        "oneQBTep": 4306,
-        "superflexStandard": 3559,
-        "superflexTep": 3559
+        "oneQBStandard": 4309,
+        "oneQBTep": 4309,
+        "superflexStandard": 3553,
+        "superflexTep": 3553
       }
     },
     {
@@ -1234,32 +1234,8 @@
       "values": {
         "oneQBStandard": 4287,
         "oneQBTep": 4287,
-        "superflexStandard": 3582,
-        "superflexTep": 3582
-      }
-    },
-    {
-      "name": "De'Zhaun Stribling",
-      "position": "WR",
-      "team": "SFO",
-      "age": 24,
-      "values": {
-        "oneQBStandard": 4261,
-        "oneQBTep": 4261,
-        "superflexStandard": 3565,
-        "superflexTep": 3565
-      }
-    },
-    {
-      "name": "Tony Pollard",
-      "position": "RB",
-      "team": "TEN",
-      "age": 29.6,
-      "values": {
-        "oneQBStandard": 4243,
-        "oneQBTep": 4243,
-        "superflexStandard": 3390,
-        "superflexTep": 3390
+        "superflexStandard": 3588,
+        "superflexTep": 3588
       }
     },
     {
@@ -1270,8 +1246,32 @@
       "values": {
         "oneQBStandard": 4242,
         "oneQBTep": 4242,
-        "superflexStandard": 5018,
-        "superflexTep": 5018
+        "superflexStandard": 5022,
+        "superflexTep": 5022
+      }
+    },
+    {
+      "name": "Tony Pollard",
+      "position": "RB",
+      "team": "TEN",
+      "age": 29.6,
+      "values": {
+        "oneQBStandard": 4242,
+        "oneQBTep": 4242,
+        "superflexStandard": 3376,
+        "superflexTep": 3376
+      }
+    },
+    {
+      "name": "De'Zhaun Stribling",
+      "position": "WR",
+      "team": "SFO",
+      "age": 24,
+      "values": {
+        "oneQBStandard": 4241,
+        "oneQBTep": 4241,
+        "superflexStandard": 3538,
+        "superflexTep": 3538
       }
     },
     {
@@ -1282,8 +1282,8 @@
       "values": {
         "oneQBStandard": 4229,
         "oneQBTep": 4229,
-        "superflexStandard": 3515,
-        "superflexTep": 3515
+        "superflexStandard": 3513,
+        "superflexTep": 3513
       }
     },
     {
@@ -1292,10 +1292,10 @@
       "team": "DET",
       "age": 32.1,
       "values": {
-        "oneQBStandard": 4190,
-        "oneQBTep": 4190,
-        "superflexStandard": 4899,
-        "superflexTep": 4899
+        "oneQBStandard": 4194,
+        "oneQBTep": 4194,
+        "superflexStandard": 4912,
+        "superflexTep": 4912
       }
     },
     {
@@ -1316,10 +1316,10 @@
       "team": "NEP",
       "age": 24.1,
       "values": {
-        "oneQBStandard": 4158,
-        "oneQBTep": 4158,
-        "superflexStandard": 3331,
-        "superflexTep": 3331
+        "oneQBStandard": 4146,
+        "oneQBTep": 4146,
+        "superflexStandard": 3337,
+        "superflexTep": 3337
       }
     },
     {
@@ -1330,8 +1330,8 @@
       "values": {
         "oneQBStandard": 4145,
         "oneQBTep": 4145,
-        "superflexStandard": 3396,
-        "superflexTep": 3396
+        "superflexStandard": 3393,
+        "superflexTep": 3393
       }
     },
     {
@@ -1340,10 +1340,10 @@
       "team": "DEN",
       "age": 28,
       "values": {
-        "oneQBStandard": 4138,
-        "oneQBTep": 4138,
-        "superflexStandard": 3281,
-        "superflexTep": 3281
+        "oneQBStandard": 4135,
+        "oneQBTep": 4135,
+        "superflexStandard": 3279,
+        "superflexTep": 3279
       }
     },
     {
@@ -1352,46 +1352,10 @@
       "team": "SFO",
       "age": 25.1,
       "values": {
-        "oneQBStandard": 4096,
-        "oneQBTep": 4096,
-        "superflexStandard": 3356,
-        "superflexTep": 3356
-      }
-    },
-    {
-      "name": "Mike Evans",
-      "position": "WR",
-      "team": "SFO",
-      "age": 33.3,
-      "values": {
-        "oneQBStandard": 4050,
-        "oneQBTep": 4050,
-        "superflexStandard": 3334,
-        "superflexTep": 3334
-      }
-    },
-    {
-      "name": "Jordan Addison",
-      "position": "WR",
-      "team": "MIN",
-      "age": 24.8,
-      "values": {
-        "oneQBStandard": 4049,
-        "oneQBTep": 4049,
-        "superflexStandard": 3260,
-        "superflexTep": 3260
-      }
-    },
-    {
-      "name": "Jalen Hurts",
-      "position": "QB",
-      "team": "PHI",
-      "age": 28.3,
-      "values": {
-        "oneQBStandard": 4038,
-        "oneQBTep": 4038,
-        "superflexStandard": 4535,
-        "superflexTep": 4535
+        "oneQBStandard": 4093,
+        "oneQBTep": 4093,
+        "superflexStandard": 3350,
+        "superflexTep": 3350
       }
     },
     {
@@ -1400,10 +1364,46 @@
       "team": "NYG",
       "age": 23.3,
       "values": {
-        "oneQBStandard": 4026,
-        "oneQBTep": 4026,
-        "superflexStandard": 3267,
-        "superflexTep": 3267
+        "oneQBStandard": 4053,
+        "oneQBTep": 4053,
+        "superflexStandard": 3279,
+        "superflexTep": 3279
+      }
+    },
+    {
+      "name": "Mike Evans",
+      "position": "WR",
+      "team": "SFO",
+      "age": 33.3,
+      "values": {
+        "oneQBStandard": 4047,
+        "oneQBTep": 4047,
+        "superflexStandard": 3333,
+        "superflexTep": 3333
+      }
+    },
+    {
+      "name": "Jalen Hurts",
+      "position": "QB",
+      "team": "PHI",
+      "age": 28.3,
+      "values": {
+        "oneQBStandard": 4041,
+        "oneQBTep": 4041,
+        "superflexStandard": 4531,
+        "superflexTep": 4531
+      }
+    },
+    {
+      "name": "Jordan Addison",
+      "position": "WR",
+      "team": "MIN",
+      "age": 24.8,
+      "values": {
+        "oneQBStandard": 4041,
+        "oneQBTep": 4041,
+        "superflexStandard": 3254,
+        "superflexTep": 3254
       }
     },
     {
@@ -1412,10 +1412,10 @@
       "team": "GBP",
       "age": 28.8,
       "values": {
-        "oneQBStandard": 4020,
-        "oneQBTep": 4020,
-        "superflexStandard": 3198,
-        "superflexTep": 3198
+        "oneQBStandard": 4017,
+        "oneQBTep": 4017,
+        "superflexStandard": 3192,
+        "superflexTep": 3192
       }
     },
     {
@@ -1424,22 +1424,22 @@
       "team": "BUF",
       "age": 27.1,
       "values": {
-        "oneQBStandard": 3977,
-        "oneQBTep": 4484,
-        "superflexStandard": 3211,
-        "superflexTep": 3646
+        "oneQBStandard": 3975,
+        "oneQBTep": 4482,
+        "superflexStandard": 3212,
+        "superflexTep": 3647
       }
     },
     {
-      "name": "2027 Late 2nd",
-      "position": "RDP",
-      "team": "FA",
-      "age": 0,
+      "name": "Jacory Croskey-Merritt",
+      "position": "RB",
+      "team": "WAS",
+      "age": 25.6,
       "values": {
         "oneQBStandard": 3957,
         "oneQBTep": 3957,
-        "superflexStandard": 3188,
-        "superflexTep": 3188
+        "superflexStandard": 3139,
+        "superflexTep": 3139
       }
     },
     {
@@ -1450,20 +1450,32 @@
       "values": {
         "oneQBStandard": 3956,
         "oneQBTep": 3956,
-        "superflexStandard": 3191,
-        "superflexTep": 3191
+        "superflexStandard": 3207,
+        "superflexTep": 3207
       }
     },
     {
-      "name": "Jacory Croskey-Merritt",
-      "position": "RB",
-      "team": "WAS",
-      "age": 25.6,
+      "name": "2027 Late 2nd",
+      "position": "RDP",
+      "team": "FA",
+      "age": 0,
       "values": {
-        "oneQBStandard": 3952,
-        "oneQBTep": 3952,
-        "superflexStandard": 3151,
-        "superflexTep": 3151
+        "oneQBStandard": 3954,
+        "oneQBTep": 3954,
+        "superflexStandard": 3187,
+        "superflexTep": 3187
+      }
+    },
+    {
+      "name": "Justin Herbert",
+      "position": "QB",
+      "team": "LAC",
+      "age": 28.7,
+      "values": {
+        "oneQBStandard": 3948,
+        "oneQBTep": 3948,
+        "superflexStandard": 4819,
+        "superflexTep": 4819
       }
     },
     {
@@ -1474,8 +1486,8 @@
       "values": {
         "oneQBStandard": 3948,
         "oneQBTep": 3948,
-        "superflexStandard": 3244,
-        "superflexTep": 3244
+        "superflexStandard": 3241,
+        "superflexTep": 3241
       }
     },
     {
@@ -1486,20 +1498,8 @@
       "values": {
         "oneQBStandard": 3946,
         "oneQBTep": 3946,
-        "superflexStandard": 4488,
-        "superflexTep": 4488
-      }
-    },
-    {
-      "name": "Justin Herbert",
-      "position": "QB",
-      "team": "LAC",
-      "age": 28.7,
-      "values": {
-        "oneQBStandard": 3945,
-        "oneQBTep": 3945,
-        "superflexStandard": 4827,
-        "superflexTep": 4827
+        "superflexStandard": 4481,
+        "superflexTep": 4481
       }
     },
     {
@@ -1510,8 +1510,8 @@
       "values": {
         "oneQBStandard": 3941,
         "oneQBTep": 3941,
-        "superflexStandard": 3198,
-        "superflexTep": 3198
+        "superflexStandard": 3212,
+        "superflexTep": 3212
       }
     },
     {
@@ -1544,8 +1544,8 @@
       "team": "IND",
       "age": 26.6,
       "values": {
-        "oneQBStandard": 3916,
-        "oneQBTep": 3916,
+        "oneQBStandard": 3915,
+        "oneQBTep": 3915,
         "superflexStandard": 3186,
         "superflexTep": 3186
       }
@@ -1556,22 +1556,10 @@
       "team": "NYJ",
       "age": 24.2,
       "values": {
-        "oneQBStandard": 3908,
-        "oneQBTep": 3908,
-        "superflexStandard": 3184,
-        "superflexTep": 3184
-      }
-    },
-    {
-      "name": "Ja'Kobi Lane",
-      "position": "WR",
-      "team": "BAL",
-      "age": 22.3,
-      "values": {
-        "oneQBStandard": 3896,
-        "oneQBTep": 3896,
-        "superflexStandard": 3026,
-        "superflexTep": 3026
+        "oneQBStandard": 3904,
+        "oneQBTep": 3904,
+        "superflexStandard": 3189,
+        "superflexTep": 3189
       }
     },
     {
@@ -1580,10 +1568,22 @@
       "team": "ATL",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 3874,
-        "oneQBTep": 4377,
-        "superflexStandard": 3187,
-        "superflexTep": 3622
+        "oneQBStandard": 3878,
+        "oneQBTep": 4381,
+        "superflexStandard": 3175,
+        "superflexTep": 3610
+      }
+    },
+    {
+      "name": "Ja'Kobi Lane",
+      "position": "WR",
+      "team": "BAL",
+      "age": 22.3,
+      "values": {
+        "oneQBStandard": 3877,
+        "oneQBTep": 3877,
+        "superflexStandard": 3030,
+        "superflexTep": 3030
       }
     },
     {
@@ -1592,10 +1592,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 3825,
-        "oneQBTep": 3825,
-        "superflexStandard": 3183,
-        "superflexTep": 3183
+        "oneQBStandard": 3836,
+        "oneQBTep": 3836,
+        "superflexStandard": 3188,
+        "superflexTep": 3188
       }
     },
     {
@@ -1604,22 +1604,10 @@
       "team": "JAC",
       "age": 24.2,
       "values": {
-        "oneQBStandard": 3825,
-        "oneQBTep": 3825,
-        "superflexStandard": 3077,
-        "superflexTep": 3077
-      }
-    },
-    {
-      "name": "Tyler Shough",
-      "position": "QB",
-      "team": "NOS",
-      "age": 27.2,
-      "values": {
-        "oneQBStandard": 3817,
-        "oneQBTep": 3817,
-        "superflexStandard": 4211,
-        "superflexTep": 4211
+        "oneQBStandard": 3819,
+        "oneQBTep": 3819,
+        "superflexStandard": 3071,
+        "superflexTep": 3071
       }
     },
     {
@@ -1628,10 +1616,22 @@
       "team": "NEP",
       "age": 29.4,
       "values": {
-        "oneQBStandard": 3815,
-        "oneQBTep": 3815,
-        "superflexStandard": 3092,
-        "superflexTep": 3092
+        "oneQBStandard": 3817,
+        "oneQBTep": 3817,
+        "superflexStandard": 3074,
+        "superflexTep": 3074
+      }
+    },
+    {
+      "name": "Tyler Shough",
+      "position": "QB",
+      "team": "NOS",
+      "age": 27.2,
+      "values": {
+        "oneQBStandard": 3814,
+        "oneQBTep": 3814,
+        "superflexStandard": 4209,
+        "superflexTep": 4209
       }
     },
     {
@@ -1642,8 +1642,8 @@
       "values": {
         "oneQBStandard": 3789,
         "oneQBTep": 3789,
-        "superflexStandard": 3015,
-        "superflexTep": 3015
+        "superflexStandard": 3024,
+        "superflexTep": 3024
       }
     },
     {
@@ -1652,10 +1652,10 @@
       "team": "JAC",
       "age": 25.9,
       "values": {
-        "oneQBStandard": 3775,
-        "oneQBTep": 4272,
-        "superflexStandard": 3101,
-        "superflexTep": 3532
+        "oneQBStandard": 3759,
+        "oneQBTep": 4254,
+        "superflexStandard": 3103,
+        "superflexTep": 3533
       }
     },
     {
@@ -1676,10 +1676,10 @@
       "team": "LAR",
       "age": 23.7,
       "values": {
-        "oneQBStandard": 3738,
-        "oneQBTep": 4232,
-        "superflexStandard": 2989,
-        "superflexTep": 3413
+        "oneQBStandard": 3744,
+        "oneQBTep": 4238,
+        "superflexStandard": 3002,
+        "superflexTep": 3428
       }
     },
     {
@@ -1690,8 +1690,8 @@
       "values": {
         "oneQBStandard": 3724,
         "oneQBTep": 3724,
-        "superflexStandard": 4680,
-        "superflexTep": 4680
+        "superflexStandard": 4685,
+        "superflexTep": 4685
       }
     },
     {
@@ -1700,10 +1700,10 @@
       "team": "HOU",
       "age": 25.9,
       "values": {
-        "oneQBStandard": 3723,
-        "oneQBTep": 3723,
-        "superflexStandard": 2884,
-        "superflexTep": 2884
+        "oneQBStandard": 3720,
+        "oneQBTep": 3720,
+        "superflexStandard": 2872,
+        "superflexTep": 2872
       }
     },
     {
@@ -1712,8 +1712,8 @@
       "team": "DEN",
       "age": 24,
       "values": {
-        "oneQBStandard": 3692,
-        "oneQBTep": 3692,
+        "oneQBStandard": 3686,
+        "oneQBTep": 3686,
         "superflexStandard": 2887,
         "superflexTep": 2887
       }
@@ -1724,22 +1724,10 @@
       "team": "MIN",
       "age": 29.4,
       "values": {
-        "oneQBStandard": 3661,
-        "oneQBTep": 4149,
-        "superflexStandard": 3108,
-        "superflexTep": 3539
-      }
-    },
-    {
-      "name": "Jayden Higgins",
-      "position": "WR",
-      "team": "HOU",
-      "age": 24,
-      "values": {
-        "oneQBStandard": 3639,
-        "oneQBTep": 3639,
-        "superflexStandard": 2947,
-        "superflexTep": 2947
+        "oneQBStandard": 3655,
+        "oneQBTep": 4142,
+        "superflexStandard": 3098,
+        "superflexTep": 3528
       }
     },
     {
@@ -1748,10 +1736,22 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 3635,
-        "oneQBTep": 3635,
-        "superflexStandard": 3096,
-        "superflexTep": 3096
+        "oneQBStandard": 3638,
+        "oneQBTep": 3638,
+        "superflexStandard": 3087,
+        "superflexTep": 3087
+      }
+    },
+    {
+      "name": "Jayden Higgins",
+      "position": "WR",
+      "team": "HOU",
+      "age": 24,
+      "values": {
+        "oneQBStandard": 3637,
+        "oneQBTep": 3637,
+        "superflexStandard": 2944,
+        "superflexTep": 2944
       }
     },
     {
@@ -1760,10 +1760,10 @@
       "team": "HOU",
       "age": 27.1,
       "values": {
-        "oneQBStandard": 3614,
-        "oneQBTep": 3614,
-        "superflexStandard": 2863,
-        "superflexTep": 2863
+        "oneQBStandard": 3617,
+        "oneQBTep": 3617,
+        "superflexStandard": 2866,
+        "superflexTep": 2866
       }
     },
     {
@@ -1772,10 +1772,10 @@
       "team": "CLE",
       "age": 22.2,
       "values": {
-        "oneQBStandard": 3608,
-        "oneQBTep": 3608,
-        "superflexStandard": 2831,
-        "superflexTep": 2831
+        "oneQBStandard": 3607,
+        "oneQBTep": 3607,
+        "superflexStandard": 2832,
+        "superflexTep": 2832
       }
     },
     {
@@ -1786,20 +1786,8 @@
       "values": {
         "oneQBStandard": 3606,
         "oneQBTep": 3606,
-        "superflexStandard": 3014,
-        "superflexTep": 3014
-      }
-    },
-    {
-      "name": "Ted Hurst",
-      "position": "WR",
-      "team": "TBB",
-      "age": 22.4,
-      "values": {
-        "oneQBStandard": 3586,
-        "oneQBTep": 3586,
-        "superflexStandard": 2923,
-        "superflexTep": 2923
+        "superflexStandard": 3012,
+        "superflexTep": 3012
       }
     },
     {
@@ -1808,22 +1796,22 @@
       "team": "NEP",
       "age": 22.8,
       "values": {
-        "oneQBStandard": 3585,
-        "oneQBTep": 4069,
-        "superflexStandard": 2919,
-        "superflexTep": 3340
+        "oneQBStandard": 3598,
+        "oneQBTep": 4083,
+        "superflexStandard": 2929,
+        "superflexTep": 3350
       }
     },
     {
-      "name": "Khalil Shakir",
+      "name": "Ted Hurst",
       "position": "WR",
-      "team": "BUF",
-      "age": 26.8,
+      "team": "TBB",
+      "age": 22.4,
       "values": {
-        "oneQBStandard": 3487,
-        "oneQBTep": 3487,
-        "superflexStandard": 2776,
-        "superflexTep": 2776
+        "oneQBStandard": 3595,
+        "oneQBTep": 3595,
+        "superflexStandard": 2929,
+        "superflexTep": 2929
       }
     },
     {
@@ -1832,10 +1820,46 @@
       "team": "LVR",
       "age": 25.4,
       "values": {
-        "oneQBStandard": 3486,
-        "oneQBTep": 3961,
-        "superflexStandard": 2925,
-        "superflexTep": 3346
+        "oneQBStandard": 3489,
+        "oneQBTep": 3964,
+        "superflexStandard": 2931,
+        "superflexTep": 3352
+      }
+    },
+    {
+      "name": "Khalil Shakir",
+      "position": "WR",
+      "team": "BUF",
+      "age": 26.8,
+      "values": {
+        "oneQBStandard": 3480,
+        "oneQBTep": 3480,
+        "superflexStandard": 2770,
+        "superflexTep": 2770
+      }
+    },
+    {
+      "name": "Tre Tucker",
+      "position": "WR",
+      "team": "LVR",
+      "age": 25.7,
+      "values": {
+        "oneQBStandard": 3480,
+        "oneQBTep": 3480,
+        "superflexStandard": 2698,
+        "superflexTep": 2698
+      }
+    },
+    {
+      "name": "Stefon Diggs",
+      "position": "WR",
+      "team": "WAS",
+      "age": 33,
+      "values": {
+        "oneQBStandard": 3476,
+        "oneQBTep": 3476,
+        "superflexStandard": 2793,
+        "superflexTep": 2793
       }
     },
     {
@@ -1844,8 +1868,8 @@
       "team": "ARI",
       "age": 26.6,
       "values": {
-        "oneQBStandard": 3478,
-        "oneQBTep": 3478,
+        "oneQBStandard": 3475,
+        "oneQBTep": 3475,
         "superflexStandard": 2765,
         "superflexTep": 2765
       }
@@ -1856,34 +1880,10 @@
       "team": "IND",
       "age": 25.1,
       "values": {
-        "oneQBStandard": 3477,
-        "oneQBTep": 3477,
-        "superflexStandard": 2773,
-        "superflexTep": 2773
-      }
-    },
-    {
-      "name": "Tre Tucker",
-      "position": "WR",
-      "team": "LVR",
-      "age": 25.7,
-      "values": {
-        "oneQBStandard": 3475,
-        "oneQBTep": 3475,
-        "superflexStandard": 2692,
-        "superflexTep": 2692
-      }
-    },
-    {
-      "name": "Stefon Diggs",
-      "position": "WR",
-      "team": "WAS",
-      "age": 33,
-      "values": {
-        "oneQBStandard": 3473,
-        "oneQBTep": 3473,
-        "superflexStandard": 2784,
-        "superflexTep": 2784
+        "oneQBStandard": 3474,
+        "oneQBTep": 3474,
+        "superflexStandard": 2758,
+        "superflexTep": 2758
       }
     },
     {
@@ -1894,8 +1894,8 @@
       "values": {
         "oneQBStandard": 3465,
         "oneQBTep": 3465,
-        "superflexStandard": 2761,
-        "superflexTep": 2761
+        "superflexStandard": 2768,
+        "superflexTep": 2768
       }
     },
     {
@@ -1904,10 +1904,10 @@
       "team": "HOU",
       "age": 29.5,
       "values": {
-        "oneQBStandard": 3457,
-        "oneQBTep": 3457,
-        "superflexStandard": 2781,
-        "superflexTep": 2781
+        "oneQBStandard": 3454,
+        "oneQBTep": 3454,
+        "superflexStandard": 2784,
+        "superflexTep": 2784
       }
     },
     {
@@ -1916,10 +1916,10 @@
       "team": "BUF",
       "age": 23.6,
       "values": {
-        "oneQBStandard": 3453,
-        "oneQBTep": 3453,
-        "superflexStandard": 2690,
-        "superflexTep": 2690
+        "oneQBStandard": 3450,
+        "oneQBTep": 3450,
+        "superflexStandard": 2684,
+        "superflexTep": 2684
       }
     },
     {
@@ -1928,22 +1928,10 @@
       "team": "KCC",
       "age": 23.6,
       "values": {
-        "oneQBStandard": 3440,
-        "oneQBTep": 3440,
-        "superflexStandard": 2702,
-        "superflexTep": 2702
-      }
-    },
-    {
-      "name": "Matthew Stafford",
-      "position": "QB",
-      "team": "LAR",
-      "age": 38.8,
-      "values": {
-        "oneQBStandard": 3429,
-        "oneQBTep": 3429,
-        "superflexStandard": 3157,
-        "superflexTep": 3157
+        "oneQBStandard": 3442,
+        "oneQBTep": 3442,
+        "superflexStandard": 2705,
+        "superflexTep": 2705
       }
     },
     {
@@ -1953,21 +1941,33 @@
       "age": 23.6,
       "values": {
         "oneQBStandard": 3424,
-        "oneQBTep": 3898,
-        "superflexStandard": 2782,
-        "superflexTep": 3194
+        "oneQBTep": 3897,
+        "superflexStandard": 2785,
+        "superflexTep": 3197
       }
     },
     {
-      "name": "DK Metcalf",
-      "position": "WR",
-      "team": "PIT",
-      "age": 29,
+      "name": "Matthew Stafford",
+      "position": "QB",
+      "team": "LAR",
+      "age": 38.8,
       "values": {
-        "oneQBStandard": 3422,
-        "oneQBTep": 3422,
-        "superflexStandard": 2684,
-        "superflexTep": 2684
+        "oneQBStandard": 3423,
+        "oneQBTep": 3423,
+        "superflexStandard": 3150,
+        "superflexTep": 3150
+      }
+    },
+    {
+      "name": "Deebo Samuel",
+      "position": "WR",
+      "team": "SFO",
+      "age": 30.9,
+      "values": {
+        "oneQBStandard": 3421,
+        "oneQBTep": 3421,
+        "superflexStandard": 2761,
+        "superflexTep": 2761
       }
     },
     {
@@ -1978,32 +1978,20 @@
       "values": {
         "oneQBStandard": 3419,
         "oneQBTep": 3419,
-        "superflexStandard": 2779,
-        "superflexTep": 2779
+        "superflexStandard": 2776,
+        "superflexTep": 2776
       }
     },
     {
-      "name": "Deebo Samuel",
+      "name": "DK Metcalf",
       "position": "WR",
-      "team": "SFO",
-      "age": 30.9,
+      "team": "PIT",
+      "age": 29,
       "values": {
         "oneQBStandard": 3418,
         "oneQBTep": 3418,
-        "superflexStandard": 2755,
-        "superflexTep": 2755
-      }
-    },
-    {
-      "name": "Sam Darnold",
-      "position": "QB",
-      "team": "SEA",
-      "age": 29.5,
-      "values": {
-        "oneQBStandard": 3402,
-        "oneQBTep": 3402,
-        "superflexStandard": 3422,
-        "superflexTep": 3422
+        "superflexStandard": 2678,
+        "superflexTep": 2678
       }
     },
     {
@@ -2012,10 +2000,22 @@
       "team": "TEN",
       "age": 25.9,
       "values": {
-        "oneQBStandard": 3392,
-        "oneQBTep": 3392,
-        "superflexStandard": 2688,
-        "superflexTep": 2688
+        "oneQBStandard": 3404,
+        "oneQBTep": 3404,
+        "superflexStandard": 2697,
+        "superflexTep": 2697
+      }
+    },
+    {
+      "name": "Sam Darnold",
+      "position": "QB",
+      "team": "SEA",
+      "age": 29.5,
+      "values": {
+        "oneQBStandard": 3399,
+        "oneQBTep": 3399,
+        "superflexStandard": 3422,
+        "superflexTep": 3422
       }
     },
     {
@@ -2026,20 +2026,8 @@
       "values": {
         "oneQBStandard": 3384,
         "oneQBTep": 3384,
-        "superflexStandard": 2719,
-        "superflexTep": 2719
-      }
-    },
-    {
-      "name": "Jakobi Meyers",
-      "position": "WR",
-      "team": "JAC",
-      "age": 30.1,
-      "values": {
-        "oneQBStandard": 3354,
-        "oneQBTep": 3354,
-        "superflexStandard": 2706,
-        "superflexTep": 2706
+        "superflexStandard": 2725,
+        "superflexTep": 2725
       }
     },
     {
@@ -2048,10 +2036,10 @@
       "team": "WAS",
       "age": 27.2,
       "values": {
-        "oneQBStandard": 3348,
-        "oneQBTep": 3818,
-        "superflexStandard": 2805,
-        "superflexTep": 3218
+        "oneQBStandard": 3351,
+        "oneQBTep": 3821,
+        "superflexStandard": 2808,
+        "superflexTep": 3221
       }
     },
     {
@@ -2060,10 +2048,22 @@
       "team": "LAC",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 3347,
-        "oneQBTep": 3347,
-        "superflexStandard": 2653,
-        "superflexTep": 2653
+        "oneQBStandard": 3350,
+        "oneQBTep": 3350,
+        "superflexStandard": 2665,
+        "superflexTep": 2665
+      }
+    },
+    {
+      "name": "Jakobi Meyers",
+      "position": "WR",
+      "team": "JAC",
+      "age": 30.1,
+      "values": {
+        "oneQBStandard": 3348,
+        "oneQBTep": 3348,
+        "superflexStandard": 2697,
+        "superflexTep": 2697
       }
     },
     {
@@ -2074,8 +2074,8 @@
       "values": {
         "oneQBStandard": 3346,
         "oneQBTep": 3346,
-        "superflexStandard": 3397,
-        "superflexTep": 3397
+        "superflexStandard": 3410,
+        "superflexTep": 3410
       }
     },
     {
@@ -2084,10 +2084,10 @@
       "team": "JAC",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 3344,
-        "oneQBTep": 3344,
-        "superflexStandard": 2765,
-        "superflexTep": 2765
+        "oneQBStandard": 3345,
+        "oneQBTep": 3345,
+        "superflexStandard": 2762,
+        "superflexTep": 2762
       }
     },
     {
@@ -2096,10 +2096,10 @@
       "team": "KCC",
       "age": 37.2,
       "values": {
-        "oneQBStandard": 3343,
-        "oneQBTep": 3815,
-        "superflexStandard": 2803,
-        "superflexTep": 3216
+        "oneQBStandard": 3341,
+        "oneQBTep": 3813,
+        "superflexStandard": 2800,
+        "superflexTep": 3212
       }
     },
     {
@@ -2108,34 +2108,10 @@
       "team": "PIT",
       "age": 28.5,
       "values": {
-        "oneQBStandard": 3334,
-        "oneQBTep": 3334,
-        "superflexStandard": 2631,
-        "superflexTep": 2631
-      }
-    },
-    {
-      "name": "Jonathon Brooks",
-      "position": "RB",
-      "team": "CAR",
-      "age": 23.4,
-      "values": {
-        "oneQBStandard": 3329,
-        "oneQBTep": 3329,
-        "superflexStandard": 2679,
-        "superflexTep": 2679
-      }
-    },
-    {
-      "name": "Jaylin Noel",
-      "position": "WR",
-      "team": "HOU",
-      "age": 24.2,
-      "values": {
-        "oneQBStandard": 3325,
-        "oneQBTep": 3325,
-        "superflexStandard": 2612,
-        "superflexTep": 2612
+        "oneQBStandard": 3340,
+        "oneQBTep": 3340,
+        "superflexStandard": 2634,
+        "superflexTep": 2634
       }
     },
     {
@@ -2144,10 +2120,46 @@
       "team": "SFO",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 3320,
-        "oneQBTep": 3320,
-        "superflexStandard": 2692,
-        "superflexTep": 2692
+        "oneQBStandard": 3329,
+        "oneQBTep": 3329,
+        "superflexStandard": 2701,
+        "superflexTep": 2701
+      }
+    },
+    {
+      "name": "Jonathon Brooks",
+      "position": "RB",
+      "team": "CAR",
+      "age": 23.4,
+      "values": {
+        "oneQBStandard": 3326,
+        "oneQBTep": 3326,
+        "superflexStandard": 2682,
+        "superflexTep": 2682
+      }
+    },
+    {
+      "name": "Jaylin Noel",
+      "position": "WR",
+      "team": "HOU",
+      "age": 24.2,
+      "values": {
+        "oneQBStandard": 3322,
+        "oneQBTep": 3322,
+        "superflexStandard": 2609,
+        "superflexTep": 2609
+      }
+    },
+    {
+      "name": "Ty Simpson",
+      "position": "QB",
+      "team": "LAR",
+      "age": 24,
+      "values": {
+        "oneQBStandard": 3321,
+        "oneQBTep": 3321,
+        "superflexStandard": 3437,
+        "superflexTep": 3437
       }
     },
     {
@@ -2158,20 +2170,8 @@
       "values": {
         "oneQBStandard": 3319,
         "oneQBTep": 3319,
-        "superflexStandard": 2669,
-        "superflexTep": 2669
-      }
-    },
-    {
-      "name": "Ty Simpson",
-      "position": "QB",
-      "team": "LAR",
-      "age": 24,
-      "values": {
-        "oneQBStandard": 3318,
-        "oneQBTep": 3318,
-        "superflexStandard": 3435,
-        "superflexTep": 3435
+        "superflexStandard": 2672,
+        "superflexTep": 2672
       }
     },
     {
@@ -2180,10 +2180,10 @@
       "team": "NEP",
       "age": 26.6,
       "values": {
-        "oneQBStandard": 3302,
-        "oneQBTep": 3302,
-        "superflexStandard": 2602,
-        "superflexTep": 2602
+        "oneQBStandard": 3304,
+        "oneQBTep": 3304,
+        "superflexStandard": 2605,
+        "superflexTep": 2605
       }
     },
     {
@@ -2192,22 +2192,10 @@
       "team": "DAL",
       "age": 27.1,
       "values": {
-        "oneQBStandard": 3265,
-        "oneQBTep": 3265,
-        "superflexStandard": 2586,
-        "superflexTep": 2586
-      }
-    },
-    {
-      "name": "Jayden Reed",
-      "position": "WR",
-      "team": "GBP",
-      "age": 26.6,
-      "values": {
-        "oneQBStandard": 3241,
-        "oneQBTep": 3241,
-        "superflexStandard": 2633,
-        "superflexTep": 2633
+        "oneQBStandard": 3256,
+        "oneQBTep": 3256,
+        "superflexStandard": 2583,
+        "superflexTep": 2583
       }
     },
     {
@@ -2216,10 +2204,22 @@
       "team": "TEN",
       "age": 23.5,
       "values": {
-        "oneQBStandard": 3227,
-        "oneQBTep": 3227,
+        "oneQBStandard": 3230,
+        "oneQBTep": 3230,
         "superflexStandard": 2609,
         "superflexTep": 2609
+      }
+    },
+    {
+      "name": "Jayden Reed",
+      "position": "WR",
+      "team": "GBP",
+      "age": 26.6,
+      "values": {
+        "oneQBStandard": 3226,
+        "oneQBTep": 3226,
+        "superflexStandard": 2621,
+        "superflexTep": 2621
       }
     },
     {
@@ -2228,22 +2228,10 @@
       "team": "PIT",
       "age": 25.5,
       "values": {
-        "oneQBStandard": 3209,
-        "oneQBTep": 3209,
-        "superflexStandard": 2552,
-        "superflexTep": 2552
-      }
-    },
-    {
-      "name": "Travis Hunter",
-      "position": "WR",
-      "team": "JAC",
-      "age": 23.6,
-      "values": {
-        "oneQBStandard": 3188,
-        "oneQBTep": 3188,
-        "superflexStandard": 2590,
-        "superflexTep": 2590
+        "oneQBStandard": 3202,
+        "oneQBTep": 3202,
+        "superflexStandard": 2543,
+        "superflexTep": 2543
       }
     },
     {
@@ -2252,10 +2240,22 @@
       "team": "SEA",
       "age": 24.6,
       "values": {
-        "oneQBStandard": 3187,
-        "oneQBTep": 3650,
-        "superflexStandard": 2598,
-        "superflexTep": 3004
+        "oneQBStandard": 3196,
+        "oneQBTep": 3659,
+        "superflexStandard": 2604,
+        "superflexTep": 3011
+      }
+    },
+    {
+      "name": "Travis Hunter",
+      "position": "WR",
+      "team": "JAC",
+      "age": 23.6,
+      "values": {
+        "oneQBStandard": 3179,
+        "oneQBTep": 3179,
+        "superflexStandard": 2593,
+        "superflexTep": 2593
       }
     },
     {
@@ -2264,10 +2264,10 @@
       "team": "WAS",
       "age": 31.2,
       "values": {
-        "oneQBStandard": 3171,
-        "oneQBTep": 3171,
-        "superflexStandard": 2560,
-        "superflexTep": 2560
+        "oneQBStandard": 3169,
+        "oneQBTep": 3169,
+        "superflexStandard": 2554,
+        "superflexTep": 2554
       }
     },
     {
@@ -2288,22 +2288,10 @@
       "team": "NYJ",
       "age": 22.6,
       "values": {
-        "oneQBStandard": 3154,
-        "oneQBTep": 3615,
-        "superflexStandard": 2588,
-        "superflexTep": 2995
-      }
-    },
-    {
-      "name": "Cyrus Allen",
-      "position": "WR",
-      "team": "KCC",
-      "age": 23.8,
-      "values": {
-        "oneQBStandard": 3154,
-        "oneQBTep": 3154,
-        "superflexStandard": 2561,
-        "superflexTep": 2561
+        "oneQBStandard": 3160,
+        "oneQBTep": 3622,
+        "superflexStandard": 2597,
+        "superflexTep": 3004
       }
     },
     {
@@ -2319,6 +2307,18 @@
       }
     },
     {
+      "name": "Cyrus Allen",
+      "position": "WR",
+      "team": "KCC",
+      "age": 23.8,
+      "values": {
+        "oneQBStandard": 3151,
+        "oneQBTep": 3151,
+        "superflexStandard": 2552,
+        "superflexTep": 2552
+      }
+    },
+    {
       "name": "2027 Mid 3rd",
       "position": "RDP",
       "team": "FA",
@@ -2326,8 +2326,8 @@
       "values": {
         "oneQBStandard": 3138,
         "oneQBTep": 3138,
-        "superflexStandard": 2598,
-        "superflexTep": 2598
+        "superflexStandard": 2604,
+        "superflexTep": 2604
       }
     },
     {
@@ -2336,10 +2336,10 @@
       "team": "DET",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 3135,
-        "oneQBTep": 3135,
-        "superflexStandard": 2538,
-        "superflexTep": 2538
+        "oneQBStandard": 3128,
+        "oneQBTep": 3128,
+        "superflexStandard": 2535,
+        "superflexTep": 2535
       }
     },
     {
@@ -2348,10 +2348,10 @@
       "team": "LAC",
       "age": 23.4,
       "values": {
-        "oneQBStandard": 3117,
-        "oneQBTep": 3577,
-        "superflexStandard": 2565,
-        "superflexTep": 2971
+        "oneQBStandard": 3115,
+        "oneQBTep": 3574,
+        "superflexStandard": 2559,
+        "superflexTep": 2964
       }
     },
     {
@@ -2360,10 +2360,10 @@
       "team": "TEN",
       "age": 22.9,
       "values": {
-        "oneQBStandard": 3114,
-        "oneQBTep": 3114,
-        "superflexStandard": 2398,
-        "superflexTep": 2398
+        "oneQBStandard": 3111,
+        "oneQBTep": 3111,
+        "superflexStandard": 2404,
+        "superflexTep": 2404
       }
     },
     {
@@ -2372,10 +2372,10 @@
       "team": "NEP",
       "age": 26,
       "values": {
-        "oneQBStandard": 3101,
-        "oneQBTep": 3101,
-        "superflexStandard": 2465,
-        "superflexTep": 2465
+        "oneQBStandard": 3110,
+        "oneQBTep": 3110,
+        "superflexStandard": 2462,
+        "superflexTep": 2462
       }
     },
     {
@@ -2384,10 +2384,10 @@
       "team": "DAL",
       "age": 27.9,
       "values": {
-        "oneQBStandard": 3092,
-        "oneQBTep": 3551,
-        "superflexStandard": 2535,
-        "superflexTep": 2940
+        "oneQBStandard": 3101,
+        "oneQBTep": 3561,
+        "superflexStandard": 2541,
+        "superflexTep": 2947
       }
     },
     {
@@ -2396,8 +2396,8 @@
       "team": "LAC",
       "age": 25.2,
       "values": {
-        "oneQBStandard": 3079,
-        "oneQBTep": 3079,
+        "oneQBStandard": 3085,
+        "oneQBTep": 3085,
         "superflexStandard": 2429,
         "superflexTep": 2429
       }
@@ -2410,8 +2410,8 @@
       "values": {
         "oneQBStandard": 3069,
         "oneQBTep": 3069,
-        "superflexStandard": 2430,
-        "superflexTep": 2430
+        "superflexStandard": 2431,
+        "superflexTep": 2431
       }
     },
     {
@@ -2420,10 +2420,10 @@
       "team": "WAS",
       "age": 27.9,
       "values": {
-        "oneQBStandard": 3052,
-        "oneQBTep": 3052,
-        "superflexStandard": 2361,
-        "superflexTep": 2361
+        "oneQBStandard": 3042,
+        "oneQBTep": 3042,
+        "superflexStandard": 2355,
+        "superflexTep": 2355
       }
     },
     {
@@ -2432,10 +2432,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 3036,
-        "oneQBTep": 3036,
-        "superflexStandard": 2568,
-        "superflexTep": 2568
+        "oneQBStandard": 3039,
+        "oneQBTep": 3039,
+        "superflexStandard": 2559,
+        "superflexTep": 2559
       }
     },
     {
@@ -2444,10 +2444,10 @@
       "team": "PIT",
       "age": 28.1,
       "values": {
-        "oneQBStandard": 3015,
-        "oneQBTep": 3468,
-        "superflexStandard": 2467,
-        "superflexTep": 2870
+        "oneQBStandard": 3014,
+        "oneQBTep": 3467,
+        "superflexStandard": 2469,
+        "superflexTep": 2872
       }
     },
     {
@@ -2458,20 +2458,8 @@
       "values": {
         "oneQBStandard": 3007,
         "oneQBTep": 3007,
-        "superflexStandard": 3487,
-        "superflexTep": 3487
-      }
-    },
-    {
-      "name": "Aaron Jones",
-      "position": "RB",
-      "team": "MIN",
-      "age": 32,
-      "values": {
-        "oneQBStandard": 3005,
-        "oneQBTep": 3005,
-        "superflexStandard": 2438,
-        "superflexTep": 2438
+        "superflexStandard": 3496,
+        "superflexTep": 3496
       }
     },
     {
@@ -2480,10 +2468,22 @@
       "team": "TBB",
       "age": 25,
       "values": {
-        "oneQBStandard": 3004,
-        "oneQBTep": 3004,
-        "superflexStandard": 2427,
-        "superflexTep": 2427
+        "oneQBStandard": 3005,
+        "oneQBTep": 3005,
+        "superflexStandard": 2424,
+        "superflexTep": 2424
+      }
+    },
+    {
+      "name": "Aaron Jones",
+      "position": "RB",
+      "team": "MIN",
+      "age": 32,
+      "values": {
+        "oneQBStandard": 3002,
+        "oneQBTep": 3002,
+        "superflexStandard": 2432,
+        "superflexTep": 2432
       }
     },
     {
@@ -2495,7 +2495,7 @@
         "oneQBStandard": 2996,
         "oneQBTep": 3450,
         "superflexStandard": 2405,
-        "superflexTep": 2807
+        "superflexTep": 2806
       }
     },
     {
@@ -2504,22 +2504,10 @@
       "team": "PHI",
       "age": 25.5,
       "values": {
-        "oneQBStandard": 2980,
-        "oneQBTep": 2980,
-        "superflexStandard": 2377,
-        "superflexTep": 2377
-      }
-    },
-    {
-      "name": "Kayshon Boutte",
-      "position": "WR",
-      "team": "HOU",
-      "age": 24.6,
-      "values": {
-        "oneQBStandard": 2978,
-        "oneQBTep": 2978,
-        "superflexStandard": 2448,
-        "superflexTep": 2448
+        "oneQBStandard": 2983,
+        "oneQBTep": 2983,
+        "superflexStandard": 2374,
+        "superflexTep": 2374
       }
     },
     {
@@ -2528,10 +2516,34 @@
       "team": "TEN",
       "age": 25,
       "values": {
-        "oneQBStandard": 2977,
-        "oneQBTep": 2977,
-        "superflexStandard": 2495,
-        "superflexTep": 2495
+        "oneQBStandard": 2975,
+        "oneQBTep": 2975,
+        "superflexStandard": 2492,
+        "superflexTep": 2492
+      }
+    },
+    {
+      "name": "Kayshon Boutte",
+      "position": "WR",
+      "team": "HOU",
+      "age": 24.6,
+      "values": {
+        "oneQBStandard": 2972,
+        "oneQBTep": 2972,
+        "superflexStandard": 2443,
+        "superflexTep": 2443
+      }
+    },
+    {
+      "name": "Jack Bech",
+      "position": "WR",
+      "team": "LVR",
+      "age": 24,
+      "values": {
+        "oneQBStandard": 2962,
+        "oneQBTep": 2962,
+        "superflexStandard": 2543,
+        "superflexTep": 2543
       }
     },
     {
@@ -2540,10 +2552,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 2958,
-        "oneQBTep": 2958,
-        "superflexStandard": 2498,
-        "superflexTep": 2498
+        "oneQBStandard": 2961,
+        "oneQBTep": 2961,
+        "superflexStandard": 2501,
+        "superflexTep": 2501
       }
     },
     {
@@ -2554,20 +2566,8 @@
       "values": {
         "oneQBStandard": 2953,
         "oneQBTep": 2953,
-        "superflexStandard": 2930,
-        "superflexTep": 2930
-      }
-    },
-    {
-      "name": "Jack Bech",
-      "position": "WR",
-      "team": "LVR",
-      "age": 24,
-      "values": {
-        "oneQBStandard": 2949,
-        "oneQBTep": 2949,
-        "superflexStandard": 2531,
-        "superflexTep": 2531
+        "superflexStandard": 2924,
+        "superflexTep": 2924
       }
     },
     {
@@ -2578,20 +2578,8 @@
       "values": {
         "oneQBStandard": 2927,
         "oneQBTep": 2927,
-        "superflexStandard": 3024,
-        "superflexTep": 3024
-      }
-    },
-    {
-      "name": "Keaton Mitchell",
-      "position": "RB",
-      "team": "LAC",
-      "age": 24.9,
-      "values": {
-        "oneQBStandard": 2917,
-        "oneQBTep": 2917,
-        "superflexStandard": 2248,
-        "superflexTep": 2248
+        "superflexStandard": 3019,
+        "superflexTep": 3019
       }
     },
     {
@@ -2600,10 +2588,10 @@
       "team": "HOU",
       "age": 26.5,
       "values": {
-        "oneQBStandard": 2916,
-        "oneQBTep": 2916,
-        "superflexStandard": 2486,
-        "superflexTep": 2486
+        "oneQBStandard": 2920,
+        "oneQBTep": 2920,
+        "superflexStandard": 2492,
+        "superflexTep": 2492
       }
     },
     {
@@ -2612,10 +2600,22 @@
       "team": "JAC",
       "age": 23.7,
       "values": {
-        "oneQBStandard": 2904,
-        "oneQBTep": 2904,
+        "oneQBStandard": 2906,
+        "oneQBTep": 2906,
         "superflexStandard": 2508,
         "superflexTep": 2508
+      }
+    },
+    {
+      "name": "Keaton Mitchell",
+      "position": "RB",
+      "team": "LAC",
+      "age": 24.9,
+      "values": {
+        "oneQBStandard": 2901,
+        "oneQBTep": 2901,
+        "superflexStandard": 2236,
+        "superflexTep": 2236
       }
     },
     {
@@ -2624,10 +2624,10 @@
       "team": "NOS",
       "age": 29,
       "values": {
-        "oneQBStandard": 2898,
-        "oneQBTep": 2898,
-        "superflexStandard": 2342,
-        "superflexTep": 2342
+        "oneQBStandard": 2895,
+        "oneQBTep": 2895,
+        "superflexStandard": 2351,
+        "superflexTep": 2351
       }
     },
     {
@@ -2636,10 +2636,10 @@
       "team": "TEN",
       "age": 25.5,
       "values": {
-        "oneQBStandard": 2883,
-        "oneQBTep": 2883,
-        "superflexStandard": 2163,
-        "superflexTep": 2163
+        "oneQBStandard": 2888,
+        "oneQBTep": 2888,
+        "superflexStandard": 2166,
+        "superflexTep": 2166
       }
     },
     {
@@ -2648,22 +2648,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 2860,
-        "oneQBTep": 2860,
-        "superflexStandard": 2431,
-        "superflexTep": 2431
-      }
-    },
-    {
-      "name": "Juwan Johnson",
-      "position": "TE",
-      "team": "NOS",
-      "age": 30.2,
-      "values": {
-        "oneQBStandard": 2859,
-        "oneQBTep": 3306,
-        "superflexStandard": 2290,
-        "superflexTep": 2684
+        "oneQBStandard": 2866,
+        "oneQBTep": 2866,
+        "superflexStandard": 2434,
+        "superflexTep": 2434
       }
     },
     {
@@ -2679,15 +2667,27 @@
       }
     },
     {
+      "name": "Juwan Johnson",
+      "position": "TE",
+      "team": "NOS",
+      "age": 30.2,
+      "values": {
+        "oneQBStandard": 2848,
+        "oneQBTep": 3294,
+        "superflexStandard": 2279,
+        "superflexTep": 2673
+      }
+    },
+    {
       "name": "Konata Mumpfield",
       "position": "WR",
       "team": "LAR",
       "age": 24.1,
       "values": {
-        "oneQBStandard": 2831,
-        "oneQBTep": 2831,
-        "superflexStandard": 2391,
-        "superflexTep": 2391
+        "oneQBStandard": 2840,
+        "oneQBTep": 2840,
+        "superflexStandard": 2394,
+        "superflexTep": 2394
       }
     },
     {
@@ -2696,10 +2696,10 @@
       "team": "NEP",
       "age": 32,
       "values": {
-        "oneQBStandard": 2816,
-        "oneQBTep": 3260,
-        "superflexStandard": 2264,
-        "superflexTep": 2658
+        "oneQBStandard": 2828,
+        "oneQBTep": 3273,
+        "superflexStandard": 2276,
+        "superflexTep": 2671
       }
     },
     {
@@ -2708,10 +2708,10 @@
       "team": "PIT",
       "age": 29.2,
       "values": {
-        "oneQBStandard": 2810,
-        "oneQBTep": 2810,
-        "superflexStandard": 2259,
-        "superflexTep": 2259
+        "oneQBStandard": 2813,
+        "oneQBTep": 2813,
+        "superflexStandard": 2265,
+        "superflexTep": 2265
       }
     },
     {
@@ -2720,10 +2720,10 @@
       "team": "PHI",
       "age": 25.3,
       "values": {
-        "oneQBStandard": 2765,
-        "oneQBTep": 2765,
-        "superflexStandard": 2226,
-        "superflexTep": 2226
+        "oneQBStandard": 2774,
+        "oneQBTep": 2774,
+        "superflexStandard": 2235,
+        "superflexTep": 2235
       }
     },
     {
@@ -2732,10 +2732,10 @@
       "team": "PIT",
       "age": 25.3,
       "values": {
-        "oneQBStandard": 2763,
-        "oneQBTep": 3203,
-        "superflexStandard": 2250,
-        "superflexTep": 2644
+        "oneQBStandard": 2760,
+        "oneQBTep": 3200,
+        "superflexStandard": 2244,
+        "superflexTep": 2638
       }
     },
     {
@@ -2744,10 +2744,10 @@
       "team": "MIA",
       "age": 23.2,
       "values": {
-        "oneQBStandard": 2740,
-        "oneQBTep": 2740,
-        "superflexStandard": 2234,
-        "superflexTep": 2234
+        "oneQBStandard": 2731,
+        "oneQBTep": 2731,
+        "superflexStandard": 2228,
+        "superflexTep": 2228
       }
     },
     {
@@ -2756,10 +2756,10 @@
       "team": "CIN",
       "age": 31.2,
       "values": {
-        "oneQBStandard": 2718,
-        "oneQBTep": 3155,
-        "superflexStandard": 2163,
-        "superflexTep": 2553
+        "oneQBStandard": 2715,
+        "oneQBTep": 3152,
+        "superflexStandard": 2157,
+        "superflexTep": 2547
       }
     },
     {
@@ -2770,8 +2770,8 @@
       "values": {
         "oneQBStandard": 2708,
         "oneQBTep": 2708,
-        "superflexStandard": 2277,
-        "superflexTep": 2277
+        "superflexStandard": 2280,
+        "superflexTep": 2280
       }
     },
     {
@@ -2780,10 +2780,10 @@
       "team": "GBP",
       "age": 23.3,
       "values": {
-        "oneQBStandard": 2702,
-        "oneQBTep": 2702,
-        "superflexStandard": 2228,
-        "superflexTep": 2228
+        "oneQBStandard": 2700,
+        "oneQBTep": 2700,
+        "superflexStandard": 2221,
+        "superflexTep": 2221
       }
     },
     {
@@ -2792,10 +2792,10 @@
       "team": "NEP",
       "age": 24,
       "values": {
-        "oneQBStandard": 2686,
-        "oneQBTep": 2686,
-        "superflexStandard": 2163,
-        "superflexTep": 2163
+        "oneQBStandard": 2696,
+        "oneQBTep": 2696,
+        "superflexStandard": 2166,
+        "superflexTep": 2166
       }
     },
     {
@@ -2804,10 +2804,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 2668,
-        "oneQBTep": 2668,
-        "superflexStandard": 2313,
-        "superflexTep": 2313
+        "oneQBStandard": 2665,
+        "oneQBTep": 2665,
+        "superflexStandard": 2319,
+        "superflexTep": 2319
       }
     },
     {
@@ -2816,10 +2816,10 @@
       "team": "DEN",
       "age": 31.2,
       "values": {
-        "oneQBStandard": 2666,
-        "oneQBTep": 2666,
-        "superflexStandard": 2152,
-        "superflexTep": 2152
+        "oneQBStandard": 2663,
+        "oneQBTep": 2663,
+        "superflexStandard": 2148,
+        "superflexTep": 2148
       }
     },
     {
@@ -2831,19 +2831,7 @@
         "oneQBStandard": 2655,
         "oneQBTep": 3088,
         "superflexStandard": 2247,
-        "superflexTep": 2641
-      }
-    },
-    {
-      "name": "Justice Hill",
-      "position": "RB",
-      "team": "BAL",
-      "age": 29,
-      "values": {
-        "oneQBStandard": 2639,
-        "oneQBTep": 2639,
-        "superflexStandard": 2237,
-        "superflexTep": 2237
+        "superflexTep": 2640
       }
     },
     {
@@ -2852,22 +2840,34 @@
       "team": "SEA",
       "age": 24,
       "values": {
-        "oneQBStandard": 2638,
-        "oneQBTep": 2638,
-        "superflexStandard": 2095,
-        "superflexTep": 2095
+        "oneQBStandard": 2641,
+        "oneQBTep": 2641,
+        "superflexStandard": 2106,
+        "superflexTep": 2106
       }
     },
     {
-      "name": "Carson Beck",
-      "position": "QB",
-      "team": "ARI",
-      "age": 25,
+      "name": "Justice Hill",
+      "position": "RB",
+      "team": "BAL",
+      "age": 29,
       "values": {
-        "oneQBStandard": 2629,
-        "oneQBTep": 2629,
-        "superflexStandard": 2730,
-        "superflexTep": 2730
+        "oneQBStandard": 2640,
+        "oneQBTep": 2640,
+        "superflexStandard": 2234,
+        "superflexTep": 2234
+      }
+    },
+    {
+      "name": "Elijah Sarratt",
+      "position": "WR",
+      "team": "BAL",
+      "age": 23.5,
+      "values": {
+        "oneQBStandard": 2631,
+        "oneQBTep": 2631,
+        "superflexStandard": 2135,
+        "superflexTep": 2135
       }
     },
     {
@@ -2878,32 +2878,20 @@
       "values": {
         "oneQBStandard": 2629,
         "oneQBTep": 2629,
-        "superflexStandard": 2179,
-        "superflexTep": 2179
+        "superflexStandard": 2182,
+        "superflexTep": 2182
       }
     },
     {
-      "name": "Elijah Sarratt",
-      "position": "WR",
-      "team": "BAL",
-      "age": 23.5,
+      "name": "Carson Beck",
+      "position": "QB",
+      "team": "ARI",
+      "age": 25,
       "values": {
-        "oneQBStandard": 2628,
-        "oneQBTep": 2628,
-        "superflexStandard": 2126,
-        "superflexTep": 2126
-      }
-    },
-    {
-      "name": "Kimani Vidal",
-      "position": "RB",
-      "team": "LAC",
-      "age": 25.3,
-      "values": {
-        "oneQBStandard": 2603,
-        "oneQBTep": 2603,
-        "superflexStandard": 2101,
-        "superflexTep": 2101
+        "oneQBStandard": 2626,
+        "oneQBTep": 2626,
+        "superflexStandard": 2724,
+        "superflexTep": 2724
       }
     },
     {
@@ -2913,9 +2901,21 @@
       "age": 31.2,
       "values": {
         "oneQBStandard": 2602,
-        "oneQBTep": 3034,
+        "oneQBTep": 3033,
         "superflexStandard": 2153,
         "superflexTep": 2543
+      }
+    },
+    {
+      "name": "Kimani Vidal",
+      "position": "RB",
+      "team": "LAC",
+      "age": 25.3,
+      "values": {
+        "oneQBStandard": 2600,
+        "oneQBTep": 2600,
+        "superflexStandard": 2095,
+        "superflexTep": 2095
       }
     },
     {
@@ -2924,8 +2924,8 @@
       "team": "CLE",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 2597,
-        "oneQBTep": 2597,
+        "oneQBStandard": 2593,
+        "oneQBTep": 2593,
         "superflexStandard": 2842,
         "superflexTep": 2842
       }
@@ -2936,22 +2936,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 2591,
-        "oneQBTep": 2591,
-        "superflexStandard": 2202,
-        "superflexTep": 2202
-      }
-    },
-    {
-      "name": "Tez Johnson",
-      "position": "WR",
-      "team": "TBB",
-      "age": 24.6,
-      "values": {
-        "oneQBStandard": 2579,
-        "oneQBTep": 2579,
-        "superflexStandard": 2123,
-        "superflexTep": 2123
+        "oneQBStandard": 2588,
+        "oneQBTep": 2588,
+        "superflexStandard": 2205,
+        "superflexTep": 2205
       }
     },
     {
@@ -2960,10 +2948,22 @@
       "team": "CAR",
       "age": 23.1,
       "values": {
-        "oneQBStandard": 2579,
-        "oneQBTep": 2579,
-        "superflexStandard": 2118,
-        "superflexTep": 2118
+        "oneQBStandard": 2588,
+        "oneQBTep": 2588,
+        "superflexStandard": 2112,
+        "superflexTep": 2112
+      }
+    },
+    {
+      "name": "Tez Johnson",
+      "position": "WR",
+      "team": "TBB",
+      "age": 24.6,
+      "values": {
+        "oneQBStandard": 2582,
+        "oneQBTep": 2582,
+        "superflexStandard": 2138,
+        "superflexTep": 2138
       }
     },
     {
@@ -2972,10 +2972,10 @@
       "team": "BAL",
       "age": 27,
       "values": {
-        "oneQBStandard": 2572,
-        "oneQBTep": 2572,
-        "superflexStandard": 2014,
-        "superflexTep": 2014
+        "oneQBStandard": 2563,
+        "oneQBTep": 2563,
+        "superflexStandard": 2011,
+        "superflexTep": 2011
       }
     },
     {
@@ -2986,8 +2986,8 @@
       "values": {
         "oneQBStandard": 2520,
         "oneQBTep": 2946,
-        "superflexStandard": 2135,
-        "superflexTep": 2524
+        "superflexStandard": 2138,
+        "superflexTep": 2528
       }
     },
     {
@@ -2996,22 +2996,10 @@
       "team": "TBB",
       "age": 30.8,
       "values": {
-        "oneQBStandard": 2509,
-        "oneQBTep": 2509,
-        "superflexStandard": 2054,
-        "superflexTep": 2054
-      }
-    },
-    {
-      "name": "Jaylen Wright",
-      "position": "RB",
-      "team": "MIA",
-      "age": 23.7,
-      "values": {
-        "oneQBStandard": 2503,
-        "oneQBTep": 2503,
-        "superflexStandard": 2077,
-        "superflexTep": 2077
+        "oneQBStandard": 2518,
+        "oneQBTep": 2518,
+        "superflexStandard": 2042,
+        "superflexTep": 2042
       }
     },
     {
@@ -3020,34 +3008,22 @@
       "team": "PHI",
       "age": 26.8,
       "values": {
-        "oneQBStandard": 2500,
-        "oneQBTep": 2500,
-        "superflexStandard": 3120,
-        "superflexTep": 3120
+        "oneQBStandard": 2510,
+        "oneQBTep": 2510,
+        "superflexStandard": 3115,
+        "superflexTep": 3115
       }
     },
     {
-      "name": "Troy Franklin",
-      "position": "WR",
-      "team": "DEN",
-      "age": 23.8,
+      "name": "Jaylen Wright",
+      "position": "RB",
+      "team": "MIA",
+      "age": 23.7,
       "values": {
         "oneQBStandard": 2497,
         "oneQBTep": 2497,
-        "superflexStandard": 2044,
-        "superflexTep": 2044
-      }
-    },
-    {
-      "name": "Treylon Burks",
-      "position": "WR",
-      "team": "WAS",
-      "age": 26.7,
-      "values": {
-        "oneQBStandard": 2489,
-        "oneQBTep": 2489,
-        "superflexStandard": 2045,
-        "superflexTep": 2045
+        "superflexStandard": 2067,
+        "superflexTep": 2067
       }
     },
     {
@@ -3056,22 +3032,34 @@
       "team": "WAS",
       "age": 28.7,
       "values": {
-        "oneQBStandard": 2479,
-        "oneQBTep": 2479,
-        "superflexStandard": 2119,
-        "superflexTep": 2119
+        "oneQBStandard": 2489,
+        "oneQBTep": 2489,
+        "superflexStandard": 2125,
+        "superflexTep": 2125
       }
     },
     {
-      "name": "Keenan Allen",
+      "name": "Treylon Burks",
       "position": "WR",
-      "team": "SFO",
-      "age": 34.6,
+      "team": "WAS",
+      "age": 26.7,
       "values": {
-        "oneQBStandard": 2474,
-        "oneQBTep": 2474,
-        "superflexStandard": 1912,
-        "superflexTep": 1912
+        "oneQBStandard": 2483,
+        "oneQBTep": 2483,
+        "superflexStandard": 2054,
+        "superflexTep": 2054
+      }
+    },
+    {
+      "name": "Troy Franklin",
+      "position": "WR",
+      "team": "DEN",
+      "age": 23.8,
+      "values": {
+        "oneQBStandard": 2477,
+        "oneQBTep": 2477,
+        "superflexStandard": 2035,
+        "superflexTep": 2035
       }
     },
     {
@@ -3080,10 +3068,22 @@
       "team": "WAS",
       "age": 24.6,
       "values": {
-        "oneQBStandard": 2472,
-        "oneQBTep": 2472,
-        "superflexStandard": 2043,
-        "superflexTep": 2043
+        "oneQBStandard": 2475,
+        "oneQBTep": 2475,
+        "superflexStandard": 2046,
+        "superflexTep": 2046
+      }
+    },
+    {
+      "name": "Keenan Allen",
+      "position": "WR",
+      "team": "SFO",
+      "age": 34.6,
+      "values": {
+        "oneQBStandard": 2464,
+        "oneQBTep": 2464,
+        "superflexStandard": 1909,
+        "superflexTep": 1909
       }
     },
     {
@@ -3092,10 +3092,10 @@
       "team": "IND",
       "age": 24.5,
       "values": {
-        "oneQBStandard": 2460,
-        "oneQBTep": 2460,
-        "superflexStandard": 2969,
-        "superflexTep": 2969
+        "oneQBStandard": 2463,
+        "oneQBTep": 2463,
+        "superflexStandard": 2967,
+        "superflexTep": 2967
       }
     },
     {
@@ -3106,8 +3106,8 @@
       "values": {
         "oneQBStandard": 2457,
         "oneQBTep": 2457,
-        "superflexStandard": 2017,
-        "superflexTep": 2017
+        "superflexStandard": 2008,
+        "superflexTep": 2008
       }
     },
     {
@@ -3116,10 +3116,10 @@
       "team": "PHI",
       "age": 25,
       "values": {
-        "oneQBStandard": 2452,
-        "oneQBTep": 2452,
-        "superflexStandard": 1956,
-        "superflexTep": 1956
+        "oneQBStandard": 2456,
+        "oneQBTep": 2456,
+        "superflexStandard": 1951,
+        "superflexTep": 1951
       }
     },
     {
@@ -3128,10 +3128,10 @@
       "team": "CLE",
       "age": 27.6,
       "values": {
-        "oneQBStandard": 2436,
-        "oneQBTep": 2436,
-        "superflexStandard": 1992,
-        "superflexTep": 1992
+        "oneQBStandard": 2445,
+        "oneQBTep": 2445,
+        "superflexStandard": 1998,
+        "superflexTep": 1998
       }
     },
     {
@@ -3152,10 +3152,10 @@
       "team": "LAR",
       "age": 23.4,
       "values": {
-        "oneQBStandard": 2419,
-        "oneQBTep": 2842,
-        "superflexStandard": 2090,
-        "superflexTep": 2480
+        "oneQBStandard": 2416,
+        "oneQBTep": 2839,
+        "superflexStandard": 2093,
+        "superflexTep": 2483
       }
     },
     {
@@ -3164,10 +3164,10 @@
       "team": "DEN",
       "age": 28,
       "values": {
-        "oneQBStandard": 2402,
-        "oneQBTep": 2402,
-        "superflexStandard": 1858,
-        "superflexTep": 1858
+        "oneQBStandard": 2404,
+        "oneQBTep": 2404,
+        "superflexStandard": 1864,
+        "superflexTep": 1864
       }
     },
     {
@@ -3176,10 +3176,10 @@
       "team": "GBP",
       "age": 25,
       "values": {
-        "oneQBStandard": 2389,
-        "oneQBTep": 2389,
-        "superflexStandard": 1928,
-        "superflexTep": 1928
+        "oneQBStandard": 2392,
+        "oneQBTep": 2392,
+        "superflexStandard": 1938,
+        "superflexTep": 1938
       }
     },
     {
@@ -3188,8 +3188,8 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 2377,
-        "oneQBTep": 2377,
+        "oneQBStandard": 2375,
+        "oneQBTep": 2375,
         "superflexStandard": 2106,
         "superflexTep": 2106
       }
@@ -3202,8 +3202,8 @@
       "values": {
         "oneQBStandard": 2351,
         "oneQBTep": 2351,
-        "superflexStandard": 2239,
-        "superflexTep": 2239
+        "superflexStandard": 2245,
+        "superflexTep": 2245
       }
     },
     {
@@ -3214,8 +3214,8 @@
       "values": {
         "oneQBStandard": 2350,
         "oneQBTep": 2350,
-        "superflexStandard": 1930,
-        "superflexTep": 1930
+        "superflexStandard": 1928,
+        "superflexTep": 1928
       }
     },
     {
@@ -3224,22 +3224,10 @@
       "team": "GBP",
       "age": 25.9,
       "values": {
-        "oneQBStandard": 2344,
-        "oneQBTep": 2344,
-        "superflexStandard": 1887,
-        "superflexTep": 1887
-      }
-    },
-    {
-      "name": "Alvin Kamara",
-      "position": "RB",
-      "team": "NOS",
-      "age": 31.4,
-      "values": {
-        "oneQBStandard": 2337,
-        "oneQBTep": 2337,
-        "superflexStandard": 1854,
-        "superflexTep": 1854
+        "oneQBStandard": 2341,
+        "oneQBTep": 2341,
+        "superflexStandard": 1884,
+        "superflexTep": 1884
       }
     },
     {
@@ -3250,8 +3238,20 @@
       "values": {
         "oneQBStandard": 2335,
         "oneQBTep": 2335,
-        "superflexStandard": 1986,
-        "superflexTep": 1986
+        "superflexStandard": 1995,
+        "superflexTep": 1995
+      }
+    },
+    {
+      "name": "Alvin Kamara",
+      "position": "RB",
+      "team": "NOS",
+      "age": 31.4,
+      "values": {
+        "oneQBStandard": 2335,
+        "oneQBTep": 2335,
+        "superflexStandard": 1848,
+        "superflexTep": 1848
       }
     },
     {
@@ -3260,10 +3260,10 @@
       "team": "TBB",
       "age": 27.6,
       "values": {
-        "oneQBStandard": 2335,
-        "oneQBTep": 2754,
-        "superflexStandard": 1939,
-        "superflexTep": 2320
+        "oneQBStandard": 2333,
+        "oneQBTep": 2752,
+        "superflexStandard": 1936,
+        "superflexTep": 2318
       }
     },
     {
@@ -3272,8 +3272,8 @@
       "team": "NEP",
       "age": 25.1,
       "values": {
-        "oneQBStandard": 2318,
-        "oneQBTep": 2318,
+        "oneQBStandard": 2321,
+        "oneQBTep": 2321,
         "superflexStandard": 1908,
         "superflexTep": 1908
       }
@@ -3308,10 +3308,10 @@
       "team": "NOS",
       "age": 23.2,
       "values": {
-        "oneQBStandard": 2293,
-        "oneQBTep": 2293,
-        "superflexStandard": 1857,
-        "superflexTep": 1857
+        "oneQBStandard": 2289,
+        "oneQBTep": 2289,
+        "superflexStandard": 1854,
+        "superflexTep": 1854
       }
     },
     {
@@ -3320,10 +3320,10 @@
       "team": "SEA",
       "age": 23.7,
       "values": {
-        "oneQBStandard": 2281,
-        "oneQBTep": 2698,
-        "superflexStandard": 1882,
-        "superflexTep": 2264
+        "oneQBStandard": 2283,
+        "oneQBTep": 2700,
+        "superflexStandard": 1885,
+        "superflexTep": 2266
       }
     },
     {
@@ -3332,22 +3332,10 @@
       "team": "MIN",
       "age": 25,
       "values": {
-        "oneQBStandard": 2281,
-        "oneQBTep": 2281,
-        "superflexStandard": 1878,
-        "superflexTep": 1878
-      }
-    },
-    {
-      "name": "Colby Parkinson",
-      "position": "TE",
-      "team": "LAR",
-      "age": 27.9,
-      "values": {
-        "oneQBStandard": 2275,
-        "oneQBTep": 2692,
-        "superflexStandard": 1884,
-        "superflexTep": 2265
+        "oneQBStandard": 2283,
+        "oneQBTep": 2283,
+        "superflexStandard": 1881,
+        "superflexTep": 1881
       }
     },
     {
@@ -3356,10 +3344,22 @@
       "team": "MIN",
       "age": 23.2,
       "values": {
+        "oneQBStandard": 2272,
+        "oneQBTep": 2272,
+        "superflexStandard": 1853,
+        "superflexTep": 1853
+      }
+    },
+    {
+      "name": "Colby Parkinson",
+      "position": "TE",
+      "team": "LAR",
+      "age": 27.9,
+      "values": {
         "oneQBStandard": 2269,
-        "oneQBTep": 2269,
-        "superflexStandard": 1847,
-        "superflexTep": 1847
+        "oneQBTep": 2686,
+        "superflexStandard": 1881,
+        "superflexTep": 2263
       }
     },
     {
@@ -3368,10 +3368,10 @@
       "team": "NEP",
       "age": 24.9,
       "values": {
-        "oneQBStandard": 2262,
-        "oneQBTep": 2262,
-        "superflexStandard": 1933,
-        "superflexTep": 1933
+        "oneQBStandard": 2265,
+        "oneQBTep": 2265,
+        "superflexStandard": 1927,
+        "superflexTep": 1927
       }
     },
     {
@@ -3404,8 +3404,8 @@
       "team": "BAL",
       "age": 22.4,
       "values": {
-        "oneQBStandard": 2246,
-        "oneQBTep": 2246,
+        "oneQBStandard": 2245,
+        "oneQBTep": 2245,
         "superflexStandard": 1772,
         "superflexTep": 1772
       }
@@ -3423,27 +3423,27 @@
       }
     },
     {
-      "name": "Kaytron Allen",
-      "position": "RB",
-      "team": "MIA",
-      "age": 23.9,
-      "values": {
-        "oneQBStandard": 2232,
-        "oneQBTep": 2232,
-        "superflexStandard": 1763,
-        "superflexTep": 1763
-      }
-    },
-    {
       "name": "Tyrone Tracy",
       "position": "RB",
       "team": "NYG",
       "age": 27,
       "values": {
-        "oneQBStandard": 2230,
-        "oneQBTep": 2230,
+        "oneQBStandard": 2233,
+        "oneQBTep": 2233,
         "superflexStandard": 1779,
         "superflexTep": 1779
+      }
+    },
+    {
+      "name": "Kaytron Allen",
+      "position": "RB",
+      "team": "MIA",
+      "age": 23.9,
+      "values": {
+        "oneQBStandard": 2229,
+        "oneQBTep": 2229,
+        "superflexStandard": 1769,
+        "superflexTep": 1769
       }
     },
     {
@@ -3452,22 +3452,10 @@
       "team": "NOS",
       "age": 23.3,
       "values": {
-        "oneQBStandard": 2210,
-        "oneQBTep": 2625,
-        "superflexStandard": 1747,
-        "superflexTep": 2127
-      }
-    },
-    {
-      "name": "Sione Vaki",
-      "position": "RB",
-      "team": "DET",
-      "age": 25.4,
-      "values": {
-        "oneQBStandard": 2207,
-        "oneQBTep": 2207,
-        "superflexStandard": 1867,
-        "superflexTep": 1867
+        "oneQBStandard": 2213,
+        "oneQBTep": 2628,
+        "superflexStandard": 1750,
+        "superflexTep": 2130
       }
     },
     {
@@ -3478,8 +3466,20 @@
       "values": {
         "oneQBStandard": 2205,
         "oneQBTep": 2205,
-        "superflexStandard": 2290,
-        "superflexTep": 2290
+        "superflexStandard": 2292,
+        "superflexTep": 2292
+      }
+    },
+    {
+      "name": "Sione Vaki",
+      "position": "RB",
+      "team": "DET",
+      "age": 25.4,
+      "values": {
+        "oneQBStandard": 2201,
+        "oneQBTep": 2201,
+        "superflexStandard": 1870,
+        "superflexTep": 1870
       }
     },
     {
@@ -3488,10 +3488,10 @@
       "team": "CIN",
       "age": 26.4,
       "values": {
-        "oneQBStandard": 2198,
-        "oneQBTep": 2198,
-        "superflexStandard": 1859,
-        "superflexTep": 1859
+        "oneQBStandard": 2195,
+        "oneQBTep": 2195,
+        "superflexStandard": 1853,
+        "superflexTep": 1853
       }
     },
     {
@@ -3502,8 +3502,8 @@
       "values": {
         "oneQBStandard": 2188,
         "oneQBTep": 2603,
-        "superflexStandard": 1888,
-        "superflexTep": 2268
+        "superflexStandard": 1894,
+        "superflexTep": 2275
       }
     },
     {
@@ -3512,10 +3512,10 @@
       "team": "CAR",
       "age": 22.4,
       "values": {
-        "oneQBStandard": 2187,
-        "oneQBTep": 2187,
-        "superflexStandard": 1839,
-        "superflexTep": 1839
+        "oneQBStandard": 2184,
+        "oneQBTep": 2184,
+        "superflexStandard": 1832,
+        "superflexTep": 1832
       }
     },
     {
@@ -3536,10 +3536,10 @@
       "team": "CIN",
       "age": 31.2,
       "values": {
-        "oneQBStandard": 2168,
-        "oneQBTep": 2168,
-        "superflexStandard": 1835,
-        "superflexTep": 1835
+        "oneQBStandard": 2177,
+        "oneQBTep": 2177,
+        "superflexStandard": 1838,
+        "superflexTep": 1838
       }
     },
     {
@@ -3548,10 +3548,10 @@
       "team": "NOS",
       "age": 24.3,
       "values": {
-        "oneQBStandard": 2167,
-        "oneQBTep": 2167,
-        "superflexStandard": 1695,
-        "superflexTep": 1695
+        "oneQBStandard": 2170,
+        "oneQBTep": 2170,
+        "superflexStandard": 1701,
+        "superflexTep": 1701
       }
     },
     {
@@ -3560,10 +3560,10 @@
       "team": "SEA",
       "age": 27.6,
       "values": {
-        "oneQBStandard": 2158,
-        "oneQBTep": 2158,
-        "superflexStandard": 1690,
-        "superflexTep": 1690
+        "oneQBStandard": 2164,
+        "oneQBTep": 2164,
+        "superflexStandard": 1696,
+        "superflexTep": 1696
       }
     },
     {
@@ -3574,8 +3574,8 @@
       "values": {
         "oneQBStandard": 2149,
         "oneQBTep": 2149,
-        "superflexStandard": 1867,
-        "superflexTep": 1867
+        "superflexStandard": 1858,
+        "superflexTep": 1858
       }
     },
     {
@@ -3584,10 +3584,22 @@
       "team": "LAR",
       "age": 33.9,
       "values": {
-        "oneQBStandard": 2149,
-        "oneQBTep": 2563,
-        "superflexStandard": 1740,
-        "superflexTep": 2120
+        "oneQBStandard": 2146,
+        "oneQBTep": 2560,
+        "superflexStandard": 1737,
+        "superflexTep": 2117
+      }
+    },
+    {
+      "name": "Marvin Mims",
+      "position": "WR",
+      "team": "DEN",
+      "age": 24.7,
+      "values": {
+        "oneQBStandard": 2137,
+        "oneQBTep": 2137,
+        "superflexStandard": 1742,
+        "superflexTep": 1742
       }
     },
     {
@@ -3598,32 +3610,8 @@
       "values": {
         "oneQBStandard": 2134,
         "oneQBTep": 2134,
-        "superflexStandard": 2273,
-        "superflexTep": 2273
-      }
-    },
-    {
-      "name": "Marvin Mims",
-      "position": "WR",
-      "team": "DEN",
-      "age": 24.7,
-      "values": {
-        "oneQBStandard": 2134,
-        "oneQBTep": 2134,
-        "superflexStandard": 1742,
-        "superflexTep": 1742
-      }
-    },
-    {
-      "name": "Bam Knight",
-      "position": "RB",
-      "team": "ARI",
-      "age": 25.6,
-      "values": {
-        "oneQBStandard": 2116,
-        "oneQBTep": 2116,
-        "superflexStandard": 1811,
-        "superflexTep": 1811
+        "superflexStandard": 2267,
+        "superflexTep": 2267
       }
     },
     {
@@ -3632,10 +3620,22 @@
       "team": "IND",
       "age": 23.3,
       "values": {
-        "oneQBStandard": 2111,
-        "oneQBTep": 2111,
-        "superflexStandard": 1699,
-        "superflexTep": 1699
+        "oneQBStandard": 2117,
+        "oneQBTep": 2117,
+        "superflexStandard": 1705,
+        "superflexTep": 1705
+      }
+    },
+    {
+      "name": "Bam Knight",
+      "position": "RB",
+      "team": "ARI",
+      "age": 25.6,
+      "values": {
+        "oneQBStandard": 2113,
+        "oneQBTep": 2113,
+        "superflexStandard": 1808,
+        "superflexTep": 1808
       }
     },
     {
@@ -3644,10 +3644,10 @@
       "team": "LVR",
       "age": 27.8,
       "values": {
-        "oneQBStandard": 2107,
-        "oneQBTep": 2107,
-        "superflexStandard": 1752,
-        "superflexTep": 1752
+        "oneQBStandard": 2110,
+        "oneQBTep": 2110,
+        "superflexStandard": 1758,
+        "superflexTep": 1758
       }
     },
     {
@@ -3658,8 +3658,8 @@
       "values": {
         "oneQBStandard": 2102,
         "oneQBTep": 2102,
-        "superflexStandard": 1723,
-        "superflexTep": 1723
+        "superflexStandard": 1720,
+        "superflexTep": 1720
       }
     },
     {
@@ -3670,32 +3670,8 @@
       "values": {
         "oneQBStandard": 2097,
         "oneQBTep": 2097,
-        "superflexStandard": 1817,
-        "superflexTep": 1817
-      }
-    },
-    {
-      "name": "Isaiah Davis",
-      "position": "RB",
-      "team": "NYJ",
-      "age": 24.8,
-      "values": {
-        "oneQBStandard": 2089,
-        "oneQBTep": 2089,
-        "superflexStandard": 1685,
-        "superflexTep": 1685
-      }
-    },
-    {
-      "name": "Ray Davis",
-      "position": "RB",
-      "team": "BUF",
-      "age": 27.1,
-      "values": {
-        "oneQBStandard": 2084,
-        "oneQBTep": 2084,
-        "superflexStandard": 1694,
-        "superflexTep": 1694
+        "superflexStandard": 1814,
+        "superflexTep": 1814
       }
     },
     {
@@ -3704,10 +3680,34 @@
       "team": "KCC",
       "age": 23.8,
       "values": {
-        "oneQBStandard": 2076,
-        "oneQBTep": 2076,
+        "oneQBStandard": 2079,
+        "oneQBTep": 2079,
         "superflexStandard": 1669,
         "superflexTep": 1669
+      }
+    },
+    {
+      "name": "Ray Davis",
+      "position": "RB",
+      "team": "BUF",
+      "age": 27.1,
+      "values": {
+        "oneQBStandard": 2078,
+        "oneQBTep": 2078,
+        "superflexStandard": 1688,
+        "superflexTep": 1688
+      }
+    },
+    {
+      "name": "Isaiah Davis",
+      "position": "RB",
+      "team": "NYJ",
+      "age": 24.8,
+      "values": {
+        "oneQBStandard": 2077,
+        "oneQBTep": 2077,
+        "superflexStandard": 1676,
+        "superflexTep": 1676
       }
     },
     {
@@ -3716,10 +3716,10 @@
       "team": "SFO",
       "age": 22.7,
       "values": {
-        "oneQBStandard": 2063,
-        "oneQBTep": 2063,
-        "superflexStandard": 1684,
-        "superflexTep": 1684
+        "oneQBStandard": 2066,
+        "oneQBTep": 2066,
+        "superflexStandard": 1687,
+        "superflexTep": 1687
       }
     },
     {
@@ -3728,8 +3728,8 @@
       "team": "CAR",
       "age": 34.2,
       "values": {
-        "oneQBStandard": 2057,
-        "oneQBTep": 2468,
+        "oneQBStandard": 2054,
+        "oneQBTep": 2465,
         "superflexStandard": 1710,
         "superflexTep": 2088
       }
@@ -3747,27 +3747,27 @@
       }
     },
     {
-      "name": "Tommy Tremble",
-      "position": "TE",
-      "team": "CAR",
-      "age": 26.5,
-      "values": {
-        "oneQBStandard": 2022,
-        "oneQBTep": 2431,
-        "superflexStandard": 1749,
-        "superflexTep": 2129
-      }
-    },
-    {
       "name": "Roschon Johnson",
       "position": "RB",
       "team": "CHI",
       "age": 25.8,
       "values": {
-        "oneQBStandard": 2011,
-        "oneQBTep": 2011,
+        "oneQBStandard": 2008,
+        "oneQBTep": 2008,
         "superflexStandard": 1582,
         "superflexTep": 1582
+      }
+    },
+    {
+      "name": "Tommy Tremble",
+      "position": "TE",
+      "team": "CAR",
+      "age": 26.5,
+      "values": {
+        "oneQBStandard": 2005,
+        "oneQBTep": 2412,
+        "superflexStandard": 1740,
+        "superflexTep": 2120
       }
     },
     {
@@ -3776,8 +3776,8 @@
       "team": "CLE",
       "age": 24.5,
       "values": {
-        "oneQBStandard": 1990,
-        "oneQBTep": 1990,
+        "oneQBStandard": 1993,
+        "oneQBTep": 1993,
         "superflexStandard": 1548,
         "superflexTep": 1548
       }
@@ -3788,10 +3788,10 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 1970,
-        "oneQBTep": 1970,
-        "superflexStandard": 1750,
-        "superflexTep": 1750
+        "oneQBStandard": 1973,
+        "oneQBTep": 1973,
+        "superflexStandard": 1753,
+        "superflexTep": 1753
       }
     },
     {
@@ -3800,10 +3800,10 @@
       "team": "JAC",
       "age": 22.3,
       "values": {
-        "oneQBStandard": 1958,
-        "oneQBTep": 1958,
-        "superflexStandard": 1603,
-        "superflexTep": 1603
+        "oneQBStandard": 1956,
+        "oneQBTep": 1956,
+        "superflexStandard": 1600,
+        "superflexTep": 1600
       }
     },
     {
@@ -3812,8 +3812,8 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 1940,
-        "oneQBTep": 1940,
+        "oneQBStandard": 1946,
+        "oneQBTep": 1946,
         "superflexStandard": 1677,
         "superflexTep": 1677
       }
@@ -3824,8 +3824,8 @@
       "team": "WAS",
       "age": 24.5,
       "values": {
-        "oneQBStandard": 1912,
-        "oneQBTep": 2313,
+        "oneQBStandard": 1913,
+        "oneQBTep": 2314,
         "superflexStandard": 1633,
         "superflexTep": 2010
       }
@@ -3836,10 +3836,10 @@
       "team": "IND",
       "age": 23.9,
       "values": {
-        "oneQBStandard": 1907,
-        "oneQBTep": 1907,
-        "superflexStandard": 1608,
-        "superflexTep": 1608
+        "oneQBStandard": 1913,
+        "oneQBTep": 1913,
+        "superflexStandard": 1620,
+        "superflexTep": 1620
       }
     },
     {
@@ -3860,8 +3860,8 @@
       "team": "NYG",
       "age": 29.2,
       "values": {
-        "oneQBStandard": 1896,
-        "oneQBTep": 1896,
+        "oneQBStandard": 1899,
+        "oneQBTep": 1899,
         "superflexStandard": 1549,
         "superflexTep": 1549
       }
@@ -3872,10 +3872,10 @@
       "team": "LAR",
       "age": 27.2,
       "values": {
-        "oneQBStandard": 1887,
-        "oneQBTep": 1887,
-        "superflexStandard": 1496,
-        "superflexTep": 1496
+        "oneQBStandard": 1889,
+        "oneQBTep": 1889,
+        "superflexStandard": 1499,
+        "superflexTep": 1499
       }
     },
     {
@@ -3884,10 +3884,10 @@
       "team": "SFO",
       "age": 28.2,
       "values": {
-        "oneQBStandard": 1885,
-        "oneQBTep": 1885,
-        "superflexStandard": 2522,
-        "superflexTep": 2522
+        "oneQBStandard": 1888,
+        "oneQBTep": 1888,
+        "superflexStandard": 2526,
+        "superflexTep": 2526
       }
     },
     {
@@ -3910,8 +3910,20 @@
       "values": {
         "oneQBStandard": 1880,
         "oneQBTep": 1880,
-        "superflexStandard": 2132,
-        "superflexTep": 2132
+        "superflexStandard": 2135,
+        "superflexTep": 2135
+      }
+    },
+    {
+      "name": "Noah Gray",
+      "position": "TE",
+      "team": "KCC",
+      "age": 27.6,
+      "values": {
+        "oneQBStandard": 1860,
+        "oneQBTep": 2260,
+        "superflexStandard": 1619,
+        "superflexTep": 1995
       }
     },
     {
@@ -3927,18 +3939,6 @@
       }
     },
     {
-      "name": "Noah Gray",
-      "position": "TE",
-      "team": "KCC",
-      "age": 27.6,
-      "values": {
-        "oneQBStandard": 1857,
-        "oneQBTep": 2257,
-        "superflexStandard": 1619,
-        "superflexTep": 1995
-      }
-    },
-    {
       "name": "Tai Felton",
       "position": "WR",
       "team": "MIN",
@@ -3946,8 +3946,8 @@
       "values": {
         "oneQBStandard": 1843,
         "oneQBTep": 1843,
-        "superflexStandard": 1586,
-        "superflexTep": 1586
+        "superflexStandard": 1589,
+        "superflexTep": 1589
       }
     },
     {
@@ -3958,8 +3958,8 @@
       "values": {
         "oneQBStandard": 1821,
         "oneQBTep": 1821,
-        "superflexStandard": 1585,
-        "superflexTep": 1585
+        "superflexStandard": 1582,
+        "superflexTep": 1582
       }
     },
     {
@@ -3975,51 +3975,27 @@
       }
     },
     {
-      "name": "Dawson Knox",
-      "position": "TE",
-      "team": "BUF",
-      "age": 30,
-      "values": {
-        "oneQBStandard": 1816,
-        "oneQBTep": 2214,
-        "superflexStandard": 1542,
-        "superflexTep": 1916
-      }
-    },
-    {
       "name": "Andrei Iosivas",
       "position": "WR",
       "team": "CIN",
       "age": 27.1,
       "values": {
-        "oneQBStandard": 1814,
-        "oneQBTep": 1814,
-        "superflexStandard": 1421,
-        "superflexTep": 1421
+        "oneQBStandard": 1820,
+        "oneQBTep": 1820,
+        "superflexStandard": 1424,
+        "superflexTep": 1424
       }
     },
     {
-      "name": "Trey Benson",
-      "position": "RB",
-      "team": "ARI",
-      "age": 24.4,
+      "name": "Dawson Knox",
+      "position": "TE",
+      "team": "BUF",
+      "age": 30,
       "values": {
-        "oneQBStandard": 1803,
-        "oneQBTep": 1803,
-        "superflexStandard": 1502,
-        "superflexTep": 1502
-      }
-    },
-    {
-      "name": "Jauan Jennings",
-      "position": "WR",
-      "team": "MIN",
-      "age": 29.4,
-      "values": {
-        "oneQBStandard": 1798,
-        "oneQBTep": 1798,
-        "superflexStandard": 1380,
-        "superflexTep": 1380
+        "oneQBStandard": 1818,
+        "oneQBTep": 2216,
+        "superflexStandard": 1541,
+        "superflexTep": 1915
       }
     },
     {
@@ -4028,22 +4004,22 @@
       "team": "NYG",
       "age": 25.8,
       "values": {
-        "oneQBStandard": 1792,
-        "oneQBTep": 2189,
-        "superflexStandard": 1477,
-        "superflexTep": 1849
+        "oneQBStandard": 1795,
+        "oneQBTep": 2192,
+        "superflexStandard": 1483,
+        "superflexTep": 1855
       }
     },
     {
-      "name": "CJ Daniels",
+      "name": "Jauan Jennings",
       "position": "WR",
-      "team": "LAR",
-      "age": 24.9,
+      "team": "MIN",
+      "age": 29.4,
       "values": {
-        "oneQBStandard": 1791,
-        "oneQBTep": 1791,
-        "superflexStandard": 1602,
-        "superflexTep": 1602
+        "oneQBStandard": 1792,
+        "oneQBTep": 1792,
+        "superflexStandard": 1371,
+        "superflexTep": 1371
       }
     },
     {
@@ -4054,8 +4030,32 @@
       "values": {
         "oneQBStandard": 1790,
         "oneQBTep": 1790,
-        "superflexStandard": 1488,
-        "superflexTep": 1488
+        "superflexStandard": 1485,
+        "superflexTep": 1485
+      }
+    },
+    {
+      "name": "CJ Daniels",
+      "position": "WR",
+      "team": "LAR",
+      "age": 24.9,
+      "values": {
+        "oneQBStandard": 1789,
+        "oneQBTep": 1789,
+        "superflexStandard": 1600,
+        "superflexTep": 1600
+      }
+    },
+    {
+      "name": "Trey Benson",
+      "position": "RB",
+      "team": "ARI",
+      "age": 24.4,
+      "values": {
+        "oneQBStandard": 1786,
+        "oneQBTep": 1786,
+        "superflexStandard": 1490,
+        "superflexTep": 1490
       }
     },
     {
@@ -4064,10 +4064,10 @@
       "team": "BAL",
       "age": 25.5,
       "values": {
-        "oneQBStandard": 1775,
-        "oneQBTep": 1775,
-        "superflexStandard": 1492,
-        "superflexTep": 1492
+        "oneQBStandard": 1778,
+        "oneQBTep": 1778,
+        "superflexStandard": 1495,
+        "superflexTep": 1495
       }
     },
     {
@@ -4076,22 +4076,10 @@
       "team": "NEP",
       "age": 33.2,
       "values": {
-        "oneQBStandard": 1768,
-        "oneQBTep": 1768,
-        "superflexStandard": 1524,
-        "superflexTep": 1524
-      }
-    },
-    {
-      "name": "Evan Engram",
-      "position": "TE",
-      "team": "DEN",
-      "age": 32.2,
-      "values": {
-        "oneQBStandard": 1767,
-        "oneQBTep": 2164,
-        "superflexStandard": 1553,
-        "superflexTep": 1926
+        "oneQBStandard": 1771,
+        "oneQBTep": 1771,
+        "superflexStandard": 1530,
+        "superflexTep": 1530
       }
     },
     {
@@ -4100,22 +4088,10 @@
       "team": "SEA",
       "age": 33.5,
       "values": {
-        "oneQBStandard": 1765,
-        "oneQBTep": 1765,
-        "superflexStandard": 1472,
-        "superflexTep": 1472
-      }
-    },
-    {
-      "name": "Luke McCaffrey",
-      "position": "WR",
-      "team": "WAS",
-      "age": 25.7,
-      "values": {
-        "oneQBStandard": 1764,
-        "oneQBTep": 1764,
-        "superflexStandard": 1406,
-        "superflexTep": 1406
+        "oneQBStandard": 1771,
+        "oneQBTep": 1771,
+        "superflexStandard": 1475,
+        "superflexTep": 1475
       }
     },
     {
@@ -4124,10 +4100,34 @@
       "team": "CAR",
       "age": 25.8,
       "values": {
-        "oneQBStandard": 1759,
-        "oneQBTep": 1759,
+        "oneQBStandard": 1768,
+        "oneQBTep": 1768,
         "superflexStandard": 1401,
         "superflexTep": 1401
+      }
+    },
+    {
+      "name": "Evan Engram",
+      "position": "TE",
+      "team": "DEN",
+      "age": 32.2,
+      "values": {
+        "oneQBStandard": 1758,
+        "oneQBTep": 2155,
+        "superflexStandard": 1544,
+        "superflexTep": 1917
+      }
+    },
+    {
+      "name": "Luke McCaffrey",
+      "position": "WR",
+      "team": "WAS",
+      "age": 25.7,
+      "values": {
+        "oneQBStandard": 1758,
+        "oneQBTep": 1758,
+        "superflexStandard": 1400,
+        "superflexTep": 1400
       }
     },
     {
@@ -4136,8 +4136,8 @@
       "team": "BUF",
       "age": 29.2,
       "values": {
-        "oneQBStandard": 1752,
-        "oneQBTep": 1752,
+        "oneQBStandard": 1755,
+        "oneQBTep": 1755,
         "superflexStandard": 1479,
         "superflexTep": 1479
       }
@@ -4148,10 +4148,10 @@
       "team": "BAL",
       "age": 24.7,
       "values": {
-        "oneQBStandard": 1735,
-        "oneQBTep": 2132,
-        "superflexStandard": 1493,
-        "superflexTep": 1864
+        "oneQBStandard": 1729,
+        "oneQBTep": 2125,
+        "superflexStandard": 1487,
+        "superflexTep": 1858
       }
     },
     {
@@ -4160,8 +4160,8 @@
       "team": "NOS",
       "age": 23,
       "values": {
-        "oneQBStandard": 1731,
-        "oneQBTep": 1731,
+        "oneQBStandard": 1722,
+        "oneQBTep": 1722,
         "superflexStandard": 1443,
         "superflexTep": 1443
       }
@@ -4172,34 +4172,10 @@
       "team": "CAR",
       "age": 26.4,
       "values": {
-        "oneQBStandard": 1692,
-        "oneQBTep": 1692,
-        "superflexStandard": 1344,
-        "superflexTep": 1344
-      }
-    },
-    {
-      "name": "Nate Boerkircher",
-      "position": "TE",
-      "team": "JAC",
-      "age": 25.2,
-      "values": {
-        "oneQBStandard": 1684,
-        "oneQBTep": 2077,
-        "superflexStandard": 1448,
-        "superflexTep": 1818
-      }
-    },
-    {
-      "name": "Tyler Goodson",
-      "position": "RB",
-      "team": "DAL",
-      "age": 26.1,
-      "values": {
-        "oneQBStandard": 1681,
-        "oneQBTep": 1681,
-        "superflexStandard": 1351,
-        "superflexTep": 1351
+        "oneQBStandard": 1695,
+        "oneQBTep": 1695,
+        "superflexStandard": 1350,
+        "superflexTep": 1350
       }
     },
     {
@@ -4208,10 +4184,34 @@
       "team": "CAR",
       "age": 23.7,
       "values": {
-        "oneQBStandard": 1680,
-        "oneQBTep": 2074,
-        "superflexStandard": 1418,
-        "superflexTep": 1788
+        "oneQBStandard": 1686,
+        "oneQBTep": 2079,
+        "superflexStandard": 1427,
+        "superflexTep": 1798
+      }
+    },
+    {
+      "name": "Nate Boerkircher",
+      "position": "TE",
+      "team": "JAC",
+      "age": 25.2,
+      "values": {
+        "oneQBStandard": 1685,
+        "oneQBTep": 2078,
+        "superflexStandard": 1442,
+        "superflexTep": 1813
+      }
+    },
+    {
+      "name": "Tyler Goodson",
+      "position": "RB",
+      "team": "DAL",
+      "age": 26.1,
+      "values": {
+        "oneQBStandard": 1672,
+        "oneQBTep": 1672,
+        "superflexStandard": 1345,
+        "superflexTep": 1345
       }
     },
     {
@@ -4232,10 +4232,10 @@
       "team": "SFO",
       "age": 27.4,
       "values": {
-        "oneQBStandard": 1656,
-        "oneQBTep": 2048,
-        "superflexStandard": 1320,
-        "superflexTep": 1686
+        "oneQBStandard": 1662,
+        "oneQBTep": 2055,
+        "superflexStandard": 1326,
+        "superflexTep": 1692
       }
     },
     {
@@ -4244,10 +4244,22 @@
       "team": "LAC",
       "age": 30.4,
       "values": {
-        "oneQBStandard": 1652,
-        "oneQBTep": 2044,
+        "oneQBStandard": 1655,
+        "oneQBTep": 2048,
         "superflexStandard": 1377,
-        "superflexTep": 1746
+        "superflexTep": 1745
+      }
+    },
+    {
+      "name": "Eli Heidenreich",
+      "position": "RB",
+      "team": "PIT",
+      "age": 23.4,
+      "values": {
+        "oneQBStandard": 1647,
+        "oneQBTep": 1647,
+        "superflexStandard": 1352,
+        "superflexTep": 1352
       }
     },
     {
@@ -4258,20 +4270,20 @@
       "values": {
         "oneQBStandard": 1646,
         "oneQBTep": 1646,
-        "superflexStandard": 1306,
-        "superflexTep": 1306
+        "superflexStandard": 1303,
+        "superflexTep": 1303
       }
     },
     {
-      "name": "Eli Heidenreich",
-      "position": "RB",
-      "team": "PIT",
-      "age": 23.4,
+      "name": "Sam Roush",
+      "position": "TE",
+      "team": "CHI",
+      "age": 23.2,
       "values": {
-        "oneQBStandard": 1638,
-        "oneQBTep": 1638,
-        "superflexStandard": 1349,
-        "superflexTep": 1349
+        "oneQBStandard": 1643,
+        "oneQBTep": 2036,
+        "superflexStandard": 1543,
+        "superflexTep": 1917
       }
     },
     {
@@ -4287,15 +4299,15 @@
       }
     },
     {
-      "name": "Sam Roush",
-      "position": "TE",
-      "team": "CHI",
-      "age": 23.2,
+      "name": "Jordan Whittington",
+      "position": "WR",
+      "team": "LAR",
+      "age": 26.2,
       "values": {
-        "oneQBStandard": 1634,
-        "oneQBTep": 2026,
-        "superflexStandard": 1538,
-        "superflexTep": 1912
+        "oneQBStandard": 1630,
+        "oneQBTep": 1630,
+        "superflexStandard": 1292,
+        "superflexTep": 1292
       }
     },
     {
@@ -4304,22 +4316,10 @@
       "team": "LVR",
       "age": 24.1,
       "values": {
-        "oneQBStandard": 1629,
-        "oneQBTep": 1629,
+        "oneQBStandard": 1626,
+        "oneQBTep": 1626,
         "superflexStandard": 1272,
         "superflexTep": 1272
-      }
-    },
-    {
-      "name": "Jordan Whittington",
-      "position": "WR",
-      "team": "LAR",
-      "age": 26.2,
-      "values": {
-        "oneQBStandard": 1627,
-        "oneQBTep": 1627,
-        "superflexStandard": 1292,
-        "superflexTep": 1292
       }
     },
     {
@@ -4330,8 +4330,8 @@
       "values": {
         "oneQBStandard": 1622,
         "oneQBTep": 1622,
-        "superflexStandard": 1292,
-        "superflexTep": 1292
+        "superflexStandard": 1289,
+        "superflexTep": 1289
       }
     },
     {
@@ -4340,10 +4340,10 @@
       "team": "ARI",
       "age": 22.6,
       "values": {
-        "oneQBStandard": 1621,
-        "oneQBTep": 1621,
-        "superflexStandard": 1292,
-        "superflexTep": 1292
+        "oneQBStandard": 1618,
+        "oneQBTep": 1618,
+        "superflexStandard": 1289,
+        "superflexTep": 1289
       }
     },
     {
@@ -4352,8 +4352,8 @@
       "team": "SEA",
       "age": 27,
       "values": {
-        "oneQBStandard": 1619,
-        "oneQBTep": 1619,
+        "oneQBStandard": 1616,
+        "oneQBTep": 1616,
         "superflexStandard": 1244,
         "superflexTep": 1244
       }
@@ -4366,8 +4366,8 @@
       "values": {
         "oneQBStandard": 1599,
         "oneQBTep": 1599,
-        "superflexStandard": 1954,
-        "superflexTep": 1954
+        "superflexStandard": 1951,
+        "superflexTep": 1951
       }
     },
     {
@@ -4376,8 +4376,8 @@
       "team": "SFO",
       "age": 25.8,
       "values": {
-        "oneQBStandard": 1593,
-        "oneQBTep": 1593,
+        "oneQBStandard": 1596,
+        "oneQBTep": 1596,
         "superflexStandard": 1301,
         "superflexTep": 1301
       }
@@ -4388,10 +4388,10 @@
       "team": "CIN",
       "age": 24.4,
       "values": {
-        "oneQBStandard": 1593,
-        "oneQBTep": 1593,
-        "superflexStandard": 1284,
-        "superflexTep": 1284
+        "oneQBStandard": 1590,
+        "oneQBTep": 1590,
+        "superflexStandard": 1278,
+        "superflexTep": 1278
       }
     },
     {
@@ -4400,10 +4400,10 @@
       "team": "ARI",
       "age": 31.3,
       "values": {
-        "oneQBStandard": 1591,
-        "oneQBTep": 1591,
-        "superflexStandard": 1242,
-        "superflexTep": 1242
+        "oneQBStandard": 1579,
+        "oneQBTep": 1579,
+        "superflexStandard": 1233,
+        "superflexTep": 1233
       }
     },
     {
@@ -4412,8 +4412,8 @@
       "team": "CIN",
       "age": 24.6,
       "values": {
-        "oneQBStandard": 1564,
-        "oneQBTep": 1564,
+        "oneQBStandard": 1570,
+        "oneQBTep": 1570,
         "superflexStandard": 1143,
         "superflexTep": 1143
       }
@@ -4436,10 +4436,10 @@
       "team": "NYG",
       "age": 29.1,
       "values": {
-        "oneQBStandard": 1559,
-        "oneQBTep": 1559,
-        "superflexStandard": 1189,
-        "superflexTep": 1189
+        "oneQBStandard": 1556,
+        "oneQBTep": 1556,
+        "superflexStandard": 1186,
+        "superflexTep": 1186
       }
     },
     {
@@ -4448,10 +4448,22 @@
       "team": "FA",
       "age": 0,
       "values": {
-        "oneQBStandard": 1549,
-        "oneQBTep": 1549,
+        "oneQBStandard": 1552,
+        "oneQBTep": 1552,
         "superflexStandard": 1259,
         "superflexTep": 1259
+      }
+    },
+    {
+      "name": "Chris Brooks",
+      "position": "RB",
+      "team": "GBP",
+      "age": 26.9,
+      "values": {
+        "oneQBStandard": 1541,
+        "oneQBTep": 1541,
+        "superflexStandard": 1203,
+        "superflexTep": 1203
       }
     },
     {
@@ -4462,20 +4474,8 @@
       "values": {
         "oneQBStandard": 1539,
         "oneQBTep": 1539,
-        "superflexStandard": 1214,
-        "superflexTep": 1214
-      }
-    },
-    {
-      "name": "Chris Brooks",
-      "position": "RB",
-      "team": "GBP",
-      "age": 26.9,
-      "values": {
-        "oneQBStandard": 1538,
-        "oneQBTep": 1538,
-        "superflexStandard": 1200,
-        "superflexTep": 1200
+        "superflexStandard": 1208,
+        "superflexTep": 1208
       }
     },
     {
@@ -4484,10 +4484,10 @@
       "team": "KCC",
       "age": 23.6,
       "values": {
-        "oneQBStandard": 1536,
-        "oneQBTep": 1536,
-        "superflexStandard": 1202,
-        "superflexTep": 1202
+        "oneQBStandard": 1537,
+        "oneQBTep": 1537,
+        "superflexStandard": 1205,
+        "superflexTep": 1205
       }
     },
     {
@@ -4496,10 +4496,10 @@
       "team": "FA",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 1535,
-        "oneQBTep": 1535,
-        "superflexStandard": 1174,
-        "superflexTep": 1174
+        "oneQBStandard": 1529,
+        "oneQBTep": 1529,
+        "superflexStandard": 1171,
+        "superflexTep": 1171
       }
     },
     {
@@ -4508,10 +4508,10 @@
       "team": "LAC",
       "age": 25.1,
       "values": {
-        "oneQBStandard": 1523,
-        "oneQBTep": 1523,
-        "superflexStandard": 1208,
-        "superflexTep": 1208
+        "oneQBStandard": 1528,
+        "oneQBTep": 1528,
+        "superflexStandard": 1214,
+        "superflexTep": 1214
       }
     },
     {
@@ -4522,8 +4522,8 @@
       "values": {
         "oneQBStandard": 1517,
         "oneQBTep": 1517,
-        "superflexStandard": 1445,
-        "superflexTep": 1445
+        "superflexStandard": 1451,
+        "superflexTep": 1451
       }
     },
     {
@@ -4544,10 +4544,10 @@
       "team": "CAR",
       "age": 23.7,
       "values": {
-        "oneQBStandard": 1488,
-        "oneQBTep": 1876,
+        "oneQBStandard": 1491,
+        "oneQBTep": 1880,
         "superflexStandard": 1235,
-        "superflexTep": 1603
+        "superflexTep": 1602
       }
     },
     {
@@ -4570,8 +4570,8 @@
       "values": {
         "oneQBStandard": 1463,
         "oneQBTep": 1463,
-        "superflexStandard": 1700,
-        "superflexTep": 1700
+        "superflexStandard": 1691,
+        "superflexTep": 1691
       }
     },
     {
@@ -4580,10 +4580,10 @@
       "team": "MIA",
       "age": 22.4,
       "values": {
-        "oneQBStandard": 1456,
-        "oneQBTep": 1843,
-        "superflexStandard": 1167,
-        "superflexTep": 1535
+        "oneQBStandard": 1453,
+        "oneQBTep": 1839,
+        "superflexStandard": 1164,
+        "superflexTep": 1532
       }
     },
     {
@@ -4592,8 +4592,8 @@
       "team": "NOS",
       "age": 29,
       "values": {
-        "oneQBStandard": 1450,
-        "oneQBTep": 1836,
+        "oneQBStandard": 1447,
+        "oneQBTep": 1833,
         "superflexStandard": 1168,
         "superflexTep": 1535
       }
@@ -4611,15 +4611,15 @@
       }
     },
     {
-      "name": "Davis Allen",
+      "name": "Marlin Klein",
       "position": "TE",
-      "team": "LAR",
-      "age": 25.8,
+      "team": "HOU",
+      "age": 24.2,
       "values": {
         "oneQBStandard": 1438,
         "oneQBTep": 1824,
-        "superflexStandard": 1281,
-        "superflexTep": 1648
+        "superflexStandard": 1287,
+        "superflexTep": 1654
       }
     },
     {
@@ -4628,22 +4628,22 @@
       "team": "CLE",
       "age": 24.7,
       "values": {
-        "oneQBStandard": 1434,
-        "oneQBTep": 1434,
-        "superflexStandard": 1178,
-        "superflexTep": 1178
+        "oneQBStandard": 1437,
+        "oneQBTep": 1437,
+        "superflexStandard": 1181,
+        "superflexTep": 1181
       }
     },
     {
-      "name": "Marlin Klein",
+      "name": "Davis Allen",
       "position": "TE",
-      "team": "HOU",
-      "age": 24.2,
+      "team": "LAR",
+      "age": 25.8,
       "values": {
-        "oneQBStandard": 1432,
-        "oneQBTep": 1819,
-        "superflexStandard": 1278,
-        "superflexTep": 1645
+        "oneQBStandard": 1435,
+        "oneQBTep": 1822,
+        "superflexStandard": 1275,
+        "superflexTep": 1643
       }
     },
     {
@@ -4654,8 +4654,8 @@
       "values": {
         "oneQBStandard": 1429,
         "oneQBTep": 1429,
-        "superflexStandard": 1845,
-        "superflexTep": 1845
+        "superflexStandard": 1854,
+        "superflexTep": 1854
       }
     },
     {
@@ -4666,8 +4666,8 @@
       "values": {
         "oneQBStandard": 1428,
         "oneQBTep": 1815,
-        "superflexStandard": 1235,
-        "superflexTep": 1602
+        "superflexStandard": 1238,
+        "superflexTep": 1605
       }
     },
     {
@@ -4683,27 +4683,27 @@
       }
     },
     {
-      "name": "Charlie Kolar",
-      "position": "TE",
-      "team": "LAC",
-      "age": 27.8,
-      "values": {
-        "oneQBStandard": 1413,
-        "oneQBTep": 1800,
-        "superflexStandard": 1159,
-        "superflexTep": 1528
-      }
-    },
-    {
       "name": "Jarquez Hunter",
       "position": "RB",
       "team": "NOS",
       "age": 23.9,
       "values": {
+        "oneQBStandard": 1412,
+        "oneQBTep": 1412,
+        "superflexStandard": 1103,
+        "superflexTep": 1103
+      }
+    },
+    {
+      "name": "Charlie Kolar",
+      "position": "TE",
+      "team": "LAC",
+      "age": 27.8,
+      "values": {
         "oneQBStandard": 1410,
-        "oneQBTep": 1410,
-        "superflexStandard": 1100,
-        "superflexTep": 1100
+        "oneQBTep": 1797,
+        "superflexStandard": 1159,
+        "superflexTep": 1528
       }
     },
     {
@@ -4714,8 +4714,8 @@
       "values": {
         "oneQBStandard": 1400,
         "oneQBTep": 1400,
-        "superflexStandard": 2407,
-        "superflexTep": 2407
+        "superflexStandard": 2401,
+        "superflexTep": 2401
       }
     },
     {
@@ -4736,10 +4736,10 @@
       "team": "DAL",
       "age": 26.9,
       "values": {
-        "oneQBStandard": 1394,
-        "oneQBTep": 1781,
-        "superflexStandard": 1255,
-        "superflexTep": 1622
+        "oneQBStandard": 1392,
+        "oneQBTep": 1779,
+        "superflexStandard": 1252,
+        "superflexTep": 1620
       }
     },
     {
@@ -4748,10 +4748,10 @@
       "team": "SFO",
       "age": 30,
       "values": {
-        "oneQBStandard": 1393,
-        "oneQBTep": 1393,
-        "superflexStandard": 1107,
-        "superflexTep": 1107
+        "oneQBStandard": 1392,
+        "oneQBTep": 1392,
+        "superflexStandard": 1106,
+        "superflexTep": 1106
       }
     },
     {
@@ -4760,10 +4760,22 @@
       "team": "WAS",
       "age": 27.1,
       "values": {
-        "oneQBStandard": 1386,
-        "oneQBTep": 1386,
-        "superflexStandard": 1064,
-        "superflexTep": 1064
+        "oneQBStandard": 1383,
+        "oneQBTep": 1383,
+        "superflexStandard": 1061,
+        "superflexTep": 1061
+      }
+    },
+    {
+      "name": "Erick All",
+      "position": "TE",
+      "team": "CIN",
+      "age": 26.2,
+      "values": {
+        "oneQBStandard": 1367,
+        "oneQBTep": 1753,
+        "superflexStandard": 1111,
+        "superflexTep": 1478
       }
     },
     {
@@ -4774,20 +4786,8 @@
       "values": {
         "oneQBStandard": 1361,
         "oneQBTep": 1361,
-        "superflexStandard": 1285,
-        "superflexTep": 1285
-      }
-    },
-    {
-      "name": "Erick All",
-      "position": "TE",
-      "team": "CIN",
-      "age": 26.2,
-      "values": {
-        "oneQBStandard": 1361,
-        "oneQBTep": 1747,
-        "superflexStandard": 1108,
-        "superflexTep": 1475
+        "superflexStandard": 1288,
+        "superflexTep": 1288
       }
     },
     {
@@ -4798,8 +4798,8 @@
       "values": {
         "oneQBStandard": 1338,
         "oneQBTep": 1338,
-        "superflexStandard": 1406,
-        "superflexTep": 1406
+        "superflexStandard": 1415,
+        "superflexTep": 1415
       }
     },
     {
@@ -4810,20 +4810,8 @@
       "values": {
         "oneQBStandard": 1336,
         "oneQBTep": 1336,
-        "superflexStandard": 1030,
-        "superflexTep": 1030
-      }
-    },
-    {
-      "name": "Harrison Wallace",
-      "position": "WR",
-      "team": "ARI",
-      "age": 23.6,
-      "values": {
-        "oneQBStandard": 1335,
-        "oneQBTep": 1335,
-        "superflexStandard": 1189,
-        "superflexTep": 1189
+        "superflexStandard": 1033,
+        "superflexTep": 1033
       }
     },
     {
@@ -4832,22 +4820,22 @@
       "team": "DAL",
       "age": 28,
       "values": {
-        "oneQBStandard": 1333,
-        "oneQBTep": 1333,
-        "superflexStandard": 1030,
-        "superflexTep": 1030
+        "oneQBStandard": 1336,
+        "oneQBTep": 1336,
+        "superflexStandard": 1033,
+        "superflexTep": 1033
       }
     },
     {
-      "name": "Emari Demercado",
-      "position": "RB",
-      "team": "HOU",
-      "age": 27.9,
+      "name": "Harrison Wallace",
+      "position": "WR",
+      "team": "ARI",
+      "age": 23.6,
       "values": {
-        "oneQBStandard": 1328,
-        "oneQBTep": 1328,
-        "superflexStandard": 1084,
-        "superflexTep": 1084
+        "oneQBStandard": 1333,
+        "oneQBTep": 1333,
+        "superflexStandard": 1189,
+        "superflexTep": 1189
       }
     },
     {
@@ -4856,10 +4844,10 @@
       "team": "BAL",
       "age": 25.8,
       "values": {
-        "oneQBStandard": 1327,
-        "oneQBTep": 1327,
-        "superflexStandard": 1093,
-        "superflexTep": 1093
+        "oneQBStandard": 1324,
+        "oneQBTep": 1324,
+        "superflexStandard": 1090,
+        "superflexTep": 1090
       }
     },
     {
@@ -4868,10 +4856,22 @@
       "team": "SFO",
       "age": 32.2,
       "values": {
-        "oneQBStandard": 1327,
-        "oneQBTep": 1327,
-        "superflexStandard": 1060,
-        "superflexTep": 1060
+        "oneQBStandard": 1324,
+        "oneQBTep": 1324,
+        "superflexStandard": 1057,
+        "superflexTep": 1057
+      }
+    },
+    {
+      "name": "Emari Demercado",
+      "position": "RB",
+      "team": "HOU",
+      "age": 27.9,
+      "values": {
+        "oneQBStandard": 1322,
+        "oneQBTep": 1322,
+        "superflexStandard": 1081,
+        "superflexTep": 1081
       }
     },
     {
@@ -4880,10 +4880,10 @@
       "team": "DAL",
       "age": 30.3,
       "values": {
-        "oneQBStandard": 1324,
-        "oneQBTep": 1324,
-        "superflexStandard": 1113,
-        "superflexTep": 1113
+        "oneQBStandard": 1321,
+        "oneQBTep": 1321,
+        "superflexStandard": 1110,
+        "superflexTep": 1110
       }
     },
     {
@@ -4892,8 +4892,8 @@
       "team": "BAL",
       "age": 23.2,
       "values": {
-        "oneQBStandard": 1315,
-        "oneQBTep": 1700,
+        "oneQBStandard": 1313,
+        "oneQBTep": 1698,
         "superflexStandard": 1316,
         "superflexTep": 1682
       }
@@ -4906,8 +4906,8 @@
       "values": {
         "oneQBStandard": 1312,
         "oneQBTep": 1698,
-        "superflexStandard": 1162,
-        "superflexTep": 1531
+        "superflexStandard": 1168,
+        "superflexTep": 1536
       }
     },
     {
@@ -4928,10 +4928,10 @@
       "team": "NOS",
       "age": 26.6,
       "values": {
-        "oneQBStandard": 1299,
-        "oneQBTep": 1299,
-        "superflexStandard": 1060,
-        "superflexTep": 1060
+        "oneQBStandard": 1302,
+        "oneQBTep": 1302,
+        "superflexStandard": 1063,
+        "superflexTep": 1063
       }
     },
     {
@@ -4940,8 +4940,8 @@
       "team": "GBP",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 1296,
-        "oneQBTep": 1296,
+        "oneQBStandard": 1293,
+        "oneQBTep": 1293,
         "superflexStandard": 980,
         "superflexTep": 980
       }
@@ -4952,10 +4952,10 @@
       "team": "PHI",
       "age": 26.7,
       "values": {
-        "oneQBStandard": 1289,
-        "oneQBTep": 1289,
-        "superflexStandard": 1057,
-        "superflexTep": 1057
+        "oneQBStandard": 1292,
+        "oneQBTep": 1292,
+        "superflexStandard": 1054,
+        "superflexTep": 1054
       }
     },
     {
@@ -4964,10 +4964,10 @@
       "team": "NYG",
       "age": 25.2,
       "values": {
-        "oneQBStandard": 1259,
-        "oneQBTep": 1259,
-        "superflexStandard": 1006,
-        "superflexTep": 1006
+        "oneQBStandard": 1256,
+        "oneQBTep": 1256,
+        "superflexStandard": 1000,
+        "superflexTep": 1000
       }
     },
     {
@@ -4976,10 +4976,10 @@
       "team": "HOU",
       "age": 26.5,
       "values": {
-        "oneQBStandard": 1256,
-        "oneQBTep": 1639,
-        "superflexStandard": 1025,
-        "superflexTep": 1392
+        "oneQBStandard": 1253,
+        "oneQBTep": 1636,
+        "superflexStandard": 1023,
+        "superflexTep": 1390
       }
     },
     {
@@ -4990,8 +4990,20 @@
       "values": {
         "oneQBStandard": 1240,
         "oneQBTep": 1240,
-        "superflexStandard": 1027,
-        "superflexTep": 1027
+        "superflexStandard": 1024,
+        "superflexTep": 1024
+      }
+    },
+    {
+      "name": "Quinn Ewers",
+      "position": "QB",
+      "team": "JAC",
+      "age": 23.6,
+      "values": {
+        "oneQBStandard": 1225,
+        "oneQBTep": 1225,
+        "superflexStandard": 1254,
+        "superflexTep": 1254
       }
     },
     {
@@ -5007,39 +5019,15 @@
       }
     },
     {
-      "name": "Jimmy Horn",
-      "position": "WR",
-      "team": "CLE",
-      "age": 24.2,
-      "values": {
-        "oneQBStandard": 1223,
-        "oneQBTep": 1223,
-        "superflexStandard": 956,
-        "superflexTep": 956
-      }
-    },
-    {
       "name": "Isaac Guerendo",
       "position": "RB",
       "team": "SFO",
       "age": 26.4,
       "values": {
-        "oneQBStandard": 1221,
-        "oneQBTep": 1221,
-        "superflexStandard": 1017,
-        "superflexTep": 1017
-      }
-    },
-    {
-      "name": "Quinn Ewers",
-      "position": "QB",
-      "team": "JAC",
-      "age": 23.6,
-      "values": {
-        "oneQBStandard": 1219,
-        "oneQBTep": 1219,
-        "superflexStandard": 1251,
-        "superflexTep": 1251
+        "oneQBStandard": 1223,
+        "oneQBTep": 1223,
+        "superflexStandard": 1020,
+        "superflexTep": 1020
       }
     },
     {
@@ -5048,10 +5036,22 @@
       "team": "CHI",
       "age": 26.5,
       "values": {
+        "oneQBStandard": 1220,
+        "oneQBTep": 1220,
+        "superflexStandard": 1545,
+        "superflexTep": 1545
+      }
+    },
+    {
+      "name": "Jimmy Horn",
+      "position": "WR",
+      "team": "CLE",
+      "age": 24.2,
+      "values": {
         "oneQBStandard": 1217,
         "oneQBTep": 1217,
-        "superflexStandard": 1547,
-        "superflexTep": 1547
+        "superflexStandard": 950,
+        "superflexTep": 950
       }
     },
     {
@@ -5060,10 +5060,10 @@
       "team": "DAL",
       "age": 25.6,
       "values": {
-        "oneQBStandard": 1213,
-        "oneQBTep": 1213,
-        "superflexStandard": 1019,
-        "superflexTep": 1019
+        "oneQBStandard": 1216,
+        "oneQBTep": 1216,
+        "superflexStandard": 1022,
+        "superflexTep": 1022
       }
     },
     {
@@ -5072,8 +5072,8 @@
       "team": "ATL",
       "age": 29.4,
       "values": {
-        "oneQBStandard": 1212,
-        "oneQBTep": 1212,
+        "oneQBStandard": 1211,
+        "oneQBTep": 1211,
         "superflexStandard": 936,
         "superflexTep": 936
       }
@@ -5084,10 +5084,10 @@
       "team": "MIA",
       "age": 23.8,
       "values": {
-        "oneQBStandard": 1204,
-        "oneQBTep": 1587,
-        "superflexStandard": 1051,
-        "superflexTep": 1418
+        "oneQBStandard": 1207,
+        "oneQBTep": 1590,
+        "superflexStandard": 1060,
+        "superflexTep": 1426
       }
     },
     {
@@ -5096,22 +5096,10 @@
       "team": "JAC",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 1204,
-        "oneQBTep": 1204,
-        "superflexStandard": 966,
-        "superflexTep": 966
-      }
-    },
-    {
-      "name": "Dameon Pierce",
-      "position": "RB",
-      "team": "FA",
-      "age": 26.8,
-      "values": {
-        "oneQBStandard": 1200,
-        "oneQBTep": 1200,
-        "superflexStandard": 944,
-        "superflexTep": 944
+        "oneQBStandard": 1201,
+        "oneQBTep": 1201,
+        "superflexStandard": 965,
+        "superflexTep": 965
       }
     },
     {
@@ -5120,10 +5108,22 @@
       "team": "TEN",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 1196,
-        "oneQBTep": 1579,
-        "superflexStandard": 1001,
-        "superflexTep": 1368
+        "oneQBStandard": 1199,
+        "oneQBTep": 1582,
+        "superflexStandard": 1004,
+        "superflexTep": 1370
+      }
+    },
+    {
+      "name": "Dameon Pierce",
+      "position": "RB",
+      "team": "FA",
+      "age": 26.8,
+      "values": {
+        "oneQBStandard": 1199,
+        "oneQBTep": 1199,
+        "superflexStandard": 944,
+        "superflexTep": 944
       }
     },
     {
@@ -5132,8 +5132,8 @@
       "team": "KCC",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 1148,
-        "oneQBTep": 1148,
+        "oneQBStandard": 1151,
+        "oneQBTep": 1151,
         "superflexStandard": 1226,
         "superflexTep": 1226
       }
@@ -5146,8 +5146,8 @@
       "values": {
         "oneQBStandard": 1134,
         "oneQBTep": 1134,
-        "superflexStandard": 961,
-        "superflexTep": 961
+        "superflexStandard": 964,
+        "superflexTep": 964
       }
     },
     {
@@ -5156,10 +5156,10 @@
       "team": "DEN",
       "age": 26.8,
       "values": {
-        "oneQBStandard": 1125,
-        "oneQBTep": 1125,
-        "superflexStandard": 899,
-        "superflexTep": 899
+        "oneQBStandard": 1119,
+        "oneQBTep": 1119,
+        "superflexStandard": 894,
+        "superflexTep": 894
       }
     },
     {
@@ -5168,22 +5168,10 @@
       "team": "WAS",
       "age": 33.1,
       "values": {
-        "oneQBStandard": 1107,
-        "oneQBTep": 1107,
-        "superflexStandard": 1165,
-        "superflexTep": 1165
-      }
-    },
-    {
-      "name": "Greg Dortch",
-      "position": "WR",
-      "team": "BUF",
-      "age": 28.5,
-      "values": {
-        "oneQBStandard": 1090,
-        "oneQBTep": 1090,
-        "superflexStandard": 902,
-        "superflexTep": 902
+        "oneQBStandard": 1104,
+        "oneQBTep": 1104,
+        "superflexStandard": 1160,
+        "superflexTep": 1160
       }
     },
     {
@@ -5199,15 +5187,39 @@
       }
     },
     {
-      "name": "Tyreek Hill",
+      "name": "Greg Dortch",
       "position": "WR",
-      "team": "FA",
-      "age": 32.8,
+      "team": "BUF",
+      "age": 28.5,
       "values": {
-        "oneQBStandard": 1086,
-        "oneQBTep": 1086,
-        "superflexStandard": 848,
-        "superflexTep": 848
+        "oneQBStandard": 1084,
+        "oneQBTep": 1084,
+        "superflexStandard": 896,
+        "superflexTep": 896
+      }
+    },
+    {
+      "name": "Javon Baker",
+      "position": "WR",
+      "team": "SFO",
+      "age": 24.8,
+      "values": {
+        "oneQBStandard": 1082,
+        "oneQBTep": 1082,
+        "superflexStandard": 938,
+        "superflexTep": 938
+      }
+    },
+    {
+      "name": "Dylan Laube",
+      "position": "RB",
+      "team": "LVR",
+      "age": 27,
+      "values": {
+        "oneQBStandard": 1077,
+        "oneQBTep": 1077,
+        "superflexStandard": 876,
+        "superflexTep": 876
       }
     },
     {
@@ -5223,27 +5235,15 @@
       }
     },
     {
-      "name": "Dylan Laube",
-      "position": "RB",
-      "team": "LVR",
-      "age": 27,
+      "name": "Tyreek Hill",
+      "position": "WR",
+      "team": "FA",
+      "age": 32.8,
       "values": {
         "oneQBStandard": 1074,
         "oneQBTep": 1074,
-        "superflexStandard": 870,
-        "superflexTep": 870
-      }
-    },
-    {
-      "name": "Javon Baker",
-      "position": "WR",
-      "team": "SFO",
-      "age": 24.8,
-      "values": {
-        "oneQBStandard": 1073,
-        "oneQBTep": 1073,
-        "superflexStandard": 935,
-        "superflexTep": 935
+        "superflexStandard": 842,
+        "superflexTep": 842
       }
     },
     {
@@ -5252,22 +5252,10 @@
       "team": "GBP",
       "age": 27.6,
       "values": {
-        "oneQBStandard": 1050,
-        "oneQBTep": 1050,
-        "superflexStandard": 865,
-        "superflexTep": 865
-      }
-    },
-    {
-      "name": "Israel Abanikanda",
-      "position": "RB",
-      "team": "DAL",
-      "age": 24.2,
-      "values": {
-        "oneQBStandard": 1026,
-        "oneQBTep": 1026,
-        "superflexStandard": 838,
-        "superflexTep": 838
+        "oneQBStandard": 1047,
+        "oneQBTep": 1047,
+        "superflexStandard": 871,
+        "superflexTep": 871
       }
     },
     {
@@ -5276,10 +5264,22 @@
       "team": "JAC",
       "age": 23.8,
       "values": {
-        "oneQBStandard": 1025,
-        "oneQBTep": 1398,
-        "superflexStandard": 940,
-        "superflexTep": 1304
+        "oneQBStandard": 1031,
+        "oneQBTep": 1404,
+        "superflexStandard": 943,
+        "superflexTep": 1307
+      }
+    },
+    {
+      "name": "Israel Abanikanda",
+      "position": "RB",
+      "team": "DAL",
+      "age": 24.2,
+      "values": {
+        "oneQBStandard": 1029,
+        "oneQBTep": 1029,
+        "superflexStandard": 838,
+        "superflexTep": 838
       }
     },
     {
@@ -5288,8 +5288,8 @@
       "team": "DAL",
       "age": 24.4,
       "values": {
-        "oneQBStandard": 1017,
-        "oneQBTep": 1389,
+        "oneQBStandard": 1023,
+        "oneQBTep": 1396,
         "superflexStandard": 892,
         "superflexTep": 1255
       }
@@ -5300,10 +5300,10 @@
       "team": "IND",
       "age": 24.2,
       "values": {
-        "oneQBStandard": 1009,
-        "oneQBTep": 1009,
-        "superflexStandard": 1321,
-        "superflexTep": 1321
+        "oneQBStandard": 1003,
+        "oneQBTep": 1003,
+        "superflexStandard": 1323,
+        "superflexTep": 1323
       }
     },
     {
@@ -5314,20 +5314,8 @@
       "values": {
         "oneQBStandard": 1003,
         "oneQBTep": 1003,
-        "superflexStandard": 1158,
-        "superflexTep": 1158
-      }
-    },
-    {
-      "name": "Luke Schoonmaker",
-      "position": "TE",
-      "team": "DAL",
-      "age": 28.2,
-      "values": {
-        "oneQBStandard": 994,
-        "oneQBTep": 1365,
-        "superflexStandard": 877,
-        "superflexTep": 1239
+        "superflexStandard": 1161,
+        "superflexTep": 1161
       }
     },
     {
@@ -5336,10 +5324,22 @@
       "team": "NOS",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 989,
-        "oneQBTep": 989,
-        "superflexStandard": 2053,
-        "superflexTep": 2053
+        "oneQBStandard": 998,
+        "oneQBTep": 998,
+        "superflexStandard": 2051,
+        "superflexTep": 2051
+      }
+    },
+    {
+      "name": "Luke Schoonmaker",
+      "position": "TE",
+      "team": "DAL",
+      "age": 28.2,
+      "values": {
+        "oneQBStandard": 991,
+        "oneQBTep": 1363,
+        "superflexStandard": 877,
+        "superflexTep": 1239
       }
     },
     {
@@ -5348,22 +5348,10 @@
       "team": "ATL",
       "age": 28.6,
       "values": {
-        "oneQBStandard": 979,
-        "oneQBTep": 979,
-        "superflexStandard": 903,
-        "superflexTep": 903
-      }
-    },
-    {
-      "name": "Cody White",
-      "position": "WR",
-      "team": "FA",
-      "age": 28,
-      "values": {
-        "oneQBStandard": 966,
-        "oneQBTep": 966,
-        "superflexStandard": 792,
-        "superflexTep": 792
+        "oneQBStandard": 977,
+        "oneQBTep": 977,
+        "superflexStandard": 900,
+        "superflexTep": 900
       }
     },
     {
@@ -5372,22 +5360,22 @@
       "team": "ARI",
       "age": 31.6,
       "values": {
-        "oneQBStandard": 960,
-        "oneQBTep": 960,
-        "superflexStandard": 793,
-        "superflexTep": 793
+        "oneQBStandard": 970,
+        "oneQBTep": 970,
+        "superflexStandard": 797,
+        "superflexTep": 797
       }
     },
     {
-      "name": "Kalel Mullings",
-      "position": "RB",
-      "team": "TEN",
-      "age": 24.2,
+      "name": "Cody White",
+      "position": "WR",
+      "team": "FA",
+      "age": 28,
       "values": {
-        "oneQBStandard": 950,
-        "oneQBTep": 950,
-        "superflexStandard": 765,
-        "superflexTep": 765
+        "oneQBStandard": 960,
+        "oneQBTep": 960,
+        "superflexStandard": 792,
+        "superflexTep": 792
       }
     },
     {
@@ -5398,8 +5386,20 @@
       "values": {
         "oneQBStandard": 949,
         "oneQBTep": 949,
-        "superflexStandard": 760,
-        "superflexTep": 760
+        "superflexStandard": 763,
+        "superflexTep": 763
+      }
+    },
+    {
+      "name": "Kalel Mullings",
+      "position": "RB",
+      "team": "TEN",
+      "age": 24.2,
+      "values": {
+        "oneQBStandard": 945,
+        "oneQBTep": 945,
+        "superflexStandard": 759,
+        "superflexTep": 759
       }
     },
     {
@@ -5422,8 +5422,8 @@
       "values": {
         "oneQBStandard": 904,
         "oneQBTep": 904,
-        "superflexStandard": 707,
-        "superflexTep": 707
+        "superflexStandard": 704,
+        "superflexTep": 704
       }
     },
     {
@@ -5434,8 +5434,8 @@
       "values": {
         "oneQBStandard": 901,
         "oneQBTep": 901,
-        "superflexStandard": 1362,
-        "superflexTep": 1362
+        "superflexStandard": 1365,
+        "superflexTep": 1365
       }
     },
     {
@@ -5446,8 +5446,8 @@
       "values": {
         "oneQBStandard": 863,
         "oneQBTep": 863,
-        "superflexStandard": 681,
-        "superflexTep": 681
+        "superflexStandard": 684,
+        "superflexTep": 684
       }
     },
     {
@@ -5468,10 +5468,10 @@
       "team": "DET",
       "age": 28,
       "values": {
-        "oneQBStandard": 840,
-        "oneQBTep": 1202,
-        "superflexStandard": 748,
-        "superflexTep": 1103
+        "oneQBStandard": 843,
+        "oneQBTep": 1205,
+        "superflexStandard": 751,
+        "superflexTep": 1106
       }
     },
     {
@@ -5480,10 +5480,10 @@
       "team": "CLE",
       "age": 25.9,
       "values": {
-        "oneQBStandard": 814,
-        "oneQBTep": 814,
-        "superflexStandard": 965,
-        "superflexTep": 965
+        "oneQBStandard": 811,
+        "oneQBTep": 811,
+        "superflexStandard": 963,
+        "superflexTep": 963
       }
     },
     {
@@ -5494,8 +5494,8 @@
       "values": {
         "oneQBStandard": 810,
         "oneQBTep": 1170,
-        "superflexStandard": 746,
-        "superflexTep": 1101
+        "superflexStandard": 740,
+        "superflexTep": 1094
       }
     },
     {
@@ -5504,10 +5504,10 @@
       "team": "CIN",
       "age": 24.8,
       "values": {
-        "oneQBStandard": 808,
-        "oneQBTep": 808,
-        "superflexStandard": 614,
-        "superflexTep": 614
+        "oneQBStandard": 802,
+        "oneQBTep": 802,
+        "superflexStandard": 608,
+        "superflexTep": 608
       }
     },
     {
@@ -5516,10 +5516,10 @@
       "team": "HOU",
       "age": 29.6,
       "values": {
-        "oneQBStandard": 799,
-        "oneQBTep": 1159,
+        "oneQBStandard": 796,
+        "oneQBTep": 1156,
         "superflexStandard": 710,
-        "superflexTep": 1063
+        "superflexTep": 1064
       }
     },
     {
@@ -5540,8 +5540,8 @@
       "team": "ARI",
       "age": 27.2,
       "values": {
-        "oneQBStandard": 774,
-        "oneQBTep": 774,
+        "oneQBStandard": 777,
+        "oneQBTep": 777,
         "superflexStandard": 486,
         "superflexTep": 486
       }
@@ -5566,8 +5566,8 @@
       "values": {
         "oneQBStandard": 749,
         "oneQBTep": 749,
-        "superflexStandard": 1836,
-        "superflexTep": 1836
+        "superflexStandard": 1826,
+        "superflexTep": 1826
       }
     },
     {
@@ -5578,8 +5578,8 @@
       "values": {
         "oneQBStandard": 742,
         "oneQBTep": 742,
-        "superflexStandard": 587,
-        "superflexTep": 587
+        "superflexStandard": 590,
+        "superflexTep": 590
       }
     },
     {
@@ -5588,10 +5588,10 @@
       "team": "NOS",
       "age": 22.4,
       "values": {
-        "oneQBStandard": 736,
-        "oneQBTep": 736,
-        "superflexStandard": 653,
-        "superflexTep": 653
+        "oneQBStandard": 739,
+        "oneQBTep": 739,
+        "superflexStandard": 659,
+        "superflexTep": 659
       }
     },
     {
@@ -5600,22 +5600,10 @@
       "team": "FA",
       "age": 29.5,
       "values": {
-        "oneQBStandard": 734,
-        "oneQBTep": 734,
-        "superflexStandard": 525,
-        "superflexTep": 525
-      }
-    },
-    {
-      "name": "Nick Westbrook-Ikhine",
-      "position": "WR",
-      "team": "IND",
-      "age": 29.7,
-      "values": {
-        "oneQBStandard": 721,
-        "oneQBTep": 721,
-        "superflexStandard": 559,
-        "superflexTep": 559
+        "oneQBStandard": 724,
+        "oneQBTep": 724,
+        "superflexStandard": 519,
+        "superflexTep": 519
       }
     },
     {
@@ -5624,10 +5612,10 @@
       "team": "NYG",
       "age": 24.1,
       "values": {
-        "oneQBStandard": 713,
-        "oneQBTep": 713,
-        "superflexStandard": 505,
-        "superflexTep": 505
+        "oneQBStandard": 722,
+        "oneQBTep": 722,
+        "superflexStandard": 514,
+        "superflexTep": 514
       }
     },
     {
@@ -5636,10 +5624,22 @@
       "team": "LAR",
       "age": 25.1,
       "values": {
-        "oneQBStandard": 713,
-        "oneQBTep": 713,
-        "superflexStandard": 492,
-        "superflexTep": 492
+        "oneQBStandard": 719,
+        "oneQBTep": 719,
+        "superflexStandard": 495,
+        "superflexTep": 495
+      }
+    },
+    {
+      "name": "Nick Westbrook-Ikhine",
+      "position": "WR",
+      "team": "IND",
+      "age": 29.7,
+      "values": {
+        "oneQBStandard": 718,
+        "oneQBTep": 718,
+        "superflexStandard": 556,
+        "superflexTep": 556
       }
     },
     {
@@ -5648,10 +5648,10 @@
       "team": "NYJ",
       "age": 28.3,
       "values": {
-        "oneQBStandard": 692,
-        "oneQBTep": 692,
-        "superflexStandard": 574,
-        "superflexTep": 574
+        "oneQBStandard": 695,
+        "oneQBTep": 695,
+        "superflexStandard": 577,
+        "superflexTep": 577
       }
     },
     {
@@ -5662,8 +5662,8 @@
       "values": {
         "oneQBStandard": 692,
         "oneQBTep": 692,
-        "superflexStandard": 569,
-        "superflexTep": 569
+        "superflexStandard": 567,
+        "superflexTep": 567
       }
     },
     {
@@ -5672,10 +5672,10 @@
       "team": "HOU",
       "age": 27.3,
       "values": {
-        "oneQBStandard": 669,
-        "oneQBTep": 669,
-        "superflexStandard": 475,
-        "superflexTep": 475
+        "oneQBStandard": 666,
+        "oneQBTep": 666,
+        "superflexStandard": 472,
+        "superflexTep": 472
       }
     },
     {
@@ -5684,8 +5684,8 @@
       "team": "PHI",
       "age": 25.7,
       "values": {
-        "oneQBStandard": 657,
-        "oneQBTep": 657,
+        "oneQBStandard": 654,
+        "oneQBTep": 654,
         "superflexStandard": 462,
         "superflexTep": 462
       }
@@ -5696,8 +5696,8 @@
       "team": "KCC",
       "age": 26.1,
       "values": {
-        "oneQBStandard": 645,
-        "oneQBTep": 997,
+        "oneQBStandard": 648,
+        "oneQBTep": 1000,
         "superflexStandard": 478,
         "superflexTep": 819
       }
@@ -5710,8 +5710,8 @@
       "values": {
         "oneQBStandard": 634,
         "oneQBTep": 634,
-        "superflexStandard": 484,
-        "superflexTep": 484
+        "superflexStandard": 481,
+        "superflexTep": 481
       }
     },
     {
@@ -5720,10 +5720,22 @@
       "team": "DEN",
       "age": 28.6,
       "values": {
-        "oneQBStandard": 627,
-        "oneQBTep": 627,
-        "superflexStandard": 469,
-        "superflexTep": 469
+        "oneQBStandard": 630,
+        "oneQBTep": 630,
+        "superflexStandard": 472,
+        "superflexTep": 472
+      }
+    },
+    {
+      "name": "Mason Rudolph",
+      "position": "QB",
+      "team": "PIT",
+      "age": 31.4,
+      "values": {
+        "oneQBStandard": 603,
+        "oneQBTep": 603,
+        "superflexStandard": 1753,
+        "superflexTep": 1753
       }
     },
     {
@@ -5739,18 +5751,6 @@
       }
     },
     {
-      "name": "Mason Rudolph",
-      "position": "QB",
-      "team": "PIT",
-      "age": 31.4,
-      "values": {
-        "oneQBStandard": 600,
-        "oneQBTep": 600,
-        "superflexStandard": 1758,
-        "superflexTep": 1758
-      }
-    },
-    {
       "name": "Travis Homer",
       "position": "RB",
       "team": "PIT",
@@ -5758,8 +5758,8 @@
       "values": {
         "oneQBStandard": 587,
         "oneQBTep": 587,
-        "superflexStandard": 485,
-        "superflexTep": 485
+        "superflexStandard": 486,
+        "superflexTep": 486
       }
     },
     {
@@ -5768,10 +5768,10 @@
       "team": "NOS",
       "age": 26.2,
       "values": {
-        "oneQBStandard": 585,
-        "oneQBTep": 585,
-        "superflexStandard": 472,
-        "superflexTep": 472
+        "oneQBStandard": 576,
+        "oneQBTep": 576,
+        "superflexStandard": 463,
+        "superflexTep": 463
       }
     },
     {
@@ -5780,10 +5780,10 @@
       "team": "MIA",
       "age": 27.9,
       "values": {
-        "oneQBStandard": 558,
-        "oneQBTep": 558,
-        "superflexStandard": 447,
-        "superflexTep": 447
+        "oneQBStandard": 555,
+        "oneQBTep": 555,
+        "superflexStandard": 444,
+        "superflexTep": 444
       }
     },
     {
@@ -5811,6 +5811,18 @@
       }
     },
     {
+      "name": "Tylan Wallace",
+      "position": "WR",
+      "team": "CLE",
+      "age": 27.6,
+      "values": {
+        "oneQBStandard": 543,
+        "oneQBTep": 543,
+        "superflexStandard": 456,
+        "superflexTep": 456
+      }
+    },
+    {
       "name": "Sam Howell",
       "position": "QB",
       "team": "DAL",
@@ -5818,8 +5830,8 @@
       "values": {
         "oneQBStandard": 541,
         "oneQBTep": 541,
-        "superflexStandard": 702,
-        "superflexTep": 702
+        "superflexStandard": 699,
+        "superflexTep": 699
       }
     },
     {
@@ -5835,18 +5847,6 @@
       }
     },
     {
-      "name": "Tylan Wallace",
-      "position": "WR",
-      "team": "CLE",
-      "age": 27.6,
-      "values": {
-        "oneQBStandard": 540,
-        "oneQBTep": 540,
-        "superflexStandard": 453,
-        "superflexTep": 453
-      }
-    },
-    {
       "name": "Will Levis",
       "position": "QB",
       "team": "NYJ",
@@ -5856,6 +5856,30 @@
         "oneQBTep": 539,
         "superflexStandard": 473,
         "superflexTep": 473
+      }
+    },
+    {
+      "name": "Isaiah Hodgins",
+      "position": "WR",
+      "team": "PIT",
+      "age": 28.1,
+      "values": {
+        "oneQBStandard": 539,
+        "oneQBTep": 539,
+        "superflexStandard": 465,
+        "superflexTep": 465
+      }
+    },
+    {
+      "name": "Adam Trautman",
+      "position": "TE",
+      "team": "DEN",
+      "age": 29.8,
+      "values": {
+        "oneQBStandard": 537,
+        "oneQBTep": 900,
+        "superflexStandard": 463,
+        "superflexTep": 805
       }
     },
     {
@@ -5871,30 +5895,6 @@
       }
     },
     {
-      "name": "Adam Trautman",
-      "position": "TE",
-      "team": "DEN",
-      "age": 29.8,
-      "values": {
-        "oneQBStandard": 534,
-        "oneQBTep": 902,
-        "superflexStandard": 460,
-        "superflexTep": 802
-      }
-    },
-    {
-      "name": "Isaiah Hodgins",
-      "position": "WR",
-      "team": "PIT",
-      "age": 28.1,
-      "values": {
-        "oneQBStandard": 533,
-        "oneQBTep": 533,
-        "superflexStandard": 459,
-        "superflexTep": 459
-      }
-    },
-    {
       "name": "Gardner Minshew",
       "position": "QB",
       "team": "ARI",
@@ -5902,8 +5902,8 @@
       "values": {
         "oneQBStandard": 508,
         "oneQBTep": 508,
-        "superflexStandard": 1032,
-        "superflexTep": 1032
+        "superflexStandard": 1029,
+        "superflexTep": 1029
       }
     },
     {
@@ -5926,8 +5926,8 @@
       "values": {
         "oneQBStandard": 403,
         "oneQBTep": 403,
-        "superflexStandard": 776,
-        "superflexTep": 776
+        "superflexStandard": 785,
+        "superflexTep": 785
       }
     },
     {
@@ -5938,8 +5938,8 @@
       "values": {
         "oneQBStandard": 386,
         "oneQBTep": 386,
-        "superflexStandard": 889,
-        "superflexTep": 889
+        "superflexStandard": 892,
+        "superflexTep": 892
       }
     },
     {
@@ -5962,8 +5962,8 @@
       "values": {
         "oneQBStandard": 306,
         "oneQBTep": 306,
-        "superflexStandard": 726,
-        "superflexTep": 726
+        "superflexStandard": 720,
+        "superflexTep": 720
       }
     },
     {
@@ -5986,8 +5986,8 @@
       "values": {
         "oneQBStandard": 247,
         "oneQBTep": 247,
-        "superflexStandard": 1163,
-        "superflexTep": 1163
+        "superflexStandard": 1160,
+        "superflexTep": 1160
       }
     },
     {
@@ -5998,8 +5998,8 @@
       "values": {
         "oneQBStandard": 211,
         "oneQBTep": 211,
-        "superflexStandard": 707,
-        "superflexTep": 707
+        "superflexStandard": 713,
+        "superflexTep": 713
       }
     }
   ],
@@ -6113,6 +6113,18 @@
       }
     },
     {
+      "name": "Trey McBride",
+      "position": "TE",
+      "team": "ARI",
+      "age": 27,
+      "values": {
+        "oneQBStandard": 8140,
+        "oneQBTep": 9011,
+        "superflexStandard": 8257,
+        "superflexTep": 9141
+      }
+    },
+    {
       "name": "James Cook",
       "position": "RB",
       "team": "BUF",
@@ -6122,18 +6134,6 @@
         "oneQBTep": 8112,
         "superflexStandard": 7267,
         "superflexTep": 7267
-      }
-    },
-    {
-      "name": "Trey McBride",
-      "position": "TE",
-      "team": "ARI",
-      "age": 27,
-      "values": {
-        "oneQBStandard": 8089,
-        "oneQBTep": 8955,
-        "superflexStandard": 8257,
-        "superflexTep": 9141
       }
     },
     {
@@ -6190,8 +6190,8 @@
       "team": "LAR",
       "age": 25.5,
       "values": {
-        "oneQBStandard": 7779,
-        "oneQBTep": 7779,
+        "oneQBStandard": 7778,
+        "oneQBTep": 7778,
         "superflexStandard": 8506,
         "superflexTep": 8506
       }
@@ -6202,8 +6202,8 @@
       "team": "CIN",
       "age": 30,
       "values": {
-        "oneQBStandard": 7650,
-        "oneQBTep": 7650,
+        "oneQBStandard": 7706,
+        "oneQBTep": 7706,
         "superflexStandard": 8275,
         "superflexTep": 8275
       }
@@ -6230,18 +6230,6 @@
         "oneQBTep": 7567,
         "superflexStandard": 6222,
         "superflexTep": 6222
-      }
-    },
-    {
-      "name": "Luther Burden",
-      "position": "WR",
-      "team": "CHI",
-      "age": 23,
-      "values": {
-        "oneQBStandard": 7497,
-        "oneQBTep": 7497,
-        "superflexStandard": 6100,
-        "superflexTep": 6100
       }
     },
     {
@@ -6281,15 +6269,15 @@
       }
     },
     {
-      "name": "Bhayshul Tuten",
-      "position": "RB",
-      "team": "JAC",
-      "age": 23.8,
+      "name": "Luther Burden",
+      "position": "WR",
+      "team": "CHI",
+      "age": 23,
       "values": {
-        "oneQBStandard": 7339,
-        "oneQBTep": 7339,
-        "superflexStandard": 3193,
-        "superflexTep": 3193
+        "oneQBStandard": 7437,
+        "oneQBTep": 7437,
+        "superflexStandard": 6100,
+        "superflexTep": 6100
       }
     },
     {
@@ -6298,8 +6286,8 @@
       "team": "SFO",
       "age": 26.9,
       "values": {
-        "oneQBStandard": 7328,
-        "oneQBTep": 7328,
+        "oneQBStandard": 7333,
+        "oneQBTep": 7333,
         "superflexStandard": 7318,
         "superflexTep": 7318
       }
@@ -6314,6 +6302,18 @@
         "oneQBTep": 7299,
         "superflexStandard": 7060,
         "superflexTep": 7060
+      }
+    },
+    {
+      "name": "Bhayshul Tuten",
+      "position": "RB",
+      "team": "JAC",
+      "age": 23.8,
+      "values": {
+        "oneQBStandard": 7289,
+        "oneQBTep": 7289,
+        "superflexStandard": 3193,
+        "superflexTep": 3193
       }
     },
     {
@@ -6965,18 +6965,6 @@
       }
     },
     {
-      "name": "Seattle Seahawks",
-      "position": "DST",
-      "team": "SEA",
-      "age": -1,
-      "values": {
-        "oneQBStandard": 5555,
-        "oneQBTep": 5555,
-        "superflexStandard": 3307,
-        "superflexTep": 3307
-      }
-    },
-    {
       "name": "Ollie Gordon II",
       "position": "RB",
       "team": "MIA",
@@ -6986,6 +6974,18 @@
         "oneQBTep": 5530,
         "superflexStandard": 4087,
         "superflexTep": 4087
+      }
+    },
+    {
+      "name": "Seattle Seahawks",
+      "position": "DST",
+      "team": "SEA",
+      "age": -1,
+      "values": {
+        "oneQBStandard": 5528,
+        "oneQBTep": 5528,
+        "superflexStandard": 3307,
+        "superflexTep": 3307
       }
     },
     {
@@ -7217,6 +7217,18 @@
       }
     },
     {
+      "name": "Minnesota Vikings",
+      "position": "DST",
+      "team": "MIN",
+      "age": -1,
+      "values": {
+        "oneQBStandard": 4995,
+        "oneQBTep": 4995,
+        "superflexStandard": 3302,
+        "superflexTep": 3302
+      }
+    },
+    {
       "name": "Jordan Addison",
       "position": "WR",
       "team": "MIN",
@@ -7238,18 +7250,6 @@
         "oneQBTep": 4959,
         "superflexStandard": 4065,
         "superflexTep": 4065
-      }
-    },
-    {
-      "name": "Minnesota Vikings",
-      "position": "DST",
-      "team": "MIN",
-      "age": -1,
-      "values": {
-        "oneQBStandard": 4949,
-        "oneQBTep": 4949,
-        "superflexStandard": 3302,
-        "superflexTep": 3302
       }
     },
     {
@@ -7342,8 +7342,8 @@
       "team": "KCC",
       "age": 23.6,
       "values": {
-        "oneQBStandard": 4799,
-        "oneQBTep": 4799,
+        "oneQBStandard": 4797,
+        "oneQBTep": 4797,
         "superflexStandard": 4856,
         "superflexTep": 4856
       }
@@ -7370,6 +7370,18 @@
         "oneQBTep": 4775,
         "superflexStandard": 6195,
         "superflexTep": 6195
+      }
+    },
+    {
+      "name": "Kyle Pitts",
+      "position": "TE",
+      "team": "ATL",
+      "age": 26.2,
+      "values": {
+        "oneQBStandard": 4743,
+        "oneQBTep": 5345,
+        "superflexStandard": 4739,
+        "superflexTep": 5332
       }
     },
     {
@@ -7409,18 +7421,6 @@
       }
     },
     {
-      "name": "Kyle Pitts",
-      "position": "TE",
-      "team": "ATL",
-      "age": 26.2,
-      "values": {
-        "oneQBStandard": 4682,
-        "oneQBTep": 5280,
-        "superflexStandard": 4739,
-        "superflexTep": 5332
-      }
-    },
-    {
       "name": "Kenyon Sadiq",
       "position": "TE",
       "team": "NYJ",
@@ -7433,25 +7433,13 @@
       }
     },
     {
-      "name": "TreVeyon Henderson",
-      "position": "RB",
-      "team": "NEP",
-      "age": 24.1,
-      "values": {
-        "oneQBStandard": 4653,
-        "oneQBTep": 4653,
-        "superflexStandard": 5523,
-        "superflexTep": 5523
-      }
-    },
-    {
       "name": "Los Angeles Rams",
       "position": "DST",
       "team": "LAR",
       "age": -1,
       "values": {
-        "oneQBStandard": 4644,
-        "oneQBTep": 4644,
+        "oneQBStandard": 4657,
+        "oneQBTep": 4657,
         "superflexStandard": 2244,
         "superflexTep": 2244
       }
@@ -7478,6 +7466,18 @@
         "oneQBTep": 4622,
         "superflexStandard": 4201,
         "superflexTep": 4201
+      }
+    },
+    {
+      "name": "TreVeyon Henderson",
+      "position": "RB",
+      "team": "NEP",
+      "age": 24.1,
+      "values": {
+        "oneQBStandard": 4594,
+        "oneQBTep": 4594,
+        "superflexStandard": 5523,
+        "superflexTep": 5523
       }
     },
     {
@@ -7865,18 +7865,6 @@
       }
     },
     {
-      "name": "Kenneth Gainwell",
-      "position": "RB",
-      "team": "TBB",
-      "age": 27.7,
-      "values": {
-        "oneQBStandard": 4075,
-        "oneQBTep": 4075,
-        "superflexStandard": 2688,
-        "superflexTep": 2688
-      }
-    },
-    {
       "name": "Jalen Hurts",
       "position": "QB",
       "team": "PHI",
@@ -7886,6 +7874,18 @@
         "oneQBTep": 4070,
         "superflexStandard": 6661,
         "superflexTep": 6661
+      }
+    },
+    {
+      "name": "Kenneth Gainwell",
+      "position": "RB",
+      "team": "TBB",
+      "age": 27.7,
+      "values": {
+        "oneQBStandard": 4012,
+        "oneQBTep": 4012,
+        "superflexStandard": 2688,
+        "superflexTep": 2688
       }
     },
     {
@@ -7925,6 +7925,18 @@
       }
     },
     {
+      "name": "Chris Rodriguez",
+      "position": "RB",
+      "team": "JAC",
+      "age": 26.2,
+      "values": {
+        "oneQBStandard": 3961,
+        "oneQBTep": 3961,
+        "superflexStandard": 3062,
+        "superflexTep": 3062
+      }
+    },
+    {
       "name": "Courtland Sutton",
       "position": "WR",
       "team": "DEN",
@@ -7949,18 +7961,6 @@
       }
     },
     {
-      "name": "Chris Rodriguez",
-      "position": "RB",
-      "team": "JAC",
-      "age": 26.2,
-      "values": {
-        "oneQBStandard": 3899,
-        "oneQBTep": 3899,
-        "superflexStandard": 3062,
-        "superflexTep": 3062
-      }
-    },
-    {
       "name": "Tyjae Spears",
       "position": "RB",
       "team": "TEN",
@@ -7978,8 +7978,8 @@
       "team": "BAL",
       "age": 31.2,
       "values": {
-        "oneQBStandard": 3880,
-        "oneQBTep": 4429,
+        "oneQBStandard": 3882,
+        "oneQBTep": 4431,
         "superflexStandard": 3724,
         "superflexTep": 4247
       }
@@ -8314,8 +8314,8 @@
       "team": "NYJ",
       "age": 22.6,
       "values": {
-        "oneQBStandard": 3325,
-        "oneQBTep": 3839,
+        "oneQBStandard": 3324,
+        "oneQBTep": 3838,
         "superflexStandard": 3663,
         "superflexTep": 4183
       }
@@ -8417,18 +8417,6 @@
       }
     },
     {
-      "name": "Jauan Jennings",
-      "position": "WR",
-      "team": "MIN",
-      "age": 29.4,
-      "values": {
-        "oneQBStandard": 3084,
-        "oneQBTep": 3084,
-        "superflexStandard": 3635,
-        "superflexTep": 3635
-      }
-    },
-    {
       "name": "Trevor Etienne",
       "position": "RB",
       "team": "CAR",
@@ -8447,7 +8435,7 @@
       "age": 27.6,
       "values": {
         "oneQBStandard": 3074,
-        "oneQBTep": 3571,
+        "oneQBTep": 3570,
         "superflexStandard": 3574,
         "superflexTep": 4091
       }
@@ -8486,6 +8474,18 @@
         "oneQBTep": 3053,
         "superflexStandard": 3955,
         "superflexTep": 3955
+      }
+    },
+    {
+      "name": "Jauan Jennings",
+      "position": "WR",
+      "team": "MIN",
+      "age": 29.4,
+      "values": {
+        "oneQBStandard": 3029,
+        "oneQBTep": 3029,
+        "superflexStandard": 3635,
+        "superflexTep": 3635
       }
     },
     {
@@ -8590,8 +8590,8 @@
       "team": "SEA",
       "age": 24,
       "values": {
-        "oneQBStandard": 2924,
-        "oneQBTep": 2924,
+        "oneQBStandard": 2922,
+        "oneQBTep": 2922,
         "superflexStandard": 3638,
         "superflexTep": 3638
       }
@@ -8609,15 +8609,15 @@
       }
     },
     {
-      "name": "Sean Tucker",
-      "position": "RB",
-      "team": "TBB",
-      "age": 25.1,
+      "name": "Eli Stowers",
+      "position": "TE",
+      "team": "PHI",
+      "age": 23.6,
       "values": {
-        "oneQBStandard": 2866,
-        "oneQBTep": 2866,
-        "superflexStandard": 2834,
-        "superflexTep": 2834
+        "oneQBStandard": 2849,
+        "oneQBTep": 3333,
+        "superflexStandard": 2278,
+        "superflexTep": 2731
       }
     },
     {
@@ -8645,13 +8645,25 @@
       }
     },
     {
+      "name": "Sean Tucker",
+      "position": "RB",
+      "team": "TBB",
+      "age": 25.1,
+      "values": {
+        "oneQBStandard": 2806,
+        "oneQBTep": 2806,
+        "superflexStandard": 2834,
+        "superflexTep": 2834
+      }
+    },
+    {
       "name": "Tyler Higbee",
       "position": "TE",
       "team": "LAR",
       "age": 33.9,
       "values": {
         "oneQBStandard": 2792,
-        "oneQBTep": 3272,
+        "oneQBTep": 3273,
         "superflexStandard": 2573,
         "superflexTep": 3038
       }
@@ -8666,18 +8678,6 @@
         "oneQBTep": 2791,
         "superflexStandard": 1843,
         "superflexTep": 1843
-      }
-    },
-    {
-      "name": "Eli Stowers",
-      "position": "TE",
-      "team": "PHI",
-      "age": 23.6,
-      "values": {
-        "oneQBStandard": 2787,
-        "oneQBTep": 3268,
-        "superflexStandard": 2278,
-        "superflexTep": 2731
       }
     },
     {
@@ -9010,8 +9010,8 @@
       "team": "DET",
       "age": -1,
       "values": {
-        "oneQBStandard": 2362,
-        "oneQBTep": 2362,
+        "oneQBStandard": 2343,
+        "oneQBTep": 2343,
         "superflexStandard": 2897,
         "superflexTep": 2897
       }
@@ -9305,18 +9305,6 @@
       }
     },
     {
-      "name": "Tyler Bass",
-      "position": "PK",
-      "team": "BUF",
-      "age": 29.8,
-      "values": {
-        "oneQBStandard": 1833,
-        "oneQBTep": 1833,
-        "superflexStandard": 1265,
-        "superflexTep": 1265
-      }
-    },
-    {
       "name": "Jerome Ford",
       "position": "RB",
       "team": "ARI",
@@ -9350,6 +9338,18 @@
         "oneQBTep": 1759,
         "superflexStandard": 2355,
         "superflexTep": 2355
+      }
+    },
+    {
+      "name": "Tyler Bass",
+      "position": "PK",
+      "team": "BUF",
+      "age": 29.8,
+      "values": {
+        "oneQBStandard": 1750,
+        "oneQBTep": 1750,
+        "superflexStandard": 1265,
+        "superflexTep": 1265
       }
     },
     {
@@ -9689,18 +9689,6 @@
       }
     },
     {
-      "name": "Los Angeles Chargers",
-      "position": "DST",
-      "team": "LAC",
-      "age": -1,
-      "values": {
-        "oneQBStandard": 1414,
-        "oneQBTep": 1414,
-        "superflexStandard": 2287,
-        "superflexTep": 2287
-      }
-    },
-    {
       "name": "DeAndre Hopkins",
       "position": "WR",
       "team": "FA",
@@ -9734,6 +9722,18 @@
         "oneQBTep": 1380,
         "superflexStandard": 1159,
         "superflexTep": 1159
+      }
+    },
+    {
+      "name": "Los Angeles Chargers",
+      "position": "DST",
+      "team": "LAC",
+      "age": -1,
+      "values": {
+        "oneQBStandard": 1368,
+        "oneQBTep": 1368,
+        "superflexStandard": 2287,
+        "superflexTep": 2287
       }
     },
     {
@@ -10210,8 +10210,8 @@
       "team": "ATL",
       "age": -1,
       "values": {
-        "oneQBStandard": 417,
-        "oneQBTep": 417,
+        "oneQBStandard": 451,
+        "oneQBTep": 451,
         "superflexStandard": 424,
         "superflexTep": 424
       }
