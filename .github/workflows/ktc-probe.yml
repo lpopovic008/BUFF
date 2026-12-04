@@ -1,0 +1,27 @@
+name: KTC page probe
+
+# A one-off look at KeepTradeCut's rankings pages as the value scripts see them (their structure changed), saved
+# as an artifact to read. Removed once the scripts are fixed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the pages
+        run: |
+          mkdir -p probe
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"
+          for page in dynasty-rankings fantasy-rankings "dynasty-rankings?page=1" "dynasty-rankings/players/josh-allen-185"; do
+            name=$(echo "$page" | tr '/?=' '___')
+            curl -sS -L -A "$UA" -H "Accept: text/html" -D "probe/$name.headers" -o "probe/$name.html" "https://keeptradecut.com/$page" || true
+            echo "$page: $(wc -c < "probe/$name.html") bytes"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ktc-probe
+          path: probe
