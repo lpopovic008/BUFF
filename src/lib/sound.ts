@@ -221,7 +221,7 @@ function click(c: AudioContext, t: number, pitch: number, peak: number) {
 
 /**
  * Plays `cue` — if the sound's on and the page has been touched yet (see unlockSound). `dir`: which way a swipe went
- * (1 on, -1 back), for its sweep to go that way. `pitch`: a tick's own pitch (a ratio), in place of its climb — a
+ * (1 on, -1 back), for its ticks to step that way. `pitch`: a tick's own pitch (a ratio), in place of its climb — a
  * slider's, by where it's set.
  */
 export function playSound(cue: Cue, { dir = 1, pitch }: { dir?: number; pitch?: number } = {}): void {
@@ -275,20 +275,31 @@ export function playSound(cue: Cue, { dir = 1, pitch }: { dir?: number; pitch?: 
       hiss(c, t + 0.05, { type: "bandpass", from: 2600, to: 1800, q: 2.5, peak: 0.05, attack: 0.004, decay: 0.08 });
       break;
     }
-    case "swipe":
-      // Pages sliding: a soft breath of air sweeping the way they went, and a light tick as they settle.
-      hiss(c, t, { type: "bandpass", from: dir > 0 ? 700 : 2200, to: dir > 0 ? 2400 : 650, q: 1.4, peak: 0.1, attack: 0.03, decay: 0.15 });
-      click(c, t + 0.16, (dir > 0 ? 1.12 : 0.9) * drift(), 0.06);
+    case "swipe": {
+      // Pages sliding: a scroll wheel's run of tiny digital ticks, quick at first and slowing as the page settles,
+      // stepping up in pitch the way it went on (down, going back) — the last a touch firmer, where it lands.
+      const band = c.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 2600;
+      band.Q.value = 2.5;
+      band.connect(master);
+      const at = [0, 0.017, 0.036, 0.058, 0.084, 0.115, 0.152];
+      const base = 1750 * drift(15);
+      at.forEach((d, i) => {
+        const k = i / (at.length - 1);
+        const f = base * (dir > 0 ? 1 + 0.3 * k : 1.3 - 0.3 * k);
+        const last = i === at.length - 1;
+        tone(c, t + d, { type: "square", from: f, peak: last ? 0.32 : 0.24 - 0.08 * k, attack: 0.001, decay: last ? 0.016 : 0.008, out: band });
+      });
       break;
+    }
     case "rise":
-      // Something standing up off the floor: air rising, and a low note lifting under it.
-      hiss(c, t, { type: "lowpass", from: 350, to: 2600, q: 0.8, peak: 0.09, attack: 0.05, decay: 0.24 });
-      tone(c, t, { type: "sine", from: 196, to: 294, peak: 0.12, attack: 0.03, decay: 0.22 });
+      // Something standing up off the floor: a low note lifting.
+      tone(c, t, { type: "sine", from: 196, to: 294, peak: 0.17, attack: 0.03, decay: 0.22 });
       break;
     case "sink":
       // Back down into it: the same, falling.
-      hiss(c, t, { type: "lowpass", from: 2400, to: 300, q: 0.8, peak: 0.08, attack: 0.02, decay: 0.22 });
-      tone(c, t, { type: "sine", from: 294, to: 165, peak: 0.11, attack: 0.02, decay: 0.2 });
+      tone(c, t, { type: "sine", from: 294, to: 165, peak: 0.16, attack: 0.02, decay: 0.2 });
       break;
     case "tick": {
       // A step (a slider's notch, a picker's next): a tiny tick, climbing as the steps come quickly.
