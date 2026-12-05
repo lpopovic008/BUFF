@@ -221,7 +221,7 @@ function click(c: AudioContext, t: number, pitch: number, peak: number) {
 
 /**
  * Plays `cue` — if the sound's on and the page has been touched yet (see unlockSound). `dir`: which way a swipe went
- * (1 on, -1 back), for its ticks to step that way. `pitch`: a tick's own pitch (a ratio), in place of its climb — a
+ * (1 on, -1 back), for its sweep to go that way. `pitch`: a tick's own pitch (a ratio), in place of its climb — a
  * slider's, by where it's set.
  */
 export function playSound(cue: Cue, { dir = 1, pitch }: { dir?: number; pitch?: number } = {}): void {
@@ -276,21 +276,26 @@ export function playSound(cue: Cue, { dir = 1, pitch }: { dir?: number; pitch?: 
       break;
     }
     case "swipe": {
-      // Pages sliding: a scroll wheel's run of tiny digital ticks, quick at first and slowing as the page settles,
-      // stepping up in pitch the way it went on (down, going back) — the last a touch firmer, where it lands.
+      // Pages sliding: a swipe's sweep, made synthetic — a buzzy tone whose pitch climbs in quick digital stairs the
+      // way they went (falls, going back), through a resonant filter sweeping with it: a sci-fi zip, not air.
+      const up = dir > 0;
+      const len = 0.13;
+      const steps = 7;
+      const [lo, hi] = [420 * drift(20), 1250 * drift(20)];
+      const osc = c.createOscillator();
+      osc.type = "sawtooth";
+      for (let i = 0; i < steps; i++) {
+        const k = i / (steps - 1);
+        osc.frequency.setValueAtTime(lo * Math.pow(hi / lo, up ? k : 1 - k), t + (len * i) / steps);
+      }
       const band = c.createBiquadFilter();
       band.type = "bandpass";
-      band.frequency.value = 2600;
-      band.Q.value = 2.5;
-      band.connect(master);
-      const at = [0, 0.017, 0.036, 0.058, 0.084, 0.115, 0.152];
-      const base = 1750 * drift(15);
-      at.forEach((d, i) => {
-        const k = i / (at.length - 1);
-        const f = base * (dir > 0 ? 1 + 0.3 * k : 1.3 - 0.3 * k);
-        const last = i === at.length - 1;
-        tone(c, t + d, { type: "square", from: f, peak: last ? 0.32 : 0.24 - 0.08 * k, attack: 0.001, decay: last ? 0.016 : 0.008, out: band });
-      });
+      band.Q.value = 5;
+      band.frequency.setValueAtTime(up ? 900 : 3600, t);
+      band.frequency.exponentialRampToValueAtTime(up ? 3600 : 900, t + len);
+      osc.connect(band).connect(envelope(c, t, 1, 0.035, len - 0.02));
+      osc.start(t);
+      osc.stop(t + len + 0.05);
       break;
     }
     case "rise":
