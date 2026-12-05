@@ -276,24 +276,24 @@ export function playSound(cue: Cue, { dir = 1, pitch }: { dir?: number; pitch?: 
       break;
     }
     case "swipe": {
-      // Pages sliding: a swipe's sweep, made synthetic — a buzzy tone whose pitch climbs in quick digital stairs the
-      // way they went (falls, going back), through a resonant filter sweeping with it: a sci-fi zip, not air.
+      // Pages sliding: a swipe's sweep, made synthetic but low and soft — a deep tone whose pitch climbs in quick
+      // digital stairs the way they went (falls, going back), through a gently resonant low-pass opening with it.
       const up = dir > 0;
-      const len = 0.13;
-      const steps = 7;
-      const [lo, hi] = [420 * drift(20), 1250 * drift(20)];
+      const len = 0.14;
+      const steps = 6;
+      const [lo, hi] = [150 * drift(15), 360 * drift(15)];
       const osc = c.createOscillator();
-      osc.type = "sawtooth";
+      osc.type = "triangle";
       for (let i = 0; i < steps; i++) {
         const k = i / (steps - 1);
         osc.frequency.setValueAtTime(lo * Math.pow(hi / lo, up ? k : 1 - k), t + (len * i) / steps);
       }
-      const band = c.createBiquadFilter();
-      band.type = "bandpass";
-      band.Q.value = 5;
-      band.frequency.setValueAtTime(up ? 900 : 3600, t);
-      band.frequency.exponentialRampToValueAtTime(up ? 3600 : 900, t + len);
-      osc.connect(band).connect(envelope(c, t, 1, 0.035, len - 0.02));
+      const low = c.createBiquadFilter();
+      low.type = "lowpass";
+      low.Q.value = 3;
+      low.frequency.setValueAtTime(up ? 450 : 1300, t);
+      low.frequency.exponentialRampToValueAtTime(up ? 1300 : 450, t + len);
+      osc.connect(low).connect(envelope(c, t, 0.3, 0.03, len - 0.02));
       osc.start(t);
       osc.stop(t + len + 0.05);
       break;
