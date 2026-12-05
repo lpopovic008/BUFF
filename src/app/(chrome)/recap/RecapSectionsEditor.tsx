@@ -981,7 +981,7 @@ export function RecapSectionsEditor({
       {/* On a phone, where there's no contents down the side: a section to add (in the League Room, wherever the
           sections have their own buttons — not beside the contents, which has its own). */}
       {onAddSection && missing.length > 0 && (only === undefined || only === "add") && (controls || !room) ? (
-        <label className={`rn-add-section ${room ? "" : "md:hidden"}`}>
+        <label data-recap-section="add" className={`rn-add-section ${room ? "" : "md:hidden"}`}>
           <span>+ Add a section</span>
           {/* This week's recap, then next week's previews — each under its own heading. */}
           <Select<RecapSectionKey | "">

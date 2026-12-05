@@ -3,7 +3,6 @@
 import { Welcome } from "@/components/Welcome";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { HORIZON_SHARE, WALL_SHARE } from "@/lib/grid-room";
@@ -13,10 +12,11 @@ import { ScrollThumb } from "@/components/ScrollThumb";
 import { useSwipePager } from "@/hooks/useSwipePager";
 import { LIST_MOVE, useListScroll } from "@/hooks/useListScroll";
 import { HeaderLeagueSwitcher, LeagueSwitcher, MIDDLE_OVER_SIDE, RoomLeague, roomTextZoom } from "@/components/LeagueSwitcher";
-import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupProviders, MatchupSlide, MatchupStack, useLineNoteOf, useLineupNumbers, useMatchupHeadToHead } from "@/components/LeagueMatchupCarousel";
-import { RoomBench, RoomGraph, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
+import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupProviders, MatchupSlide, MatchupStack, useLineNoteOf, useMatchupHeadToHead } from "@/components/LeagueMatchupCarousel";
+import { RoomBench, RoomGraph, STAGE_MS, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
+import { LeagueHistory } from "@/components/LeagueHistory";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
-import { CloseButton, FLOOR_ACTIONS, FloorAction, FloorArrows, floorButtonRow, FloorPager, FrontPanel } from "@/components/LeagueRoomFloor";
+import { CloseButton, FLOOR_ACTIONS, FloorAction, FloorArrows, floorButtonRow, FloorPager } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
 import { FloorRace, type FloorRunner } from "@/components/FloorRace";
@@ -339,15 +339,12 @@ function useFloorAction(initial: FloorAction | null = null) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [action, close]);
-  // Kept while it sinks, so its panel still says what it is.
-  const [last, setLast] = useState<FloorAction>(initial ?? "bench");
   const pick = useCallback((next: FloorAction) => {
     // Standing up off the floor — or, from another one up, its sound as it swaps in.
     playSound(up.current ? "swipe" : "rise");
-    setLast(next);
     setAction(next);
   }, []);
-  return { action, last, pick, close };
+  return { action, pick, close };
 }
 
 /**
@@ -387,7 +384,7 @@ const PANEL_GAP_PX = 8;
  * names and the lineups along together to the next league (see useSwipePager).
  */
 function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, room, floorAway, onFloorAway, onShare }: RoomProps) {
-  const { action, last, pick, close } = useFloorAction();
+  const { action, pick, close } = useFloorAction();
   // The write-ups up: the matchups in brief, the write-up up to just under them (where they end on screen).
   const writeups = action === "writeups";
   const [briefEnd, setBriefEnd] = useState<number | null>(null);
@@ -445,7 +442,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   );
   // The bench's and the score graph's stages: on the back wall where the lineups were (they step aside), and the floor.
   // A player's card too: a stage of his own (see PlayerStage).
-  const fullStage = action === "bench" || action === "graph" || action === "payouts" || floorAway || cardUp;
+  const fullStage = action === "bench" || action === "graph" || action === "payouts" || action === "history" || floorAway || cardUp;
   // The horizon low, as the Values page's and the Trade Monitor's are (WALL_SHARE): the lineups on the back wall, most
   // of the screen, and the floor in front of them a strip, for the week's scores.
   const lineupShare = WALL_SHARE;
@@ -570,8 +567,9 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
               />
             </div>
           ) : null}
-          {/* The write-ups: a section at a time on the back wall, from just under the matchups (or, its header dragged
-              up, the page's header) down to the horizon — each picked from its tab on the floor. */}
+          {/* The write-ups: its sections one over another on the back wall, from just under the matchups (or, its header
+              dragged up, the page's header) down to the horizon, scrolled through — the one on screen lit among the
+              tabs on the floor, a tab tapped scrolling to its section. */}
           <WriteupsPanel
             open={writeups}
             leagueId={leagues[index].leagueId}
@@ -585,7 +583,8 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
           />
           {stagePlaces ? (
             <>
-              <RoomStagePanel kind="bench" open={action === "bench"} places={stagePlaces} onClose={close} league={rooms[index]} week={week} userId={userId} />
+              {/* The bench's list, making way for a player's card opened from it (back to it as the card's put away). */}
+              <RoomStagePanel kind="bench" open={action === "bench"} hidden={cardUp} places={stagePlaces} onClose={close} league={rooms[index]} week={week} userId={userId} />
               <RoomStagePanel kind="graph" open={action === "graph"} places={stagePlaces} onClose={close} league={rooms[index]} week={week} userId={userId} />
             </>
           ) : null}
@@ -604,16 +603,8 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
             onAway={onFloorAway}
             onWall={onPayoutWall}
           />
-          <FrontPanel
-            open={action !== null && !writeups && !fullStage}
-            title={FLOOR_ACTIONS.find((a) => a.id === last)!.label}
-            top={room.height * HORIZON_SHARE + PANEL_GAP_PX}
-            bottom={room.height - tabBar - PANEL_GAP_PX}
-            className="inset-x-2"
-            onClose={close}
-          >
-            <ActionPanel action={last} league={rooms[index]} />
-          </FrontPanel>
+          {/* The league's history: in the lineups' place on the wall, scrolled through. */}
+          <PhoneHistory open={action === "history"} leagueId={leagues[index].leagueId} bottom={room.height * lineupShare - PANEL_GAP_PX} onClose={close} />
         </>
       ) : null}
     </CareerStageContext.Provider>
@@ -753,6 +744,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
     return () => observer.disconnect();
   }, [middle]);
   const [contentsSlot, setContentsSlot] = useState<HTMLDivElement | null>(null);
+  const [historyList, setHistoryList] = useState<HTMLDivElement | null>(null);
   // The right-hand column, and where its row of buttons ends on the screen: the bench's and the score graph's stages
   // go under them, in that column, and on the floor in front of it.
   const [side, setSide] = useState<HTMLDivElement | null>(null);
@@ -887,7 +879,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
       // The write-up's contents (see WriteupsPanel).
       <div ref={setContentsSlot} />
     ) : action === "history" ? (
-      <ActionPanel action={action} league={rooms[index]} />
+      // The history's seasons to pick from (its stats in the middle column, see LeagueHistory).
+      <div ref={setHistoryList} />
     ) : null;
 
   // The columns, each scrolling on its own.
@@ -973,7 +966,10 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
             <div style={{ zoom: middleZoom }}>
               {writeups
                 ? null
-                : !carousel
+                : action === "history"
+                  ? // The league's history in the lineups' place, its seasons to pick from in the right-hand column.
+                    <LeagueHistory leagueId={leagueId} listSlot={historyList} />
+                  : !carousel
                   ? loadingLineups
                   : !shownGame
                     ? noMatchups
@@ -1068,7 +1064,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           ) : null}
           {/* Every team's score as a race down the floor in front of the lineups (see teamRace) — out of the way of
               whatever else has the floor (the payouts, a player's card). */}
-          {middleBox && raceBox && !fullStage && race.runners.length > 0 ? (
+          {middleBox && raceBox && !fullStage && action !== "history" && race.runners.length > 0 ? (
             <div data-floor-ui className="fixed z-[4] animate-[fade-in_0.3s_ease-out]" style={raceBox}>
               <FloorRace
                 runners={race.runners}
@@ -1120,28 +1116,36 @@ function graphSides(game: ResolvedMatchupGame, myRosterId: number | null, projec
   return { mine: side(first), theirs: second ? side(second) : null };
 }
 
-const panelLink = (href: string, text: string) => (
-  <Link href={href} className="inline-block bg-[var(--map-tag)] px-3 py-2 text-xs font-bold uppercase tracking-wide text-[var(--map-tag-ink)] transition-opacity hover:opacity-90">
-    {text}
-  </Link>
-);
-
 /**
- * What a floor button's panel shows (the bench and the score graph have stages of their own, see RoomStagePanel, the
- * payouts the floor itself, see PayoutStage, and the write-ups a panel, see WriteupsPanel): the way to the league's
- * history.
+ * The league's history on a phone (see LeagueHistory), in the lineups' place on the back wall — from under the
+ * league's name down to `bottom`, just over the horizon — scrolled through, a × to put it away.
  */
-function ActionPanel({
-  action,
-  league,
-}: {
-  action: FloorAction;
-  league: RoomLeagueData;
-}) {
-  const leagueId = league.official.league.league_id;
-  if (action === "writeups") return panelLink(`/recap?id=${leagueId}`, "Open the write-ups");
-  if (action === "history") return panelLink(`/league/history?id=${leagueId}`, "Open the league's history");
-  return null;
+function PhoneHistory({ open, leagueId, bottom, onClose }: { open: boolean; leagueId: string; bottom: number; onClose: () => void }) {
+  const { up, drawn } = useStageShown(open);
+  const [list, setList] = useState<HTMLDivElement | null>(null);
+  // Scrolled as an iPhone scrolls (see useListScroll).
+  useListScroll(list);
+  if (!drawn) return null;
+  return (
+    <div
+      data-floor-ui
+      className={`fixed inset-x-2 z-[7] flex flex-col transition-opacity ease-out ${up ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      style={{ top: `calc(${UNDER_SWITCHER})`, height: `calc(${bottom}px - (${UNDER_SWITCHER}))`, transitionDuration: `${STAGE_MS}ms` }}
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 pb-2">
+        <h2 className="text-xs font-bold uppercase tracking-wide text-ink-primary">League history</h2>
+        <CloseButton onClose={onClose} label="Close the league's history" />
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <div ref={setList} data-scroll-list className="h-full touch-none overflow-y-auto overscroll-none pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div>
+            <LeagueHistory leagueId={leagueId} />
+          </div>
+        </div>
+        <ScrollThumb source={list} />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -1160,6 +1164,8 @@ interface StageProps {
   places: StagePlaces;
   /** The bench's players just on the wall, nothing of them on the floor (see PlayerStage). */
   floorless?: boolean;
+  /** The bench's list out of sight (a card opened from it is up), still there to come back to. */
+  hidden?: boolean;
   onClose: () => void;
   back?: boolean;
   league: RoomLeagueData;
@@ -1168,7 +1174,7 @@ interface StageProps {
   matchupId?: number;
 }
 
-function RoomStageContent({ kind, places, onClose, back, league, week, userId, matchupId, up, floorless }: StageProps & { up: boolean }) {
+function RoomStageContent({ kind, places, onClose, back, league, week, userId, matchupId, up, floorless, hidden }: StageProps & { up: boolean }) {
   const { myRosterId, carousel, providers, weekGames, projectionStats, scoring } = useLeagueRoom(league, week, userId);
   const games = carousel?.games ?? [];
   const game =
@@ -1185,7 +1191,7 @@ function RoomStageContent({ kind, places, onClose, back, league, week, userId, m
   if (!game) return note("No matchups this week.");
   if (kind === "graph") {
     const { mine, theirs } = graphSides(game, myRosterId, projectionStats, scoring);
-    return <RoomGraph key={`${week}-${game.matchupId}`} places={places} up={up} onClose={onClose} back={back} mine={mine} theirs={theirs} weekGames={weekGames} scoring={scoring} />;
+    return <RoomGraph key={`${week}-${game.matchupId}`} places={places} up={up} mine={mine} theirs={theirs} weekGames={weekGames} scoring={scoring} />;
   }
   const mine = game.teams.find((t) => t.rosterId === myRosterId);
   if (!mine) return note("You've no team in this league.");
@@ -1200,15 +1206,15 @@ function RoomStageContent({ kind, places, onClose, back, league, week, userId, m
       season={Number(league.official.league.season) || new Date().getFullYear()}
       scoring={scoring}
       floorless={floorless}
+      hidden={hidden}
     />
   );
 }
 
-/** The bench's stage, inside the lineups' providers (for what each player's numbers in the lineup are, and his note). */
-function BenchStage(props: Omit<React.ComponentProps<typeof RoomBench>, "numbersOf" | "noteOf">) {
-  const numbersOf = useLineupNumbers();
+/** The bench's stage, inside the lineups' providers (for each player's note). */
+function BenchStage(props: Omit<React.ComponentProps<typeof RoomBench>, "noteOf">) {
   const noteOf = useLineNoteOf();
-  return <RoomBench {...props} numbersOf={numbersOf} noteOf={noteOf} />;
+  return <RoomBench {...props} noteOf={noteOf} />;
 }
 
 export default function LeagueRoomPage() {

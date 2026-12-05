@@ -24,7 +24,6 @@ import { useBackStep } from "@/lib/header-slot";
 import { statTier } from "@/lib/stat-tiers";
 import type { ResolvedSlot } from "@/hooks/useLeagueMatchupCarousel";
 import { getTeamSeason, type NFLGame, type TeamSeason } from "@/lib/nfl-schedule";
-import { Select } from "@/components/ui/Dropdown";
 
 /** How long a stage takes to come in, or go (ms) — as the room's panels rise. */
 export const STAGE_MS = 450;
@@ -108,15 +107,10 @@ export function FloorTitle({ title, sub, onClose, back, extra }: { title: string
 }
 
 /** Split into rows of at most `per`. */
-/**
- * The score graph as a stage: the whole week of it on the back wall, where the lineups were, and its title on the
- * floor in front.
- */
+/** The score graph as a stage: the whole week of it on the back wall, where the lineups were. */
 export function RoomGraph({
   places,
   up,
-  onClose,
-  back,
   mine,
   theirs,
   weekGames,
@@ -124,14 +118,11 @@ export function RoomGraph({
 }: {
   places: StagePlaces;
   up: boolean;
-  onClose: () => void;
-  back?: boolean;
   mine: MatchupSide;
   theirs: MatchupSide | null;
   weekGames: NFLGame[];
   scoring?: Record<string, number>;
 }) {
-  const { floor } = places;
   const [wall, setWall] = useState<HTMLDivElement | null>(null);
   return (
     <>
@@ -147,14 +138,6 @@ export function RoomGraph({
         </div>
       </div>
       {places.reflect ? <WallReflection source={wall} up={up} /> : null}
-      {/* Its title on the floor. */}
-      <div
-        data-floor-ui
-        className={`fixed z-[7] transition-opacity ease-out ${up ? "opacity-100" : "opacity-0"}`}
-        style={{ top: floor.top, left: floor.left, width: floor.width, transitionDuration: `${STAGE_MS}ms` }}
-      >
-        <FloorTitle title="Score graph" sub="Whole week" onClose={onClose} back={back} />
-      </div>
     </>
   );
 }
@@ -884,22 +867,23 @@ export function PlayerStage({
 }
 
 /**
- * Your bench as a stage: on the wall beside the lineups (`floorless`, from laptop width up), a list of your bench
- * players, most projected first — or looked through another way (see benchList: the best matchups, who could outscore a
- * starter, the hottest, who's on bye). With a floor (a phone), one of them at a time, a PlayerStage — picked from a
- * dropdown on the floor, most projected first (at first, the first of them).
+ * Your bench as a stage: on the wall (beside the lineups from laptop width up, `floorless`; on a phone, in their place),
+ * a list of your bench players, most projected first — or looked through another way (see benchList: the best
+ * matchups, who could outscore a starter, the hottest, who's on bye) — each opening his card (a PlayerStage) as a
+ * lineup's player does.
  */
 export function RoomBench({
   bench,
   starters,
-  numbersOf,
   noteOf,
+  hidden = false,
   ...stage
 }: Omit<React.ComponentProps<typeof PlayerStage>, "title" | "player" | "numbers" | "picker" | "details"> & {
+  /** Out of sight for now (a card opened from it is up), still there to come back to. */
+  hidden?: boolean;
   bench: ResolvedSlot[];
   /** Your starters in their slots: who a bench player could outscore. */
   starters: ResolvedSlot[];
-  numbersOf: (resolved: ResolvedSlot) => LineupNumbers;
   noteOf: (playerId: string) => LineNote | undefined;
 }) {
   const players = bench.filter((b) => b.player);
@@ -928,11 +912,7 @@ export function RoomBench({
     const key = filters.some((f) => f.key === filter) ? filter : "projected";
     return { filters, list: { key, entries: benchList(candidates, lineup, key) } };
   }, [players, starters, noteOf, filter]);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  // The one picked while he's in the list; else the list's first.
-  const shownId = pickedId && list.entries.some((e) => e.id === pickedId) ? pickedId : list.entries[0]?.id;
-  const slot = players.find((b) => b.player!.playerId === shownId) ?? players[0];
-  if (!slot) {
+  if (players.length === 0) {
     return (
       <div data-floor-ui className="fixed z-[7] text-sm text-ink-secondary" style={{ top: stage.places.wall.top, left: stage.places.wall.left, width: stage.places.wall.width }}>
         <div className="flex items-center gap-2" style={wallZoom(stage.places)}>
@@ -964,21 +944,22 @@ export function RoomBench({
       })}
     </div>
   );
-  // Just on the wall (beside the lineups, from laptop width up): the list alone, a player to a row, each laid out as
-  // the lineups' right-hand side is (his photo at the right edge) and opening his card where theirs do.
-  if (stage.floorless) {
-    return (
-      <>
+  // Just on the wall: the list alone, a player to a row, each laid out as the lineups' right-hand side is (his photo at
+  // the right edge) and opening his card where theirs do.
+  return (
+    <>
       <div
         ref={setWall}
         data-floor-ui
-        className={`fixed z-[7] transition-opacity ease-out ${stage.up ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed z-[7] transition-opacity ease-out ${stage.up && !hidden ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        inert={hidden}
         style={{ ...stage.places.wall, transitionDuration: `${STAGE_MS}ms` }}
       >
         <div className="flex h-full min-h-0 flex-col gap-2" style={wallZoom(stage.places)}>
-        {/* Its ways to look through it at the top — and no ×: beside the lineups it's always there (see DesktopRoom). */}
+        {/* Its ways to look through it at the top — and no × beside the lineups, where it's always there (see DesktopRoom). */}
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">{filterRow}</div>
+          {stage.floorless ? null : <CloseButton onClose={stage.onClose} />}
         </div>
         {list.entries.length === 0 ? (
           <span className="text-xs text-ink-muted">No one.</span>
@@ -1000,30 +981,6 @@ export function RoomBench({
         </div>
       </div>
       {stage.places.reflect ? <WallReflection source={wall} up={stage.up} /> : null}
-      </>
-    );
-  }
-  // Who's shown, picked on the floor (for now, a plain dropdown at its foot): just him on the wall.
-  const floor = stage.places.floor;
-  return (
-    <>
-      <PlayerStage key={slot.player!.playerId} {...stage} player={slot.player!} numbers={numbersOf(slot)} />
-      <div
-        data-floor-ui
-        className={`fixed z-[7] transition-opacity ease-out ${stage.up ? "opacity-100" : "pointer-events-none opacity-0"}`}
-        style={{ top: floor.bottom - 32, left: floor.left, width: Math.min(floor.width, 288), transitionDuration: `${STAGE_MS}ms` }}
-      >
-        <Select
-          aria-label="Your bench player shown"
-          value={slot.player!.playerId}
-          onChange={setPickedId}
-          options={list.entries.flatMap(({ id, note }) => {
-            const p = byId.get(id)?.player;
-            return p ? [{ value: id, label: `${p.position} ${p.name}${note ? ` · ${note}` : ""}` }] : [];
-          })}
-          className="h-8 w-full border border-border bg-page px-2 text-xs font-bold text-ink-primary"
-        />
-      </div>
     </>
   );
 }

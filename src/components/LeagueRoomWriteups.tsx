@@ -10,7 +10,7 @@ import { recapDisplayFont } from "@/lib/fonts";
 import { GraphicCopyMenu } from "@/app/(chrome)/recap/GraphicCopyMenu";
 import { recapWeekFor } from "@/lib/sleeper";
 import { ScrollThumb } from "@/components/ScrollThumb";
-import { useListScroll } from "@/hooks/useListScroll";
+import { LIST_MOVE, useListScroll } from "@/hooks/useListScroll";
 import { useRecapWriteup } from "@/app/(chrome)/recap/useRecapWriteup";
 import { RecapEditor } from "@/app/(chrome)/recap/RecapEditor";
 import { RecapContents } from "@/app/(chrome)/recap/RecapContents";
@@ -46,8 +46,8 @@ interface PanelProps {
   /** Where the write-up's contents go (from laptop width up, the right-hand column): none, no contents. */
   contentsSlot?: HTMLElement | null;
   /**
-   * On a phone: one section at a time, picked from tabs standing on the room's floor (see FloorFolders) — the room it's in,
-   * its horizon `share` of the way down and the floor's front at `bottom`. The panel goes down to `bottom` above.
+   * On a phone: its sections' tabs standing on the room's floor (see FloorFolders), the one on screen lit as it's
+   * scrolled through — the room it's in, its horizon `share` of the way down and the floor's front at `bottom`.
    */
   folders?: { width: number; height: number; share: number; bottom: number };
   /**
@@ -62,9 +62,9 @@ interface PanelProps {
  * panel up out of the floor (on a phone to just under the week's matchups, from laptop width up the whole middle
  * column), see-through as the home page's Red Zone is — its sections one over another, every one the same size,
  * scrolling within it, a section to add at the bottom. Dragged up or down by its header (flung down, put away). From
- * laptop width up, the write-up's contents go in `contentsSlot`. On a phone (`folders`), it shows a section at a
- * time, each picked from a row of tabs standing on the floor, and its header snaps between under the matchups and
- * under the page's header (the matchups going up with it). Sinks back down when it's closed, then leaves.
+ * laptop width up, the write-up's contents go in `contentsSlot`. On a phone (`folders`), a row of tabs standing on
+ * the floor follows it — the section on screen lit as it's scrolled, a tab tapped scrolling to its section — and its
+ * header snaps between under the matchups and under the page's header (the matchups going up with it). Sinks back down when it's closed, then leaves.
  */
 export function WriteupsPanel(props: PanelProps) {
   const { open } = props;
@@ -112,18 +112,57 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
   useListScroll(list);
 
   // On a phone, its parts as tabs on the floor — the title, each section (not the upcoming week's heading, which
-  // isn't one), and a section to add — the one picked shown, from its top.
+  // isn't one), and a section to add — the one on screen lit.
   const folderList: FloorFolder[] = contentsProps
     ? [
         ...contentsProps.entries.filter((e) => e.key !== "upcoming").map((e) => ({ key: e.key, label: e.label, emoji: e.emoji })),
         ...(contentsProps.toAdd.length > 0 ? [{ key: "add", label: "Add a section", emoji: "+" }] : []),
       ]
     : [];
-  const [pickedFolder, setPickedFolder] = useState(0);
-  const shownFolder = Math.min(pickedFolder, Math.max(0, folderList.length - 1));
+  const folderKeys = folderList.map((f) => f.key).join(",");
+  // The section on screen: the last whose top has come up past the list's top (scrolled to the bottom, the last of
+  // all, however short) — kept up as it's scrolled, and as the write-up changes size.
+  const [onScreen, setOnScreen] = useState(0);
   useEffect(() => {
-    list?.scrollTo({ top: 0 });
-  }, [shownFolder, list]);
+    if (!folders || !list || !ready) return;
+    const keys = folderKeys.split(",");
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = list.getBoundingClientRect().top + 40;
+      let at = 0;
+      keys.forEach((key, i) => {
+        const el = list.querySelector(`[data-recap-section="${key}"]`);
+        if (el && el.getBoundingClientRect().top <= line) at = i;
+      });
+      if (list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 2) at = keys.length - 1;
+      setOnScreen(at);
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    list.addEventListener("scroll", soon, { passive: true });
+    list.addEventListener(LIST_MOVE, soon);
+    window.addEventListener("resize", soon);
+    const grows = new ResizeObserver(soon);
+    if (list.firstElementChild) grows.observe(list.firstElementChild);
+    return () => {
+      cancelAnimationFrame(frame);
+      list.removeEventListener("scroll", soon);
+      list.removeEventListener(LIST_MOVE, soon);
+      window.removeEventListener("resize", soon);
+      grows.disconnect();
+    };
+  }, [folders, list, ready, folderKeys]);
+  const shownFolder = Math.min(onScreen, Math.max(0, folderList.length - 1));
+  // A tab picked on the floor: its section scrolled up to the list's top.
+  const toFolder = (i: number) => {
+    const el = list?.querySelector<HTMLElement>(`[data-recap-section="${folderList[i]?.key}"]`);
+    if (!list || !el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.scrollTo({ top: list.scrollTop + el.getBoundingClientRect().top - list.getBoundingClientRect().top - 8, behavior: reduced ? "auto" : "smooth" });
+  };
 
   // Its header dragged: its top where it's dragged to — as high as under the page's header, as low as leaves its own.
   const [dragTop, setDragTop] = useState<number | null>(null);
@@ -292,7 +331,6 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
                     room
                     // (Each section's buttons are its row's in the contents beside it, where there is one.)
                     controls={!contentsSlot}
-                    only={folders && folderList[shownFolder] ? folderList[shownFolder].key : undefined}
                   />
                 )}
               </div>
@@ -302,10 +340,10 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
         </section>
       </div>
       {contentsSlot && contentsProps && ready ? createPortal(<RecapContents {...contentsProps} room scroller={list} />, contentsSlot) : null}
-      {/* On a phone, its parts as tabs standing on the floor, the one shown jumped up. */}
+      {/* On a phone, its parts as tabs standing on the floor, the one on screen jumped up. */}
       {folders && ready && !error && folderList.length > 0 ? (
         <div className={`transition-opacity ease-out ${up ? "opacity-100" : "pointer-events-none opacity-0"}`} style={{ transitionDuration: `${RISE_MS}ms` }}>
-          <FloorFolders folders={folderList} picked={shownFolder} onPick={setPickedFolder} room={folders} label="Write-up sections" />
+          <FloorFolders folders={folderList} picked={shownFolder} onPick={toFolder} room={folders} label="Write-up sections" />
         </div>
       ) : null}
     </>
