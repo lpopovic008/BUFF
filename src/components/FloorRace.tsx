@@ -26,8 +26,6 @@ export interface FloorRunner {
 const FULL_RACE_POINTS = 150;
 /** How long a logo takes to move up to a new score (ms) — and, coming in, to run from the back up to its score. */
 const MOVE_MS = 900;
-/** How wide a team's line is on the floor (floor px) — wider toward you, as anything on the floor is. */
-const LINE_FLOOR_PX = 2.4;
 /** How strongly a line's still-to-come part is drawn, on toward its projected total ahead of its logo. */
 const AHEAD_OPACITY = 0.35;
 
@@ -150,7 +148,9 @@ export function FloorRace({
     const dEnd = depth(Math.max(p, shownProjected.get(runner.key) ?? 0));
     const [cx, cy] = at(a, d);
     const r = Math.max(4, (rFront * floorScale(d)) / sF);
-    const w = LINE_FLOOR_PX / 2;
+    // Its line as wide as its logo wherever it is on it (the logo's size there, in floor px) — wider toward you, as
+    // anything on the floor is, narrowing to the horizon.
+    const w = rFront / sF;
     const line = pts([at(a - w, dBack), at(a + w, dBack), at(a + w, d), at(a - w, d)]);
     const ahead = dEnd > d ? pts([at(a - w, d), at(a + w, d), at(a + w, dEnd), at(a - w, dEnd)]) : null;
     const neon = member && !!runner.mine;
