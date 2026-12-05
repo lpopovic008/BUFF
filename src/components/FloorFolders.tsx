@@ -10,25 +10,33 @@ export interface FloorFolder {
   emoji?: string;
 }
 
-/** How far a finger goes before it's a drag, not a tap (px); and how far it goes for each next tab. */
+/** How far a finger goes before it's a drag, not a tap (px); and how far it goes for each next file. */
 const DRAG_PX = 6;
 const STEP_PX = 22;
-/** How much of the floor is left clear behind the tabs and in front of them (shares of its height). */
+/** How much of the floor is left clear behind the files and in front of them (shares of its height). */
 const BACK_SHARE = 0.22;
 const FRONT_SHARE = 0.1;
-/** The nearest tab's height (px), and how far in from the screen's edges it comes. */
-const TAB_PX = 30;
+/** The nearest file's width in from the screen's edges (px); its tab's height and width; its title's line (px). */
 const EDGE_PX = 16;
-/** How far the picked tab jumps up off the floor, in its own heights. */
-const JUMP = 0.9;
+const TAB_PX = 22;
+const TAB_W_PX = 46;
+const LINE_PX = 20;
+/** How many places along a file's top edge the tabs take turns at, so a row of them don't hide each other. */
+const TAB_PLACES = 5;
+
+/** What a name starts with, whole: its first emoji (however many code points it's made of), or its first letter. */
+function firstMark(name: string): string {
+  const first = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(name.trim())[Symbol.iterator]().next().value;
+  return (first?.segment ?? "").toUpperCase();
+}
 
 /**
- * A row of tabs standing up on the room's floor, facing you, one just behind the other like the dividers in a file
- * drawer — the first at the back, each next a little nearer, so only a sliver of each shows over the one in front of
- * it. The one picked jumps up off the floor, its name written on it, its shadow left where it stood. A finger dragged
- * down the floor brings each next tab up in turn (and up, each last one), the one before it dropping back into its
- * place; a tap brings up the one tapped. `room`: the screen it's on, its horizon `share` of the way down, the floor's
- * front edge at screen y `bottom`.
+ * Files sunk into the room's floor, facing you, one just behind the other like the files in a drawer — the first at
+ * the back, each next a little nearer — only each one's tab poking up out of the floor, its emoji on it, the tabs taking
+ * turns along the files' top edge so each shows. The one picked rises out of the floor, just far enough to show the
+ * line under its tab, its name written there, over the tabs in front of it. A finger dragged down the floor brings each
+ * next file up in turn (and up, each last one), the one before it sinking back; a tap brings up the one tapped.
+ * `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at screen y `bottom`.
  */
 export function FloorFolders({
   folders,
@@ -52,23 +60,35 @@ export function FloorFolders({
   const backY = horizon + floor * BACK_SHARE;
   const frontY = bottom - floor * FRONT_SHARE;
   const nearest = floorScale(floorDepth(frontY, height, share));
+  const places = Math.max(1, Math.min(n, TAB_PLACES));
   const tabs = folders.map((_, i) => {
+    // Where its file goes into the floor (screen y), and how big it's drawn there.
     const y = n === 1 ? frontY : backY + ((frontY - backY) * i) / (n - 1);
     const s = floorScale(floorDepth(y, height, share)) / nearest;
     const w = (width - 2 * EDGE_PX) * s;
+    const x = (width - w) / 2;
     const h = TAB_PX * s;
-    return { y, s, w, h, x: (width - w) / 2 };
+    const tw = TAB_W_PX * s;
+    // Its tab's place along the top edge: left to right, then round again.
+    const tx = places === 1 ? (w - tw) / 2 : ((i % places) * (w - tw)) / (places - 1);
+    return { y, s, w, x, h, tw, tx, line: LINE_PX * s };
   });
-  const jump = (i: number) => tabs[i].h * JUMP;
+  // How far the picked file rises: its title's line out of the floor, under its tab.
+  const rise = (i: number) => tabs[i].line;
 
   // Dragged down the floor, the next tabs come up one by one as the finger goes; tapped, the one under it.
   const drag = useRef<{ id: number; y0: number; from: number; moved: boolean } | null>(null);
-  const tappedAt = (y: number) => {
-    // The nearest whose face (the picked one's where it's jumped to) the tap is on.
+  const tappedAt = (x: number, y: number) => {
+    // The picked file's title line, then the nearest tab the tap's on (the picked one's where it's risen to) — else the
+    // nearest whose row it's in.
+    const p = tabs[picked];
+    if (p && y >= p.y - p.line && y <= p.y && x >= p.x && x <= p.x + p.w) return picked;
     for (let i = n - 1; i >= 0; i--) {
-      const foot = tabs[i].y - (i === picked ? jump(i) : 0);
-      if (y >= foot - tabs[i].h && y <= foot) return i;
+      const t = tabs[i];
+      const foot = t.y - (i === picked ? rise(i) : 0);
+      if (y >= foot - t.h && y <= foot && x >= t.x + t.tx && x <= t.x + t.tx + t.tw) return i;
     }
+    for (let i = n - 1; i >= 0; i--) if (y >= tabs[i].y - tabs[i].h && y <= tabs[i].y) return i;
     return y < tabs[0].y ? 0 : n - 1;
   };
 
@@ -101,7 +121,7 @@ export function FloorFolders({
         onPointerUp={(e) => {
           const d = drag.current;
           drag.current = null;
-          if (d && d.id === e.pointerId && !d.moved) onPick(tappedAt(e.clientY));
+          if (d && d.id === e.pointerId && !d.moved) onPick(tappedAt(e.clientX, e.clientY));
         }}
         onPointerCancel={() => (drag.current = null)}
       >
@@ -114,31 +134,31 @@ export function FloorFolders({
       {folders.map((f, i) => {
         const t = tabs[i];
         const up = i === picked;
+        const edge = up ? "border-ink-primary" : "border-border";
+        // Its file, cut off where it goes into the floor: above it, room for its tab and, risen, its title's line.
+        const room = t.h + t.line + 2;
         return (
-          <div key={f.key} aria-hidden>
-            {/* Where the picked one stood: its shadow on the floor. */}
-            {up ? (
-              <span
-                className="absolute rounded-[50%] bg-ink-primary/20 blur-[2px]"
-                style={{ left: t.x + t.w * 0.05, top: t.y - 2, width: t.w * 0.9, height: Math.max(3, t.h * 0.18) }}
-              />
-            ) : null}
-            {/* The tab, standing on the floor facing you — jumped up, the one picked, its name on it. */}
+          <div key={f.key} aria-hidden className="absolute overflow-hidden" style={{ left: t.x, top: t.y - room, width: t.w, height: room, zIndex: up ? n + 1 : i }}>
             <div
-              className={`absolute flex items-center justify-center overflow-hidden border bg-page transition-transform duration-200 ease-out motion-reduce:transition-none ${
-                up ? "border-ink-primary" : "border-border"
-              }`}
-              style={{ left: t.x, top: t.y - t.h, width: t.w, height: t.h, transform: `translateY(${up ? -jump(i) : 0}px)` }}
+              className="absolute inset-x-0 transition-transform duration-200 ease-out motion-reduce:transition-none"
+              style={{ top: room - t.h, transform: `translateY(${up ? -rise(i) : 0}px)` }}
             >
-              {up ? (
+              {/* The tab: its section's emoji (or what its name starts with: its own emoji, or its first letter). */}
+              <div
+                className={`absolute top-0 flex items-center justify-center rounded-t-[0.3rem] border border-b-0 bg-page leading-none ${edge}`}
+                style={{ left: t.tx, width: t.tw, height: t.h, fontSize: Math.max(8, t.h * 0.62) }}
+              >
+                {f.emoji || <span className="font-bold text-ink-primary">{firstMark(f.label)}</span>}
+              </div>
+              {/* The file under it, out of sight in the floor — risen, its first line its section's name. */}
+              <div className={`absolute inset-x-0 flex items-center justify-center border bg-page px-2 ${edge}`} style={{ top: t.h - 1, height: t.line + 4 }}>
                 <span
-                  className="truncate whitespace-nowrap px-2 font-extrabold uppercase tracking-wide text-ink-primary"
+                  className="truncate whitespace-nowrap font-extrabold uppercase tracking-wide text-ink-primary"
                   style={{ fontSize: Math.max(9, Math.min(12, 12 * t.s)) }}
                 >
-                  {f.emoji ? `${f.emoji} ` : ""}
                   {f.label}
                 </span>
-              ) : null}
+              </div>
             </div>
           </div>
         );
