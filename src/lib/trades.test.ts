@@ -59,10 +59,11 @@ test("analyzeTrades weighs each side's haul when traded and now, a pick as whoev
   assert.deepEqual(beta.got.map((a) => [a.label, a.then, a.now]), [["Star Back", 8000, 8600]]);
   assert.equal(beta.then, 8000);
   assert.equal(beta.now, 8600);
-  // Week by week from the trade: the pick, then the rookie from the draft on — the side's, and the pick's own.
-  assert.deepEqual(alpha.path.map((p) => p.value), [5100, 6000, 6500]);
-  assert.deepEqual(alpha.got[0].path.map((p) => [p.value, p.estimated]), [[5100, false], [6000, false], [6500, false]]);
-  assert.deepEqual(beta.got[0].path.map((p) => p.value), [8200, 8400, 8600]);
+  // From the day of the trade (its values then, as the totals have them), week by week: the pick, then the rookie from
+  // the draft on — the side's, and the pick's own.
+  assert.deepEqual(alpha.path.map((p) => p.value), [5000, 5100, 6000, 6500]);
+  assert.deepEqual(alpha.got[0].path.map((p) => [p.value, p.estimated]), [[5000, false], [5100, false], [6000, false], [6500, false]]);
+  assert.deepEqual(beta.got[0].path.map((p) => p.value), [8000, 8200, 8400, 8600]);
 });
 
 test("analyzeTrades stands in what a pick became when there's no value from when it was traded", () => {
@@ -72,7 +73,7 @@ test("analyzeTrades stands in what a pick became when there's no value from when
   assert.equal(pick.then, 6000);
   assert.equal(pick.thenEstimated, true);
   // Held at the stand-in until the draft, rather than reading as nothing.
-  assert.deepEqual(t.sides[0].path.map((p) => p.value), [6000, 6000, 6500]);
+  assert.deepEqual(t.sides[0].path.map((p) => p.value), [6000, 6000, 6000, 6500]);
 });
 
 // Mid firsts of 2030: 3000 two years before the draft, 4000 a year before, 5000 at it.
@@ -99,7 +100,7 @@ test("analyzeTrades holds a side's added value at what it was when traded", () =
   assert.deepEqual([alpha.added, beta.added], addedValues([8000], [5000, 3000]).map((v) => Math.floor(v / 100) * 100));
   assert.ok(alpha.added > 0);
   // Every week since, the haul plus that same added value — however the pieces' values have moved.
-  assert.deepEqual(alpha.path.map((p) => p.value), [8200 + alpha.added, 8400 + alpha.added, 8600 + alpha.added]);
+  assert.deepEqual(alpha.path.map((p) => p.value), [8000 + alpha.added, 8200 + alpha.added, 8400 + alpha.added, 8600 + alpha.added]);
 });
 
 test("analyzeTrades estimates a pick KTC had no value for from its round's trend", () => {
@@ -239,9 +240,9 @@ test("a side's totals add up each piece at its whole grade, as shown", () => {
   const [alpha] = t.sides;
   assert.deepEqual([alpha.then, alpha.now], [8000, 8600]);
   assert.equal(alpha.added % 100, 0);
-  assert.deepEqual(alpha.path.map((p) => p.value - alpha.added), [8100, 8400, 8600]);
+  assert.deepEqual(alpha.path.map((p) => p.value - alpha.added), [8000, 8100, 8400, 8600]);
   // The piece itself keeps its exact values.
-  assert.deepEqual(alpha.got[0].path.map((p) => p.value), [8199, 8401, 8699]);
+  assert.deepEqual(alpha.got[0].path.map((p) => p.value), [8050, 8199, 8401, 8699]);
 });
 
 test("analyzeTrades reads a pick KTC no longer lists off a later year's same pick, as long before its draft", () => {

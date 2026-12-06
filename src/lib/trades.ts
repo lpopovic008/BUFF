@@ -558,11 +558,10 @@ export function analyzeTrades(
       const faab = new Map<number, number>();
       for (const w of t.waiver_budget ?? []) faab.set(w.receiver, (faab.get(w.receiver) ?? 0) + w.amount);
 
-      // Each week from the trade to now, the last point today — and, for a trade made since the last week's values, the
-      // day it was made, so it has two points to draw between (one made today has just the one, see TradeChart).
-      const days: number[] = [];
-      for (let i = Math.max(0, Math.ceil((day - history.from) / history.step)); gridDay(history, i) < today; i++) days.push(gridDay(history, i));
-      if (days.length === 0 && day < today) days.push(day);
+      // The day it was made (its values then, as the totals read them), each week since, and today — so every line starts
+      // at what its piece was worth when traded (one made today has just the one point, see TradeChart).
+      const days: number[] = day < today ? [day] : [];
+      for (let i = Math.max(0, Math.floor((day - history.from) / history.step) + 1); gridDay(history, i) < today; i++) days.push(gridDay(history, i));
       days.push(today);
       for (const entries of assets.values()) for (const a of entries) a.asset.path = days.map((d) => ({ day: d, value: a.on(d), estimated: a.estimated(d) }));
 

@@ -12,7 +12,7 @@ import { useProAccess } from "@/lib/billing";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { canvasFile, drawTradeGraphic } from "@/lib/trade-graphic";
 import { getHomeView } from "@/lib/localStore";
-import { ImageIcon } from "@/components/ui/Icon";
+import { CheckIcon, ImageIcon } from "@/components/ui/Icon";
 import { FloatingList, FloatingOption, Select } from "@/components/ui/Dropdown";
 
 
@@ -341,26 +341,28 @@ function TradeExport({ trade, leagueName }: { trade: AnalyzedTrade; leagueName: 
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     settle("saved");
   };
-  const label = status === "copied" ? "Copied" : status === "saved" ? "Saved" : status === "error" ? "Couldn't export" : "Export";
+  const label = status === "copied" ? "Copied" : status === "saved" ? "Saved" : status === "error" ? "Couldn't export" : "Export this trade as a picture";
+  // Just its icon (a tick once it's done) — what it does read out, and shown on hover.
   return (
     <button
       type="button"
       onClick={exportIt}
       title="Export this trade as a picture to send to your league"
+      aria-label={label}
       aria-live="polite"
-      className="ml-auto flex shrink-0 items-center gap-1 border border-border px-1.5 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-ink-primary transition-colors hover:border-ink-primary"
+      className={`flex shrink-0 items-center justify-center border p-1 transition-colors hover:border-ink-primary ${status === "error" ? "border-status-critical text-status-critical" : "border-border text-ink-primary"}`}
     >
-      <ImageIcon className="h-3.5 w-3.5" />
-      {label}
+      {status === "copied" || status === "saved" ? <CheckIcon className="h-3.5 w-3.5" /> : <ImageIcon className="h-3.5 w-3.5" />}
     </button>
   );
 }
 
 /**
- * A trade: its date and a way to export it as a picture at the top left, and each team's name (yours underlined) in
- * its color right over its totals below; its pieces on one chart (see TradeChart); and under it each side's FAAB and
- * totals, then and now — any added value over the then, and a crown over the now of whoever's haul is worth the most
- * now. `height`: as tall as that (px), the chart taking what's left — else as tall as it needs.
+ * A trade: each team's name (yours underlined) in its color across the top, each starting where its totals do below,
+ * and its date at the top right; its pieces on one chart (see TradeChart); and under it each side's totals, then and now
+ * — any added value over the then, and a crown over the now of whoever's haul is worth the most now — and FAAB, against
+ * the left of its side, and a way to export it as a picture at the bottom right. `height`: as tall as that (px), the
+ * chart taking what's left — else as tall as it needs.
  */
 function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; leagueName: string; height?: number | null }) {
   const worth = (s: TradeSide) => s.now + s.added;
@@ -374,62 +376,65 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
   const columns = { gridTemplateColumns: `repeat(${trade.sides.length}, minmax(0, 1fr))` };
   return (
     <li data-trade-id={trade.id} className="flex flex-col gap-2 py-2 sm:py-3" style={height ? { height } : undefined}>
-      {/* Its date and its export; then each team's name in its color, right over its totals at the foot. */}
-      <div className="flex items-center justify-between gap-x-3">
-        <span className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-secondary tabular-nums" title="When the trade was made">
-          {madeOn.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-        </span>
-        <TradeExport trade={trade} leagueName={leagueName} />
-      </div>
+      {/* Each team's name in its color, starting where its totals do at the foot — and the date at the top right. */}
       <div className="grid items-baseline gap-x-4" style={columns}>
-        {trade.sides.map((side) => (
-          <span
-            key={side.rosterId}
-            className={`min-w-0 justify-self-end truncate text-right text-xs font-bold ${inkClass(colorOf(side))} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
-            style={{ color: inkColor(colorOf(side)) }}
-            title={side.team}
-          >
-            {side.team}
-          </span>
+        {trade.sides.map((side, i) => (
+          <div key={side.rosterId} className="flex min-w-0 items-baseline justify-between gap-x-3">
+            <span
+              className={`min-w-0 truncate text-xs font-bold ${inkClass(colorOf(side))} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
+              style={{ color: inkColor(colorOf(side)) }}
+              title={side.team}
+            >
+              {side.team}
+            </span>
+            {i === trade.sides.length - 1 ? (
+              <span className="shrink-0 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-secondary tabular-nums" title="When the trade was made">
+                {madeOn.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              </span>
+            ) : null}
+          </div>
         ))}
       </div>
       <TradeChart trade={trade} colorOf={colorOf} />
       {/* Each side's totals, in its color: what it got at its whole grades, added up — any added value over the then, a
           crown over the now of whoever's ahead now — and any FAAB. (Room above them for those.) */}
       <div className="grid gap-x-4 gap-y-1 border-t border-border pt-4" style={columns}>
-        {trade.sides.map((side) => (
-          <div key={side.rosterId} className="flex min-w-0 flex-wrap items-end justify-between gap-x-3">
-            <div className="flex min-w-0 flex-col pb-1 text-xs">
-              {side.faab > 0 ? <span className="text-ink-muted">${side.faab} FAAB</span> : null}
-              {side.got.length === 0 && side.faab === 0 ? <span className="text-ink-muted">Nothing</span> : null}
-            </div>
-            {/* (A little smaller where its side's narrow — a tablet's middle column — and never over the other side's.) */}
-            <div className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 lg:gap-x-2">
-              <span className={`text-xs ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
-                Total
-              </span>
-              <span className="relative text-base tabular-nums text-ink-muted lg:text-lg">
-                {grade(side.then + side.added)}
-                {side.added > 0 ? (
-                  <span className="absolute bottom-full right-0 whitespace-nowrap text-[0.625rem] leading-none text-ink-secondary" title={ADDED}>
-                    <span className="italic">added</span> <span className="tabular-nums">{grade(side.added)}</span>
-                  </span>
-                ) : null}
-              </span>
-              <span className="text-ink-muted">→</span>
-              <span className={`relative text-xl font-bold tabular-nums lg:text-2xl ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
-                {grade(side.now + side.added)}
-                {/* Ahead now: its crown. */}
-                {side === leader && side.now > 0 ? (
-                  <span className="absolute bottom-full left-1/2 -translate-x-1/2" title={`${side.team} — worth the most now`}>
-                    <Crown neon={member} />
-                  </span>
-                ) : null}
-              </span>
-              <span className="text-base lg:text-lg">
-                <Change from={side.then + side.added} to={side.now + side.added} />
-              </span>
-            </div>
+        {trade.sides.map((side, i) => (
+          <div key={side.rosterId} className="flex min-w-0 flex-col gap-y-1">
+              {/* (A little smaller where its side's narrow — a tablet's middle column — and never over the other side's.) */}
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 lg:gap-x-2">
+                <span className={`text-xs ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
+                  Total
+                </span>
+                <span className="relative text-base tabular-nums text-ink-muted lg:text-lg">
+                  {grade(side.then + side.added)}
+                  {side.added > 0 ? (
+                    <span className="absolute bottom-full left-0 whitespace-nowrap text-[0.625rem] leading-none text-ink-secondary" title={ADDED}>
+                      <span className="italic">added</span> <span className="tabular-nums">{grade(side.added)}</span>
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-ink-muted">→</span>
+                <span className={`relative text-xl font-bold tabular-nums lg:text-2xl ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
+                  {grade(side.now + side.added)}
+                  {/* Ahead now: its crown. */}
+                  {side === leader && side.now > 0 ? (
+                    <span className="absolute bottom-full left-1/2 -translate-x-1/2" title={`${side.team} — worth the most now`}>
+                      <Crown neon={member} />
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-base lg:text-lg">
+                  <Change from={side.then + side.added} to={side.now + side.added} />
+                </span>
+              </div>
+              {/* Under them, any FAAB — and under the last side's, at the right, its export: the trade's bottom right. */}
+              {side.faab > 0 || side.got.length === 0 || i === trade.sides.length - 1 ? (
+                <div className="flex min-w-0 items-center justify-between gap-x-2 text-xs text-ink-muted">
+                  <span className="min-w-0 truncate">{side.faab > 0 ? `$${side.faab} FAAB` : side.got.length === 0 ? "Nothing" : ""}</span>
+                  {i === trade.sides.length - 1 ? <TradeExport trade={trade} leagueName={leagueName} /> : null}
+                </div>
+              ) : null}
           </div>
         ))}
       </div>
