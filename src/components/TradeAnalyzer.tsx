@@ -359,9 +359,9 @@ function TradeExport({ trade, leagueName }: { trade: AnalyzedTrade; leagueName: 
 
 /**
  * A trade: each team's name (yours underlined) in its color across the top, each starting where its totals do below,
- * and its date at the top right; its pieces on one chart (see TradeChart); and under it each side's totals, then and now
- * — any added value over the then, and a crown over the now of whoever's haul is worth the most now — and FAAB, against
- * the left of its side, and a way to export it as a picture at the bottom right. `height`: as tall as that (px), the
+ * the sides close together, and its date at the top right; its pieces on one chart (see TradeChart); and under it each
+ * side's totals, then and now — any added value over the then, and a crown over the now of whoever's haul is worth the
+ * most now — and FAAB, and on the same row at the right a way to export it as a picture. `height`: as tall as that (px), the
  * chart taking what's left — else as tall as it needs.
  */
 function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; leagueName: string; height?: number | null }) {
@@ -372,72 +372,85 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
   const colors = tradeSideColors(trade.sides, useProMember());
   const colorOf = (side: TradeSide) => colors[Math.max(0, trade.sides.indexOf(side))];
   const member = colors.includes(NEON_SIDE);
-  // The sides side by side, the same columns at the top (their names) as at the foot (their totals).
-  const columns = { gridTemplateColumns: `repeat(${trade.sides.length}, minmax(0, 1fr))` };
+  // One grid for the card: a column a side, each as wide as its totals need (and no wider, so the next side's follow
+  // close by; its name fitted in over them), and one after them for the export at the foot — the chart right across
+  // between them. The last side's name shares its row with the date, at the top right.
+  const n = trade.sides.length;
+  const grid = {
+    gridTemplateColumns: `repeat(${n}, minmax(0, max-content)) minmax(max-content, 1fr)`,
+    gridTemplateRows: "auto minmax(0, 1fr) auto auto",
+    ...(height ? { height } : {}),
+  };
   return (
-    <li data-trade-id={trade.id} className="flex flex-col gap-2 py-2 sm:py-3" style={height ? { height } : undefined}>
-      {/* Each team's name in its color, starting where its totals do at the foot — and the date at the top right. */}
-      <div className="grid items-baseline gap-x-4" style={columns}>
-        {trade.sides.map((side, i) => (
-          <div key={side.rosterId} className="flex min-w-0 items-baseline justify-between gap-x-3">
-            <span
-              className={`min-w-0 truncate text-xs font-bold ${inkClass(colorOf(side))} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
-              style={{ color: inkColor(colorOf(side)) }}
-              title={side.team}
-            >
-              {side.team}
+    <li data-trade-id={trade.id} className="grid gap-x-4 gap-y-2 py-2 sm:gap-x-6 sm:py-3" style={grid}>
+      {/* Each team's name in its color, starting where its totals do at the foot (and cut short where they end) — the
+          last's on to the date at the top right. (None of them widens its column: w-0 min-w-full.) */}
+      {trade.sides.map((side, i) => {
+        const name = (
+          <span
+            className={`min-w-0 truncate text-xs font-bold ${inkClass(colorOf(side))} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
+            style={{ color: inkColor(colorOf(side)) }}
+            title={side.team}
+          >
+            {side.team}
+          </span>
+        );
+        return i < n - 1 ? (
+          <div key={side.rosterId} className="flex w-0 min-w-full items-baseline">
+            {name}
+          </div>
+        ) : (
+          <div key={side.rosterId} className="flex w-0 min-w-full items-baseline justify-between gap-x-3" style={{ gridColumn: `${n} / -1` }}>
+            {name}
+            <span className="shrink-0 whitespace-nowrap text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-secondary tabular-nums" title="When the trade was made">
+              {madeOn.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
             </span>
-            {i === trade.sides.length - 1 ? (
-              <span className="shrink-0 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-secondary tabular-nums" title="When the trade was made">
-                {madeOn.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-              </span>
-            ) : null}
           </div>
-        ))}
+        );
+      })}
+      <div className="flex min-h-0 flex-col" style={{ gridColumn: "1 / -1" }}>
+        <TradeChart trade={trade} colorOf={colorOf} />
       </div>
-      <TradeChart trade={trade} colorOf={colorOf} />
+      {/* A rule across under the chart, with room under it for what goes over the totals (added value, the crown). */}
+      <div className="mb-2 border-t border-border" style={{ gridColumn: "1 / -1" }} />
       {/* Each side's totals, in its color: what it got at its whole grades, added up — any added value over the then, a
-          crown over the now of whoever's ahead now — and any FAAB. (Room above them for those.) */}
-      <div className="grid gap-x-4 gap-y-1 border-t border-border pt-4" style={columns}>
-        {trade.sides.map((side, i) => (
-          <div key={side.rosterId} className="flex min-w-0 flex-col gap-y-1">
-              {/* (A little smaller where its side's narrow — a tablet's middle column — and never over the other side's.) */}
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 lg:gap-x-2">
-                <span className={`text-xs ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
-                  Total
+          crown over the now of whoever's ahead now — and under them any FAAB (or, given nothing at all, "Nothing"). */}
+      {trade.sides.map((side) => (
+        <div key={side.rosterId} className="flex min-w-0 flex-col gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 lg:gap-x-2">
+            <span className={`text-xs ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
+              Total
+            </span>
+            <span className="relative text-base tabular-nums text-ink-muted lg:text-lg">
+              {grade(side.then + side.added)}
+              {side.added > 0 ? (
+                <span className="absolute bottom-full left-0 whitespace-nowrap text-[0.625rem] leading-none text-ink-secondary" title={ADDED}>
+                  <span className="italic">added</span> <span className="tabular-nums">{grade(side.added)}</span>
                 </span>
-                <span className="relative text-base tabular-nums text-ink-muted lg:text-lg">
-                  {grade(side.then + side.added)}
-                  {side.added > 0 ? (
-                    <span className="absolute bottom-full left-0 whitespace-nowrap text-[0.625rem] leading-none text-ink-secondary" title={ADDED}>
-                      <span className="italic">added</span> <span className="tabular-nums">{grade(side.added)}</span>
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-ink-muted">→</span>
-                <span className={`relative text-xl font-bold tabular-nums lg:text-2xl ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
-                  {grade(side.now + side.added)}
-                  {/* Ahead now: its crown. */}
-                  {side === leader && side.now > 0 ? (
-                    <span className="absolute bottom-full left-1/2 -translate-x-1/2" title={`${side.team} — worth the most now`}>
-                      <Crown neon={member} />
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-base lg:text-lg">
-                  <Change from={side.then + side.added} to={side.now + side.added} />
-                </span>
-              </div>
-              {/* Under them, any FAAB — and under the last side's, at the right, its export: the trade's bottom right. */}
-              {side.faab > 0 || side.got.length === 0 || i === trade.sides.length - 1 ? (
-                <div className="flex min-w-0 items-center justify-between gap-x-2 text-xs text-ink-muted">
-                  <span className="min-w-0 truncate">{side.faab > 0 ? `$${side.faab} FAAB` : side.got.length === 0 ? "Nothing" : ""}</span>
-                  {i === trade.sides.length - 1 ? <TradeExport trade={trade} leagueName={leagueName} /> : null}
-                </div>
               ) : null}
+            </span>
+            <span className="text-ink-muted">→</span>
+            <span className={`relative text-xl font-bold tabular-nums lg:text-2xl ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
+              {grade(side.now + side.added)}
+              {/* Ahead now: its crown. */}
+              {side === leader && side.now > 0 ? (
+                <span className="absolute bottom-full left-1/2 -translate-x-1/2" title={`${side.team} — worth the most now`}>
+                  <Crown neon={member} />
+                </span>
+              ) : null}
+            </span>
+            <span className="text-base lg:text-lg">
+              <Change from={side.then + side.added} to={side.now + side.added} />
+            </span>
           </div>
-        ))}
-      </div>
+          {side.faab > 0 ? <span className="text-xs text-ink-muted">${side.faab} FAAB</span> : null}
+          {side.got.length === 0 && side.faab === 0 ? <span className="text-xs text-ink-muted">Nothing</span> : null}
+        </div>
+      ))}
+      {/* Its export, at the bottom right, on the totals' row. */}
+      <span className="self-center justify-self-end">
+        <TradeExport trade={trade} leagueName={leagueName} />
+      </span>
     </li>
   );
 }
