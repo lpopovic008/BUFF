@@ -763,6 +763,7 @@ export function PayoutSetup({
               setAdded((a) => new Set(a).add(rule.id));
               setRules([...plan.rules, rule]);
             }}
+            data-sound="toggleOn"
             className="border border-border px-3 py-1.5 text-sm font-semibold text-ink-secondary hover:text-ink-primary"
           >
             + Add a rule by hand

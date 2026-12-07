@@ -140,6 +140,7 @@ function StatFilters({
             <button
               type="button"
               onClick={() => onFilters([...filters, { metric: sortBy ?? metrics[0].id, at: "least", value: null }])}
+              data-sound="toggleOn"
               className="text-xs font-bold uppercase tracking-wide text-ink-secondary hover:text-ink-primary"
             >
               + Add a stat filter

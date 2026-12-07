@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDownIcon } from "@/components/ui/Icon";
+import type { Cue } from "@/lib/sound";
 
 // Every dropdown in the app, one look: its options floating apart from each other over the page, no box round them —
 // each on a background of its own, just behind it, of the page dimmed and blurred as the header's is (what's behind it
@@ -167,6 +168,7 @@ export function FloatingOption({
   disabled = false,
   onPointerEnter,
   keepFocus = false,
+  sound,
   className = "",
 }: {
   selected?: boolean;
@@ -179,12 +181,15 @@ export function FloatingOption({
   onPointerEnter?: () => void;
   /** Leaves the focus where it is (a combobox's, in what's typed into) when it's pressed. */
   keepFocus?: boolean;
+  /** Its own sound when pressed (see SoundEffects): "toggleOn" for one that adds something, "none" for none. */
+  sound?: Cue | "none";
   className?: string;
 }) {
   return (
     <button
       type="button"
       data-option
+      data-sound={sound}
       data-picked={selected || undefined}
       role={role}
       aria-selected={role === "option" ? selected || lit : undefined}
@@ -227,6 +232,7 @@ export function Select<T extends string | number>({
   chevron = true,
   align = "start",
   placeholder,
+  optionSound,
   "aria-label": ariaLabel,
 }: {
   value: T | null;
@@ -236,6 +242,8 @@ export function Select<T extends string | number>({
   chevron?: boolean;
   align?: "start" | "center" | "end";
   placeholder?: string;
+  /** Its options' own sound (see FloatingOption): "toggleOn" where picking one adds something. */
+  optionSound?: Cue;
   "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -268,6 +276,7 @@ export function Select<T extends string | number>({
             <FloatingOption
               selected={o.value === value}
               disabled={o.disabled}
+              sound={o.value === "" ? undefined : optionSound}
               onSelect={() => {
                 setOpen(false);
                 button?.focus({ preventScroll: true });

@@ -986,6 +986,7 @@ export function RecapSectionsEditor({
           {/* This week's recap, then next week's previews — each under its own heading. */}
           <Select<RecapSectionKey | "">
             aria-label="Add a section"
+            optionSound="toggleOn"
             value=""
             onChange={(k) => {
               if (k) onAddSection(k);

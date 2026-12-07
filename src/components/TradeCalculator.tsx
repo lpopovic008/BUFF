@@ -4,6 +4,7 @@ import { PickFaceIcon } from "@/components/ui/Icon";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { TradeCalcFloorContext } from "@/components/FloorTradeCalc";
 import { FloatingList, FloatingOption, Select, type SelectOption } from "@/components/ui/Dropdown";
+import { playSound } from "@/lib/sound";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { TradeMonitor } from "@/hooks/useTradeMonitor";
 import { ordinal } from "@/lib/format";
@@ -50,6 +51,8 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
   }, [lit, open, listId]);
   const add = (piece: Piece | undefined) => {
     if (!piece) return;
+    // The sound of something added (as a player picked out in Starters by Game makes), however it's picked.
+    playSound("toggleOn");
     onAdd(piece.id);
     setText("");
     setLit(0);
@@ -89,6 +92,8 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
             key={p.id}
             lit={i === lit}
             keepFocus
+            // (Its sound's made by add, a key's Enter too.)
+            sound="none"
             onSelect={() => add(p)}
             onPointerEnter={() => setLit(i)}
             note={
@@ -498,7 +503,7 @@ export function TradeCalculator({
         ))}
       </div>
       {sides.length < Math.min(MOST_SIDES, monitor.teams.length) ? (
-        <button type="button" onClick={addSide} className="self-start text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary">
+        <button type="button" onClick={addSide} data-sound="toggleOn" className="self-start text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary">
           + Add a team
         </button>
       ) : null}

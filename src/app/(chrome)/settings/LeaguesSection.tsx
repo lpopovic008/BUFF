@@ -90,7 +90,7 @@ function AddByLink({ season, onAdded }: { season: string; onAdded: () => void })
         <span className="text-sm font-medium text-ink-secondary">League link</span>
         <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://fantasy.espn.com/football/league?leagueId=…" required className={FIELD} />
       </label>
-      <IconButton icon={<PlusCircleIcon />} label="Add league" type="submit" variant="primary" />
+      <IconButton icon={<PlusCircleIcon />} label="Add league" type="submit" variant="primary" data-sound="toggleOn" />
       {error ? <p className="basis-full text-sm text-status-critical">{error}</p> : null}
     </form>
   );

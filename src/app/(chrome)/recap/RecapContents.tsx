@@ -242,6 +242,7 @@ export function RecapContents({
                             onAdd(key);
                             setAdding(false);
                           }}
+                          data-sound="toggleOn"
                           className={`flex w-full items-baseline gap-2 px-2 text-left text-ink-secondary transition-colors hover:text-ink-primary ${room ? "py-1 text-xs" : "py-1.5 text-sm hover:bg-page"}`}
                         >
                           <span aria-hidden className="w-5 shrink-0 text-center">{emoji}</span>
