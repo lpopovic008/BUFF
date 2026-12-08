@@ -2,8 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/Card";
-import { SearchIcon, CrownIcon, CalendarIcon, SuperflexIcon, OneQBIcon, PlusCircleIcon, DotIcon } from "@/components/ui/Icon";
-import { IconButton } from "@/components/ui/IconButton";
 import { SectionTitle } from "@/components/ui/SectionTitle";
 import { HeaderLeagueSwitcher } from "@/components/LeagueSwitcher";
 import { AssetRow } from "@/components/AssetRow";
@@ -15,15 +13,15 @@ import { PlayerMark, visibleLeagues } from "@/lib/localStore";
 import rawSnapshot from "@/data/player-values.json";
 import { LeagueFormat, PlayerValue, PlayerValuesSnapshot, TEPremium, valueFor, valueGrade } from "@/lib/player-values";
 import { teamOf } from "@/components/PlayerCard";
-import { sortsUp, statAppliesTo, TableSort, useTableScroll, ValueTableBody, ValueTableHead } from "@/components/ValueRows";
+import { BLANK, columnFilter, FilterCell, sortsUp, statAppliesTo, TableSort, useTableScroll, ValueTableBody, ValueTableHead } from "@/components/ValueRows";
 import { loadPlayerIdIndex } from "@/lib/players";
 import { normalizeName } from "@/lib/name-match";
 import { RoomCard, RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
 import { getNFLState } from "@/lib/sleeper";
-import { formatStat, loadSeasonStats, offeredMetrics, passesStatFilter, SeasonStats, StatFilter, StatMetric } from "@/lib/season-stats";
+import { formatStat, loadSeasonStats, offeredMetrics, SeasonStats, StatMetric } from "@/lib/season-stats";
 import { MonitorPlayer, Reason } from "@/lib/trade-monitor";
 import { useProMember } from "@/lib/billing";
-import { Select } from "@/components/ui/Dropdown";
+import { FloorColumn, FloorFilterOn, FloorRange, ValuesFloor } from "./ValuesFloor";
 
 const snapshot = rawSnapshot as unknown as PlayerValuesSnapshot;
 
@@ -54,114 +52,19 @@ const MOST_CARDS = 300;
 
 const ALL_PLAYERS = "all";
 
-/** A pair of toggles, named. */
-function ToggleGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="flex items-center gap-1">
-      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</span>
-      {children}
-    </div>
-  );
-}
+/** Where the horizon drops to for the floor's search and filters (its share of the room's height): from tablet width up, and on a phone. */
+const WIDE_FLOOR_SHARE = 0.64;
+const PHONE_FLOOR_SHARE = 0.6;
 
-
-const FIELD = "min-w-0 border-b border-border bg-transparent py-1 text-xs text-ink-primary outline-none focus:border-ink-primary";
-
-/**
- * Finding players by their season so far: what to sort them by (their value, or any stat), and any number of filters
- * on stats — each a stat, at least or at most, and a number — offered grouped (fantasy, usage, rushing, receiving,
- * passing). Only the stats there's anything for are offered.
- */
-function StatFilters({
-  metrics,
-  stats,
-  sortBy,
-  onSort,
-  filters,
-  onFilters,
-}: {
-  metrics: StatMetric[];
-  stats: SeasonStats | null | undefined;
-  sortBy: string | null;
-  onSort: (id: string | null) => void;
-  filters: StatFilter[];
-  onFilters: (next: StatFilter[]) => void;
-}) {
-  const groups = [...new Set(metrics.map((m) => m.group))];
-  const options = groups.flatMap((g) => metrics.filter((m) => m.group === g).map((m) => ({ value: m.id, label: m.label, group: g })));
-  const change = (i: number, next: Partial<StatFilter>) => onFilters(filters.map((f, k) => (k === i ? { ...f, ...next } : f)));
-  return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle title="Stats" aside={stats?.throughWeek ? `${stats.season} · through week ${stats.throughWeek}` : null} />
-      {stats === undefined ? (
-        <p className="text-xs text-ink-muted">Loading stats…</p>
-      ) : stats === null || metrics.length === 0 ? (
-        <p className="text-xs text-ink-muted">This season&rsquo;s stats come in with the next stats update.</p>
-      ) : (
-        <>
-          <label className="flex items-center gap-2 text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted">
-            Sort by
-            <Select
-              aria-label="Sort by"
-              value={sortBy ?? ""}
-              onChange={(v) => onSort(v || null)}
-              options={[{ value: "", label: "Value" }, ...options]}
-              className={`${FIELD} flex-1 font-bold text-ink-primary`}
-            />
-          </label>
-          {filters.map((f, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem_auto] items-center gap-1.5">
-              <Select value={f.metric} onChange={(metric) => change(i, { metric })} options={options} aria-label="Stat" className={`${FIELD} font-bold`} />
-              <button
-                type="button"
-                onClick={() => change(i, { at: f.at === "least" ? "most" : "least" })}
-                aria-label={f.at === "least" ? "At least" : "At most"}
-                title={f.at === "least" ? "At least — tap for at most" : "At most — tap for at least"}
-                className="w-6 text-center text-sm font-bold text-ink-primary"
-              >
-                {f.at === "least" ? "≥" : "≤"}
-              </button>
-              <input
-                type="number"
-                inputMode="decimal"
-                step="any"
-                value={f.value ?? ""}
-                onChange={(e) => change(i, { value: e.target.value === "" ? null : Number(e.target.value) })}
-                placeholder="Any"
-                aria-label="Value"
-                className={`${FIELD} text-right tabular-nums`}
-              />
-              <button type="button" onClick={() => onFilters(filters.filter((_, k) => k !== i))} aria-label="Take this filter off" className="w-4 text-sm text-ink-muted hover:text-ink-primary">
-                ×
-              </button>
-            </div>
-          ))}
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => onFilters([...filters, { metric: sortBy ?? metrics[0].id, at: "least", value: null }])}
-              data-sound="toggleOn"
-              className="text-xs font-bold uppercase tracking-wide text-ink-secondary hover:text-ink-primary"
-            >
-              + Add a stat filter
-            </button>
-            {filters.length > 0 || sortBy ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onFilters([]);
-                  onSort(null);
-                }}
-                className="text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary"
-              >
-                Clear
-              </button>
-            ) : null}
-          </div>
-        </>
-      )}
-    </section>
-  );
+/** How a column's values sort in its list on the floor: positions in their order, numbers most first, else A to Z — blanks last. */
+function optionSort(key: string, numeric: boolean) {
+  return (a: string, b: string) => {
+    const [ae, be] = [a === BLANK || a === "–", b === BLANK || b === "–"];
+    if (ae || be) return ae === be ? a.localeCompare(b) : ae ? 1 : -1;
+    if (key === "pos") return positionSort(a, b);
+    if (numeric) return parseFloat(b.replace(/[^\d.-]/g, "")) - parseFloat(a.replace(/[^\d.-]/g, ""));
+    return a.localeCompare(b);
+  };
 }
 
 /** How many players each of a league's lists shows at most. */
@@ -250,12 +153,11 @@ function LeagueAssets({
 }
 
 /**
- * The values, in a room as the League Room is: the page itself never scrolls; its columns stand on the back wall,
- * each scrolling on its own and reflected in the floor in front of them. From laptop width up: All players and each
- * of your leagues on the left, as the League Room lists its leagues; in the middle, every player's card — or, for one
- * of your leagues, who to think about buying and selling there (see LeagueAssets); and on the right, what they're
- * filtered by — the search, the scoring, the positions, and any stats. On a phone, one column: the filters (folded
- * away till they're wanted) over the cards; All players and the leagues in the page header.
+ * The values, in a room as the League Room is: the page itself never scrolls; the players stand on the back wall in a
+ * table, its column titles at the top, scrolling on its own and reflected in the floor in front of it — or, for one of
+ * your leagues (All players and the leagues picked in the page header), who to think about buying and selling there
+ * (see LeagueAssets). And what they're searched and filtered by stands on the floor (see ValuesFloor): a column's
+ * title tapped picks it, its sorting and its values to show or hide out on the floor (tapped again, it sorts).
  */
 export default function ValuesPage() {
   const { config } = useConfig();
@@ -263,17 +165,18 @@ export default function ValuesPage() {
   const [listType, setListType] = useState<ListType>("dynasty");
   const [leagueFormat, setLeagueFormat] = useState<LeagueFormat>("superflex");
   const [tep, setTep] = useState<TEPremium>("standard");
-  const [deselectedPositions, setDeselectedPositions] = useState<Set<string>>(new Set());
+  // Each column's values hidden, and each number column's range (by the column's key: see columnFilter).
+  const [hidden, setHidden] = useState<Record<string, string[]>>({});
+  const [ranges, setRanges] = useState<Record<string, FloorRange>>({});
+  // The column picked in the table's head, its sorting and filtering out on the floor.
+  const [pickedColumn, setPickedColumn] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<string | null>(null);
   // The table sorted by one of the player's own columns (rank, position, name, team) — or, with none and no stat,
   // by value — and which way (a stat's, too).
   const [order, setOrder] = useState<{ key: string | null; asc: boolean }>({ key: null, asc: false });
-  const [statFilters, setStatFilters] = useState<StatFilter[]>([]);
   // The filters picked lit in the neon's colors, for a Commish Pro member (see useProMember); else the tag's.
   const lit = useProMember() ? "neon" : "primary";
-  // On a phone, the filters folded away till they're wanted.
-  const [filtersOpen, setFiltersOpen] = useState(false);
   // All players, or one of your leagues (by league id) — All players to start.
   const [pickedId, setPickedId] = useState<string>(ALL_PLAYERS);
   const marks = usePlayerMarks();
@@ -315,8 +218,9 @@ export default function ValuesPage() {
   const metrics = useMemo(() => (stats ? offeredMetrics(stats) : []), [stats]);
   const metricOf = (id: string) => metrics.find((m) => m.id === id);
   const sortMetric = sortBy ? (metricOf(sortBy) ?? null) : null;
-  // The stat each card shows: the one sorted by, else the first one filtered on.
-  const shownMetric = sortMetric ?? (statFilters[0] ? (metricOf(statFilters[0].metric) ?? null) : null);
+  // The stat a league's lists show: the one sorted by, else the first one kept to a range.
+  const rangedMetric = Object.keys(ranges).map(metricOf).find(Boolean) ?? null;
+  const shownMetric = sortMetric ?? rangedMetric;
   const totalsOf = (playerId: string | null) => (playerId ? stats?.byPlayer.get(playerId) : undefined);
   const statValue = (metric: StatMetric | null, playerId: string | null) => {
     const t = totalsOf(playerId);
@@ -326,26 +230,44 @@ export default function ValuesPage() {
     const v = statValue(shownMetric, playerId);
     return shownMetric && v !== null ? `${formatStat(shownMetric, v)} ${shownMetric.short}` : null;
   };
-  const passesStats = (playerId: string | null) =>
-    statFilters.every((f) => {
-      const metric = metricOf(f.metric);
-      return !metric || passesStatFilter(f, metric, totalsOf(playerId));
-    });
-
-  const rows = useMemo(() => {
+  // Whether a player's through a column's filter: his entry in it not hidden, and his number in its range.
+  // (`rangeOnly`: just its range — for its own list of values, which lists those it's hiding too.)
+  const passesColumn = (key: string, cell: FilterCell, rangeOnly = false) => {
+    const f = columnFilter(key, metrics);
+    if (!f) return true;
+    const off = hidden[key];
+    if (!rangeOnly && off?.length && f.entry && off.includes(f.entry(cell))) return false;
+    const r = ranges[key];
+    if (r && f.number && (r.min !== null || r.max !== null)) {
+      const v = f.number(cell);
+      if (v === null || (r.min !== null && v < r.min) || (r.max !== null && v > r.max)) return false;
+    }
+    return true;
+  };
+  const filterKeys = [...new Set([...Object.keys(hidden), ...Object.keys(ranges)])];
+  // Every player searched for, graded, and as each column's filter sees him.
+  const graded = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const listed = fullList
-      .filter((p) => !deselectedPositions.has(p.position))
+    return fullList
       .filter((p) => !q || p.name.toLowerCase().includes(q))
-      .filter((p) => passesStats(idOf(p)))
-      // Ranked by the grade's decimals too, so players tied on the whole grade keep KTC's order.
-      .map((player) => ({ player, grade: valueGrade(valueFor(player, leagueFormat, tep)) }))
-      .sort((a, b) => b.grade - a.grade)
-      .map((row, i) => ({ ...row, rank: i + 1 }));
-    return listed;
-    // (The stat helpers are the filters' and stats': listed below.)
+      .map((player) => {
+        const grade = valueGrade(valueFor(player, leagueFormat, tep));
+        return { player, grade, cell: { player, grade, totals: totalsOf(idOf(player)) } as FilterCell };
+      });
+    // (The stat helpers are the stats': listed above.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullList, deselectedPositions, query, leagueFormat, tep, idIndex, stats, statFilters]);
+  }, [fullList, query, leagueFormat, tep, idIndex, stats]);
+  const rows = useMemo(
+    () =>
+      graded
+        .filter((g) => filterKeys.every((k) => passesColumn(k, g.cell)))
+        // Ranked by the grade's decimals too, so players tied on the whole grade keep KTC's order.
+        .sort((a, b) => b.grade - a.grade)
+        .map((g, i) => ({ player: g.player, grade: g.grade, rank: i + 1 })),
+    // (The filters' helpers: listed above.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [graded, hidden, ranges, metrics]
+  );
 
   // Each player's rank at his position by value, as the cards are valued (for his player card).
   const positionRanks = useMemo(() => {
@@ -369,11 +291,14 @@ export default function ValuesPage() {
     setSortBy(metric ? key : null);
     setOrder({ key: metric || key === "value" ? null : key, asc });
   };
-  // Picked in the filters' "Sort by": that stat, most first.
-  const sortByStat = (id: string | null) => {
-    setSortBy(id);
-    setOrder({ key: null, asc: false });
+  // Sorted from the floor: the column, one way or the other.
+  const sortTo = (key: string, asc: boolean) => {
+    const metric = metrics.some((m) => m.id === key);
+    setSortBy(metric ? key : null);
+    setOrder({ key: metric || key === "value" ? null : key, asc });
   };
+  // A column's title tapped: picked — tapped again once it is, sorted.
+  const pickColumn = (key: string) => (key === pickedColumn ? sortTable(key) : setPickedColumn(key));
   const sorted = useMemo(() => {
     const list = [...rows];
     const dir = tableSort.asc ? 1 : -1;
@@ -444,99 +369,97 @@ export default function ValuesPage() {
     });
 
   const hasData = snapshot.updatedAt !== null;
-  const valuesLabel = `${listType === "dynasty" ? "Dynasty" : "Redraft"} · ${leagueFormat === "superflex" ? "Superflex" : "1QB"}${tep === "tep" ? " · TE+" : ""}`;
   const picked = myLeagues?.find((l) => l.leagueId === pickedId) ?? null;
-  const togglePosition = (pos: string) =>
-    setDeselectedPositions((prev) => {
-      const next = new Set(prev);
-      if (next.has(pos)) next.delete(pos);
-      else next.add(pos);
-      return next;
-    });
 
   // All players and each of your leagues, to pick from: from laptop width up, a dropdown at the top of the left column.
   const roomLeagues = [{ leagueId: ALL_PLAYERS, name: "All players", logo: null }, ...(myLeagues ?? []).map((l) => ({ leagueId: l.leagueId, name: l.leagueName, logo: l.logo }))];
 
-  // What the players are filtered by: the search, each pair of toggles under the name of what it sets (for every
-  // player's card: a league's lists are in its own values), the positions, and the stats.
-  const filters = (
-    <div className="flex flex-col gap-4">
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute left-0.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search a player…"
-          aria-label="Search a player"
-          className="w-full border-b border-border bg-transparent py-1.5 pl-6 pr-1 text-sm text-ink-primary outline-none transition-colors focus:border-ink-primary"
-        />
-      </div>
-      {picked ? null : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <ToggleGroup label="League">
-            <IconButton icon={<CrownIcon />} label="Dynasty" size="sm" variant={listType === "dynasty" ? lit : "default"} onClick={() => setListType("dynasty")} />
-            <IconButton icon={<CalendarIcon />} label="Fantasy (redraft)" size="sm" variant={listType === "fantasy" ? lit : "default"} onClick={() => setListType("fantasy")} />
-          </ToggleGroup>
-          <ToggleGroup label="QB">
-            <IconButton icon={<SuperflexIcon />} label="Superflex" size="sm" variant={leagueFormat === "superflex" ? lit : "default"} onClick={() => setLeagueFormat("superflex")} />
-            <IconButton icon={<OneQBIcon />} label="1QB" size="sm" variant={leagueFormat === "oneQB" ? lit : "default"} onClick={() => setLeagueFormat("oneQB")} />
-          </ToggleGroup>
-          <ToggleGroup label="TE">
-            <IconButton icon={<DotIcon />} label="Standard scoring" size="sm" variant={tep === "standard" ? lit : "default"} onClick={() => setTep("standard")} />
-            <IconButton icon={<PlusCircleIcon />} label="TE Premium" size="sm" variant={tep === "tep" ? lit : "default"} onClick={() => setTep("tep")} />
-          </ToggleGroup>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {availablePositions.map((pos) => {
-          const active = !deselectedPositions.has(pos);
-          return (
-            <button
-              key={pos}
-              type="button"
-              onClick={() => togglePosition(pos)}
-              aria-pressed={active}
-              className={`border px-3 py-1 text-xs font-medium transition-colors ${
-                active
-                  ? lit === "neon"
-                    ? "pro-plate border-transparent font-bold"
-                    : "border-[var(--map-tag)] bg-[var(--map-tag)] font-bold text-[var(--map-tag-ink)]"
-                  : "border-border text-ink-muted line-through hover:bg-page"
-              }`}
-            >
-              {pos}
-            </button>
-          );
-        })}
-        {deselectedPositions.size > 0 ? (
-          <button
-            type="button"
-            onClick={() => setDeselectedPositions(new Set())}
-            className="px-3 py-1 text-xs font-medium text-ink-muted underline-offset-2 hover:underline"
-          >
-            Reset
-          </button>
-        ) : null}
-      </div>
-      <StatFilters metrics={metrics} stats={stats} sortBy={sortBy} onSort={sortByStat} filters={statFilters} onFilters={setStatFilters} />
-    </div>
-  );
+  // A column's values hidden or shown again, every one shown, or every one listed hidden; its range set.
+  const toggleEntry = (key: string, value: string) =>
+    setHidden((prev) => {
+      const was = prev[key] ?? [];
+      const next = was.includes(value) ? was.filter((v) => v !== value) : [...was, value];
+      const { [key]: _gone, ...rest } = prev;
+      void _gone;
+      return next.length ? { ...rest, [key]: next } : rest;
+    });
+  const showAll = (key: string) =>
+    setHidden((prev) => {
+      const { [key]: _gone, ...rest } = prev;
+      void _gone;
+      return rest;
+    });
+  const setRange = (key: string, range: FloorRange) =>
+    setRanges((prev) => {
+      const { [key]: _gone, ...rest } = prev;
+      void _gone;
+      return range.min === null && range.max === null ? rest : { ...rest, [key]: range };
+    });
 
-  // A league's players through the same filters: the positions, the search and the stats.
+  // The column picked, as the floor lays it out: for a league's lists (no table, so no column), its positions.
+  const floorKey = picked ? "pos" : pickedColumn;
+  const floorFilter = floorKey ? columnFilter(floorKey, metrics) : null;
+  const floorColumn: FloorColumn | null =
+    floorKey && floorFilter
+      ? (() => {
+          // Its values: those of the players every other filter (and its own range) lets through, and any it's
+          // hiding, as a spreadsheet's filter lists them; a league's, every position there is.
+          const values = picked
+            ? availablePositions
+            : floorFilter.entry
+              ? [
+                  ...new Set([
+                    ...graded.filter((g) => filterKeys.every((k) => passesColumn(k, g.cell, k === floorKey))).map((g) => floorFilter.entry!(g.cell)),
+                    ...(hidden[floorKey] ?? []),
+                  ]),
+                ].sort(optionSort(floorKey, !!floorFilter.number))
+              : null;
+          const off = hidden[floorKey] ?? [];
+          const sortedHere = !picked && tableSort.key === floorKey ? (tableSort.asc ? "up" : "down") : null;
+          return {
+            key: floorKey,
+            // (On a phone, a stat by its short name.)
+            label: desktop ? floorFilter.label : (metricOf(floorKey)?.short ?? floorFilter.label),
+            up: floorFilter.up,
+            down: floorFilter.down,
+            sorted: sortedHere,
+            onSort: picked ? undefined : (up: boolean) => sortTo(floorKey, up),
+            options: values?.map((value) => ({ value, shown: !off.includes(value) })),
+            onToggle: (value: string) => toggleEntry(floorKey, value),
+            onAll: () => showAll(floorKey),
+            onNone: () => setHidden((prev) => ({ ...prev, [floorKey]: values ?? [] })),
+            range: floorFilter.number && !picked ? (ranges[floorKey] ?? { min: null, max: null }) : undefined,
+            onRange: floorFilter.number && !picked ? (range: FloorRange) => setRange(floorKey, range) : undefined,
+            percent: floorFilter.percent,
+          };
+        })()
+      : null;
+  // What's filtered on, each to take off from the floor.
+  const filtersOn: FloorFilterOn[] = [
+    ...Object.entries(hidden).map(([key, off]) => ({
+      key: `hide-${key}`,
+      label: `${columnFilter(key, metrics)?.label ?? key}: ${off.length} hidden`,
+      onClear: () => showAll(key),
+    })),
+    ...Object.entries(ranges).map(([key, r]) => {
+      const name = metricOf(key)?.short ?? columnFilter(key, metrics)?.label ?? key;
+      const range = r.min !== null && r.max !== null ? `${r.min}–${r.max}` : r.min !== null ? `≥ ${r.min}` : `≤ ${r.max}`;
+      return { key: `range-${key}`, label: `${name} ${range}`, onClear: () => setRange(key, { min: null, max: null }) };
+    }),
+  ];
+
+  // A league's players through the same filters: the search, the positions and the stats.
   const passesAsset = (p: MonitorPlayer) => {
     const q = query.trim().toLowerCase();
-    return !deselectedPositions.has(p.position) && (!q || p.name.toLowerCase().includes(q)) && passesStats(p.id);
+    if (q && !p.name.toLowerCase().includes(q)) return false;
+    const cell = { player: { name: p.name, position: p.position }, grade: 0, totals: totalsOf(p.id) } as unknown as FilterCell;
+    return filterKeys.filter((k) => k === "pos" || metricOf(k)).every((k) => passesColumn(k, cell));
   };
   // Every player as a row of the table (its head, with what they're valued as and how many, staying put over it —
   // see tableHead), or who to buy and sell in a league.
   const tableScroll = useTableScroll();
   const tableShown = !picked && hasData;
-  const tableHead = tableShown ? (
-    <div className="flex flex-col gap-1">
-      <SectionTitle title={sortMetric ? `${valuesLabel} · by ${sortMetric.label.toLowerCase()}` : valuesLabel} aside={<span className="tabular-nums">{rows.length}</span>} />
-      <ValueTableHead metrics={metrics} sort={tableSort} wide={desktop} onSort={sortTable} scroll={tableScroll.head} />
-    </div>
-  ) : null;
+  const tableHead = tableShown ? <ValueTableHead metrics={metrics} sort={tableSort} wide={desktop} picked={pickedColumn} onPick={pickColumn} scroll={tableScroll.head} /> : null;
   const main = picked ? (
     <LeagueAssets
       key={picked.leagueId}
@@ -559,57 +482,50 @@ export default function ValuesPage() {
         totalsOf={totalsOf}
         sort={tableSort}
         wide={desktop}
+        picked={pickedColumn}
         marks={marks}
         scroll={tableScroll.body}
       />
       {rows.length > MOST_CARDS ? <p className="mt-1 text-xs text-ink-muted">Top {MOST_CARDS} of {rows.length}</p> : null}
     </div>
   );
-  const filtering = deselectedPositions.size + statFilters.length + (query.trim() ? 1 : 0) + (sortMetric ? 1 : 0);
-  // On a phone, the filters folded away under this till they're wanted.
-  const filtersToggle = (
-    <button
-      type="button"
-      onClick={() => setFiltersOpen((o) => !o)}
-      aria-expanded={filtersOpen}
-      className="flex items-baseline justify-between border-b border-ink-primary/60 pb-1 text-xs font-bold uppercase tracking-wide text-ink-primary"
-    >
-      <span>Filters{filtering > 0 ? ` · ${filtering} on` : ""}</span>
-      <span className="text-ink-muted">{filtersOpen ? "Hide" : "Show"}</span>
-    </button>
-  );
-
   return (
     <>
-      <WallRoom title="Values" card={card} onCloseCard={() => setCard(null)}>
-        {desktop ? (
-          // The players across where the League Room's left and middle columns are, and what they're filtered by at
-          // the right — All players or one of your leagues picked in the header (see HeaderLeagueSwitcher).
-          <>
-            <RoomColumn label={picked ? `${picked.leagueName}: who to buy and sell` : "Players"} style={{ flex: "2.6 1 0%" }} stage head={tableHead}>
-              {main}
-            </RoomColumn>
-            <RoomColumn label="What the players are filtered by" style={{ flex: "1 1 0%" }}>
-              {filters}
-            </RoomColumn>
-          </>
-        ) : (
-          <RoomColumn
-            label="Values"
-            className="flex-1"
-            stage
-            // The filters (folded away till they're wanted) and the table's head staying put over the players.
-            head={
-              <div className="flex flex-col gap-3">
-                {filtersToggle}
-                {filtersOpen ? filters : null}
-                {tableHead}
-              </div>
+      <WallRoom
+        title="Values"
+        card={card}
+        onCloseCard={() => setCard(null)}
+        floorShare={desktop ? WIDE_FLOOR_SHARE : PHONE_FLOOR_SHARE}
+        floor={(room) => (
+          <ValuesFloor
+            room={room}
+            wide={desktop}
+            query={query}
+            onQuery={setQuery}
+            count={tableShown ? rows.length : null}
+            league={
+              picked
+                ? null
+                : {
+                    dynasty: listType === "dynasty",
+                    onDynasty: (on) => setListType(on ? "dynasty" : "fantasy"),
+                    superflex: leagueFormat === "superflex",
+                    onSuperflex: (on) => setLeagueFormat(on ? "superflex" : "oneQB"),
+                    tep: tep === "tep",
+                    onTep: (on) => setTep(on ? "tep" : "standard"),
+                    neon: lit === "neon",
+                  }
             }
-          >
-            {main}
-          </RoomColumn>
+            column={floorColumn}
+            onClose={picked ? undefined : () => setPickedColumn(null)}
+            filters={filtersOn}
+          />
         )}
+      >
+        {/* The players across the back wall, the table's column titles staying put at its top. */}
+        <RoomColumn label={picked ? `${picked.leagueName}: who to buy and sell` : "Players"} className="flex-1" stage head={tableHead}>
+          {main}
+        </RoomColumn>
       </WallRoom>
       {/* All players and each of your leagues switched in the page header, as the League Room's leagues are — from
           tablet width up in its middle, the week over by your record. */}

@@ -122,7 +122,7 @@ interface Column {
 // (The name's column wider from laptop width up, so names fit whole; on a phone, narrower.)
 const NAME_COL_VAR = "[--name-col:8.5rem] lg:[--name-col:11rem]";
 
-/** The player's own columns: his rank, his rank at his position, his face, his name, his team and his value. */
+/** The player's own columns: his rank, his rank at his position, his team, his face, his name and his value. */
 const PLAYER_COLUMNS: Column[] = [
   {
     key: "rank",
@@ -146,6 +146,15 @@ const PLAYER_COLUMNS: Column[] = [
         {row.positionRank ?? ""}
       </span>
     ),
+  },
+  {
+    key: "team",
+    label: "Tm",
+    title: "NFL team — sort by it",
+    width: "2.25rem",
+    sortKey: "team",
+    align: "left",
+    cell: ({ row }) => <span className="text-[0.625rem] text-ink-muted">{teamOf(row.player) ?? ""}</span>,
   },
   {
     key: "face",
@@ -174,15 +183,6 @@ const PLAYER_COLUMNS: Column[] = [
     ),
   },
   {
-    key: "team",
-    label: "Tm",
-    title: "NFL team — sort by it",
-    width: "2.25rem",
-    sortKey: "team",
-    align: "left",
-    cell: ({ row }) => <span className="text-[0.625rem] text-ink-muted">{teamOf(row.player) ?? ""}</span>,
-  },
-  {
     key: "value",
     label: "Value",
     title: "Value — sort by it",
@@ -207,7 +207,7 @@ function statColumns(metrics: StatMetric[]): Column[] {
           key: m.id,
           label: m.short,
           title: `${m.label}${positions ? ` (${positions.join(", ")})` : ""} — sort by it`,
-          width: `${Math.max(3, m.short.length * 0.45 + 1)}rem`,
+          width: `${Math.max(3, m.short.length * 0.55 + 1)}rem`,
           sortKey: m.id,
           align: "right",
           color: primary ? POSITION_TEXT_COLOR[primary] : undefined,
@@ -227,11 +227,11 @@ function statColumns(metrics: StatMetric[]): Column[] {
 
 /**
  * The table's columns, split: those held still at the left (from laptop width up, `wide`, the player — rank, position,
- * face, name, team — and his value; on a phone just his rank, position and face) and those scrolled across.
+ * team, face, name — and his value; on a phone just his rank, position, team and face) and those scrolled across.
  */
 function splitColumns(metrics: StatMetric[], wide: boolean): { pinned: Column[]; scrolled: Column[] } {
   const all = [...PLAYER_COLUMNS, ...statColumns(metrics)];
-  const held = wide ? 6 : 3;
+  const held = wide ? 6 : 4;
   return { pinned: all.slice(0, held), scrolled: all.slice(held) };
 }
 const template = (columns: Column[]) => columns.map((c) => c.width).join(" ");
@@ -243,28 +243,32 @@ interface TableProps {
   sort: TableSort;
   /** From laptop width up: the player's name and value held still with him (see splitColumns). */
   wide: boolean;
+  /** The column picked (its key), its options out on the floor — none, null. */
+  picked: string | null;
 }
 
 /**
- * The table's header: every column's name, tapped to sort by it (tapped again, the other way) — the one sorted by lit,
- * with its arrow. A stat for one position alone named in that position's color. The scrolled columns' names move
- * across with the rows' (see useTableScroll), their scrollbar under them.
+ * The table's header: every column's name, tapped to pick it (its sorting and filtering out on the floor — see
+ * ValuesFloor), tapped again once it's picked to sort by it (and again, the other way) — the one picked boxed, the one
+ * sorted by underlined, with its arrow. A stat for one position alone named in that position's color. The scrolled
+ * columns' names move across with the rows' (see useTableScroll), their scrollbar under them.
  */
-export function ValueTableHead({ metrics, sort, wide, onSort, scroll }: TableProps & { onSort: (key: string) => void; scroll: (el: HTMLDivElement | null) => void }) {
+export function ValueTableHead({ metrics, sort, wide, picked, onPick, scroll }: TableProps & { onPick: (key: string) => void; scroll: (el: HTMLDivElement | null) => void }) {
   const { pinned, scrolled } = splitColumns(metrics, wide);
   const head = (c: Column) => {
     if (!c.sortKey) return <span key={c.key} />;
     const on = sort.key === c.sortKey;
+    const chosen = picked === c.sortKey;
     return (
       <button
         key={c.key}
         type="button"
-        onClick={() => onSort(c.sortKey!)}
-        title={c.title}
-        aria-pressed={on}
-        className={`flex truncate px-1 py-1 text-[0.5625rem] font-bold uppercase tracking-wide transition-colors ${ALIGN[c.align ?? "right"]} ${
-          on ? "text-ink-primary underline decoration-2 underline-offset-4" : `${c.color ?? "text-ink-muted"} hover:text-ink-primary`
-        }`}
+        onClick={() => onPick(c.sortKey!)}
+        title={chosen ? c.title : c.title.replace(/ — sort by it$/, " — pick it to sort and filter")}
+        aria-pressed={chosen}
+        className={`flex truncate px-1 py-1 text-[0.6875rem] font-extrabold uppercase tracking-wide transition-colors ${ALIGN[c.align ?? "right"]} ${
+          chosen ? "bg-ink-primary/10 outline outline-1 -outline-offset-1 outline-ink-primary" : ""
+        } ${on ? "text-ink-primary underline decoration-2 underline-offset-4" : `${c.color ?? "text-ink-secondary"} hover:text-ink-primary`}`}
       >
         {c.label}
         {on ? (sort.asc ? " ▴" : " ▾") : ""}
@@ -298,6 +302,7 @@ export function ValueTableBody({
   totalsOf,
   sort,
   wide,
+  picked,
   marks,
   scroll,
 }: TableProps & {
@@ -320,7 +325,7 @@ export function ValueTableBody({
   const line = (c: Cell, columns: Column[], tabbed: boolean) => {
     const className = "grid h-8 w-full items-center border-b border-border text-left";
     const shown = columns.map((col) => (
-      <span key={col.key} className={`flex min-w-0 items-center px-1 ${ALIGN[col.align ?? "right"]}`}>
+      <span key={col.key} className={`flex h-full min-w-0 items-center px-1 ${ALIGN[col.align ?? "right"]} ${col.sortKey && col.sortKey === picked ? "bg-ink-primary/[0.06]" : ""}`}>
         {col.cell(c, col.sortKey === sort.key)}
       </span>
     ));
@@ -357,4 +362,51 @@ export function ValueTableBody({
       </div>
     </div>
   );
+}
+
+/** What a player in the table is, to filter him by a column (see columnFilter). */
+export interface FilterCell {
+  player: PlayerValue;
+  grade: number;
+  totals: SeasonTotals | undefined;
+}
+
+/** What's left in a column's cell when there's nothing in it (as a spreadsheet's filter names an empty cell). */
+export const BLANK = "(Blanks)";
+
+/**
+ * How a column (by its key: see TableSort) is sorted and filtered, picked: its name; the words for its two orders
+ * (`up` first: names A to Z, a number low to high); each player's entry in it, as its list of values to show or hide
+ * names it (`entry` — none for the rank, which is counted among those shown); and, for a number, the number a range
+ * filters him by. Null for no such column.
+ */
+export function columnFilter(
+  key: string,
+  metrics: StatMetric[]
+): { label: string; up: string; down: string; entry?: (c: FilterCell) => string; number?: (c: FilterCell) => number | null; percent?: boolean } | null {
+  if (key === "rank") return { label: "Rank", up: "1 → last", down: "Last → 1" };
+  if (key === "pos") return { label: "Position", up: "QB → TE", down: "TE → QB", entry: (c) => c.player.position };
+  if (key === "team") return { label: "NFL team", up: "A → Z", down: "Z → A", entry: (c) => teamOf(c.player) ?? "FA" };
+  if (key === "name") return { label: "Player", up: "A → Z", down: "Z → A", entry: (c) => c.player.name };
+  if (key === "value")
+    return { label: "Value", up: "Low → high", down: "High → low", entry: (c) => String(shownGrade(c.grade)), number: (c) => shownGrade(c.grade) };
+  const m = metrics.find((x) => x.id === key);
+  if (!m) return null;
+  const of = (c: FilterCell) => (statAppliesTo(m.id, c.player.position) && c.totals ? m.of(c.totals) : null);
+  return {
+    label: m.label,
+    up: "Low → high",
+    down: "High → low",
+    entry: (c) => {
+      if (!statAppliesTo(m.id, c.player.position)) return BLANK;
+      const v = of(c);
+      return v === null ? "–" : formatStat(m, v);
+    },
+    // (A percentage as it reads: 67, not 0.67.)
+    number: (c) => {
+      const v = of(c);
+      return v === null ? null : m.format === "percent" ? v * 100 : v;
+    },
+    percent: m.format === "percent",
+  };
 }
