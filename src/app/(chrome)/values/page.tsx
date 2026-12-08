@@ -8,10 +8,11 @@ import { AssetRow } from "@/components/AssetRow";
 import { useConfig } from "@/hooks/useConfig";
 import { useMyLeagues } from "@/hooks/useMyLeagues";
 import { usePlayerMarks } from "@/hooks/usePlayerMarks";
+import { useValuesView, valuesViewSetter } from "@/hooks/useValuesView";
 import { useTradeMonitor } from "@/hooks/useTradeMonitor";
 import { PlayerMark, visibleLeagues } from "@/lib/localStore";
 import rawSnapshot from "@/data/player-values.json";
-import { LeagueFormat, PlayerValue, PlayerValuesSnapshot, TEPremium, valueFor, valueGrade } from "@/lib/player-values";
+import { PlayerValue, PlayerValuesSnapshot, valueFor, valueGrade } from "@/lib/player-values";
 import { teamOf } from "@/components/PlayerCard";
 import { BLANK, columnFilter, FilterCell, sortsUp, statAppliesTo, TableSort, useTableScroll, ValueTableBody, ValueTableHead } from "@/components/ValueRows";
 import { loadPlayerIdIndex } from "@/lib/players";
@@ -24,8 +25,6 @@ import { useProMember } from "@/lib/billing";
 import { FloorColumn, FloorFilterOn, FloorRange, ValuesFloor } from "./ValuesFloor";
 
 const snapshot = rawSnapshot as unknown as PlayerValuesSnapshot;
-
-type ListType = "dynasty" | "fantasy";
 
 // QB/RB/WR/TE first (KTC's own order), then whatever else shows up
 // (rookie picks in dynasty; kickers/DST in fantasy) alphabetically.
@@ -162,23 +161,30 @@ function LeagueAssets({
 export default function ValuesPage() {
   const { config } = useConfig();
   const desktop = useWideRoom();
-  const [listType, setListType] = useState<ListType>("dynasty");
-  const [leagueFormat, setLeagueFormat] = useState<LeagueFormat>("superflex");
-  const [tep, setTep] = useState<TEPremium>("standard");
-  // Each column's values hidden, and each number column's range (by the column's key: see columnFilter).
-  const [hidden, setHidden] = useState<Record<string, string[]>>({});
-  const [ranges, setRanges] = useState<Record<string, FloorRange>>({});
+  // How the page was left, kept as it's changed and synced with the account, signed in (see ValuesView): the scoring;
+  // each column's values hidden, and each number column's range (by the column's key: see columnFilter); what's
+  // searched for; the table sorted by a stat, or by one of the player's own columns (rank, position, name, team) —
+  // or, with neither, by value — and which way; and every player, or one of your leagues (by league id).
+  const { listType, leagueFormat, tep, hidden, ranges, query, sortBy, order, pickedId } = useValuesView();
+  const [setListType, setLeagueFormat, setTep, setHidden, setRanges, setQuery, setSortBy, setOrder, setPickedId] = useMemo(
+    () =>
+      [
+        valuesViewSetter("listType"),
+        valuesViewSetter("leagueFormat"),
+        valuesViewSetter("tep"),
+        valuesViewSetter("hidden"),
+        valuesViewSetter("ranges"),
+        valuesViewSetter("query"),
+        valuesViewSetter("sortBy"),
+        valuesViewSetter("order"),
+        valuesViewSetter("pickedId"),
+      ] as const,
+    []
+  );
   // The column picked in the table's head, its sorting and filtering out on the floor.
   const [pickedColumn, setPickedColumn] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [sortBy, setSortBy] = useState<string | null>(null);
-  // The table sorted by one of the player's own columns (rank, position, name, team) — or, with none and no stat,
-  // by value — and which way (a stat's, too).
-  const [order, setOrder] = useState<{ key: string | null; asc: boolean }>({ key: null, asc: false });
   // The filters picked lit in the neon's colors, for a Commish Pro member (see useProMember); else the tag's.
   const lit = useProMember() ? "neon" : "primary";
-  // All players, or one of your leagues (by league id) — All players to start.
-  const [pickedId, setPickedId] = useState<string>(ALL_PLAYERS);
   const marks = usePlayerMarks();
 
   const leagueIds = useMemo(() => visibleLeagues(config.leagues).map((l) => l.leagueId), [config.leagues]);

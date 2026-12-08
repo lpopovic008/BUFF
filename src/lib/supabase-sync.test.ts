@@ -51,3 +51,11 @@ test("a device's first sync takes this device's Sleeper username when the accoun
   assert.deepEqual(config.leagues.map((l) => l.leagueId), ["x"]);
   assert.deepEqual(merged.playerMarks, { p2: "down", p1: "up" });
 });
+
+test("a device's first sync keeps the account's Values page filters, or this device's where the account has none", () => {
+  const config = { sleeperUsername: null, sleeperUserId: null, leagues: [] };
+  const mine = { listType: "fantasy", hidden: { pos: ["RB"] } };
+  const theirs = { listType: "dynasty", ranges: { ppg: { min: 15, max: null } } };
+  assert.deepEqual(mergeFirstSync({ config, valuesView: theirs }, { config, valuesView: mine }).valuesView, theirs);
+  assert.deepEqual(mergeFirstSync({ config }, { config, valuesView: mine }).valuesView, mine);
+});

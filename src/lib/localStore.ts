@@ -17,6 +17,7 @@ const DRAFT_TARGETS_KEY = "commish:draft-targets";
 const PAYOUT_PLANS_KEY = "commish:payout-plans";
 const RECAP_LAYOUTS_KEY = "commish:recap-layouts";
 const PLAYER_MARKS_KEY = "commish:player-marks";
+const VALUES_VIEW_KEY = "commish:values-view";
 
 export interface TrackedLeague {
   /** Sleeper's id for it, or for a league on another site, one saying which site, season and league (see sites/ids). */
@@ -616,6 +617,55 @@ export function savePlayerMarks(marks: Record<string, PlayerMark>): void {
   notifyLocalWrite();
 }
 
+/**
+ * How the Values page was left: the scoring its values are for, each column's values hidden and each number column's
+ * range (by the column's key), what the table's sorted by and which way, what's searched for, and whether it's every
+ * player or one of your leagues (its id; "all", every player). Kept as it's changed, and synced with the rest, signed
+ * in — so filters worked out once are there the next time, on any device.
+ */
+export interface ValuesView {
+  listType: "dynasty" | "fantasy";
+  leagueFormat: "superflex" | "oneQB";
+  tep: "standard" | "tep";
+  hidden: Record<string, string[]>;
+  ranges: Record<string, { min: number | null; max: number | null }>;
+  /** A stat sorted by (its id), or none. */
+  sortBy: string | null;
+  /** One of the player's own columns sorted by (none: by value, or the stat), and which way. */
+  order: { key: string | null; asc: boolean };
+  query: string;
+  pickedId: string;
+}
+
+export const DEFAULT_VALUES_VIEW: ValuesView = {
+  listType: "dynasty",
+  leagueFormat: "superflex",
+  tep: "standard",
+  hidden: {},
+  ranges: {},
+  sortBy: null,
+  order: { key: null, asc: false },
+  query: "",
+  pickedId: "all",
+};
+
+export function getValuesView(): ValuesView {
+  if (!isBrowser()) return DEFAULT_VALUES_VIEW;
+  try {
+    const raw = window.localStorage.getItem(VALUES_VIEW_KEY);
+    // (Anything missing from an older one, as it starts.)
+    return raw ? { ...DEFAULT_VALUES_VIEW, ...(JSON.parse(raw) as Partial<ValuesView>) } : DEFAULT_VALUES_VIEW;
+  } catch {
+    return DEFAULT_VALUES_VIEW;
+  }
+}
+
+export function saveValuesView(view: ValuesView): void {
+  if (!isBrowser()) return;
+  window.localStorage.setItem(VALUES_VIEW_KEY, JSON.stringify(view));
+  notifyLocalWrite();
+}
+
 /** Exports everything as a JSON blob the user can save as a manual backup or move to another browser. */
 export function exportAllData(): string {
   return JSON.stringify(
@@ -627,6 +677,7 @@ export function exportAllData(): string {
       payoutPlans: readPayoutPlans(),
       recapLayouts: readRecapLayouts(),
       playerMarks: getPlayerMarks(),
+      valuesView: getValuesView(),
     },
     null,
     2
@@ -642,6 +693,7 @@ export function importAllData(json: string): void {
     payoutPlans?: Record<string, PayoutPlan>;
     recapLayouts?: Record<string, string[]>;
     playerMarks?: Record<string, PlayerMark>;
+    valuesView?: ValuesView;
   };
   if (parsed.config) saveConfig(parsed.config);
   if (parsed.recaps) writeRecaps(parsed.recaps);
@@ -650,4 +702,5 @@ export function importAllData(json: string): void {
   if (parsed.payoutPlans) writePayoutPlans(parsed.payoutPlans);
   if (parsed.recapLayouts) writeRecapLayouts(parsed.recapLayouts);
   if (parsed.playerMarks) savePlayerMarks(parsed.playerMarks);
+  if (parsed.valuesView) saveValuesView({ ...DEFAULT_VALUES_VIEW, ...parsed.valuesView });
 }
