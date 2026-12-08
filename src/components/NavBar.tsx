@@ -11,6 +11,7 @@ import { WeekPicker, weekLabel } from "@/components/WeekPicker";
 import { setHeaderCenterSlot, setHeaderSlot, takeBackStep, useHeaderBare, useHeaderCenterTaken } from "@/lib/header-slot";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
 import { litPlate, useProMember } from "@/lib/billing";
+import { usePageViews } from "@/lib/page-views";
 
 /**
  * The app's walkie-talkie on its own, no tile — in outline, in the text's color: antennas, push-to-talk button, a
@@ -75,6 +76,9 @@ export function NavBar() {
   // logo itself home, filled in while you're there.
   const pathname = usePathname();
   const [profile, ...tabs] = appPages(pathname);
+  // The page's own views, if it has any (the League's): named under its title.
+  const pageViews = usePageViews();
+  const viewsHere = !!pageViews && tabs.some((t) => t.active && t.href === pageViews.parent);
   const home = pathname === "/";
   // A page that's taken the header over (see header-slot.ts).
   const bare = useHeaderBare();
@@ -172,18 +176,48 @@ export function NavBar() {
             ) : null}
             <Logo className="block h-7 [grid-area:1/1] sm:h-9" filled={home} neon={member} />
           </Link>
-          <nav aria-label="Pages" className="flex items-center gap-1 max-md:hidden lg:gap-2">
+          {/* (On a page with views of its own — the League's — the titles up a little, its views named in a row under
+              its title, branching from it: see PageViews. The header no taller for them.) */}
+          <nav
+            aria-label="Pages"
+            className={`flex items-center gap-1 transition-transform duration-300 ease-out max-md:hidden lg:gap-2 ${viewsHere ? "-translate-y-2" : ""}`}
+          >
             {tabs.map((tab) => (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                aria-current={tab.active ? "page" : undefined}
-                className={`px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide transition-colors lg:text-sm ${
-                  tab.active ? litPlate(member) : "text-ink-secondary hover:text-ink-primary"
-                }`}
-              >
-                {tab.label}
-              </Link>
+              <span key={tab.href} className="relative">
+                <Link
+                  href={tab.href}
+                  aria-current={tab.active ? "page" : undefined}
+                  className={`block px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide transition-colors lg:text-sm ${
+                    tab.active ? litPlate(member) : "text-ink-secondary hover:text-ink-primary"
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+                {tab.active && viewsHere && pageViews ? (
+                  <span
+                    role="group"
+                    aria-label={`${tab.label}: views`}
+                    className="absolute left-1.5 top-full mt-1 flex animate-[fade-in_0.3s_ease-out] items-center gap-2.5 whitespace-nowrap border-l border-ink-primary/40 pl-2 lg:gap-3"
+                  >
+                    {pageViews.views.map((v) => {
+                      const up = pageViews.active === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          aria-current={up ? "page" : undefined}
+                          onClick={() => pageViews.pick(v.id)}
+                          className={`text-[0.5625rem] font-bold uppercase leading-none tracking-wide transition-colors lg:text-[0.625rem] ${
+                            up ? `${member ? "pro-ink" : "text-ink-primary"} underline decoration-2 underline-offset-[3px]` : "text-ink-muted hover:text-ink-primary"
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      );
+                    })}
+                  </span>
+                ) : null}
+              </span>
             ))}
           </nav>
         </div>

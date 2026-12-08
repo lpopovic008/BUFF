@@ -228,6 +228,19 @@ body {
   color: white;
 }
 
+/* A page's views growing out of its icon in the phone's tab bar (see TabBar): the pill widening from the page's own
+   button, each view's icon coming out of it. */
+@keyframes tab-group {
+  from {
+    flex-grow: 1;
+  }
+}
+@keyframes tab-sprout {
+  from {
+    opacity: 0;
+    transform: translateX(-70%) scale(0.4);
+  }
+}
 @keyframes fade-in {
   from {
     opacity: 0;

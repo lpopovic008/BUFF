@@ -16,6 +16,8 @@ import { BriefMatchups, CareerStageContext, CarriedCard, MatchupList, MatchupPro
 import { RoomBench, RoomGraph, STAGE_MS, StagePlaces, useStageShown, wallZoom } from "@/components/LeagueRoomStages";
 import { LeagueHistory } from "@/components/LeagueHistory";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
+import { BenchIcon, DocumentIcon, HistoryIcon, LeagueRoomIcon, PayoutIcon, ScoreGraphIcon } from "@/components/ui/Icon";
+import { PageView, usePublishPageViews } from "@/lib/page-views";
 import { CloseButton, FLOOR_ACTIONS, FloorAction, FloorArrows, floorButtonRow, FloorPager } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
@@ -469,6 +471,8 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
     [lineupBox]
   );
   const toPage = useCallback((next: number) => (next === 0 ? close() : pick(FLOOR_ACTIONS[next - 1].id)), [close, pick]);
+  // Its views, for the tab bar to show flowing out of the League's own icon (see TabBar).
+  usePublishPageViews("/league", PHONE_PAGE_VIEWS, action ?? "lineups", (id) => (id === "lineups" ? close() : pick(id as FloorAction)));
   // A player's card keeps the horizon where it is: his charts on the wall, who he is on the floor in front.
   useShareFor(onShare, lineupShare, (action !== null && !writeups) || floorAway);
   const stagePlaces: StagePlaces | null = room
@@ -749,6 +753,26 @@ function WallWeek({ box }: { box: (el: HTMLDivElement | null) => void }) {
 const DESK_VIEWS: FloorAction[] = ["writeups", "graph", "payouts", "history"];
 const DESK_VIEW_LABELS = ["Lineups", "Write-ups", "Score graph", "Payouts", "History"];
 
+/** Each view's icon (the lineups' the League's own, see TabBar), for the app's navigation to show them by. */
+const VIEW_ICON: Record<FloorAction | "lineups", PageView["icon"]> = {
+  lineups: LeagueRoomIcon,
+  bench: BenchIcon,
+  writeups: DocumentIcon,
+  graph: ScoreGraphIcon,
+  payouts: PayoutIcon,
+  history: HistoryIcon,
+};
+/** The League Room's views on a phone, in the order they're swiped through: the lineups, then each of its buttons'. */
+const PHONE_PAGE_VIEWS: PageView[] = [
+  { id: "lineups", label: "Lineups", icon: VIEW_ICON.lineups },
+  ...FLOOR_ACTIONS.map((a) => ({ id: a.id, label: a.label, icon: VIEW_ICON[a.id] })),
+];
+/** From tablet width up: the lineups, then each of DESK_VIEWS. */
+const DESK_PAGE_VIEWS: PageView[] = [
+  { id: "lineups", label: DESK_VIEW_LABELS[0], icon: VIEW_ICON.lineups },
+  ...DESK_VIEWS.map((id, i) => ({ id, label: DESK_VIEW_LABELS[i + 1], icon: VIEW_ICON[id] })),
+];
+
 function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, room, floorAway, onFloorAway, onShare, share = HORIZON_SHARE }: RoomProps) {
   // The bench in the right-hand column beside the lineups whenever none of the room's other views is up (there's no
   // button for it: it's simply there, see DESK_VIEWS).
@@ -901,6 +925,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
     if (next === 0) close();
     else pick(DESK_VIEWS[next - 1]);
   };
+  // Its views, for the header to name under the League's title (see NavBar).
+  usePublishPageViews("/league", DESK_PAGE_VIEWS, DESK_PAGE_VIEWS[view].id, (id) => toView(Math.max(0, DESK_PAGE_VIEWS.findIndex((v) => v.id === id))));
   const matchups = () =>
     shownGame
       ? providers(

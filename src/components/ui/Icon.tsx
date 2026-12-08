@@ -380,3 +380,70 @@ export function SwapIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** A bench: its seat, its back, its legs — the players sitting out. */
+export function BenchIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3 10.5h14" />
+      <path d="M4 6.5h12" />
+      <path d="M5 6.5v4M15 6.5v4" />
+      <path d="M4.5 10.5 3.5 15M15.5 10.5l1 4.5" />
+    </svg>
+  );
+}
+
+/** A score graph: two lines climbing over the week, against its axes. */
+export function ScoreGraphIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3 3v14h14" />
+      <path d="M5.5 13.5 9 9.5l2.5 2 4.5-5.5" />
+      <path d="M5.5 15.5 9.5 13l2.5.8L16 11" strokeOpacity={0.55} />
+    </svg>
+  );
+}
+
+/** A payout: a dollar sign in a coin. */
+export function PayoutIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="10" cy="10" r="7.25" />
+      <path d="M12.3 7.6c-.4-.8-1.3-1.3-2.3-1.3-1.3 0-2.3.7-2.3 1.8 0 2.3 4.7 1.2 4.7 3.6 0 1.1-1 1.9-2.4 1.9-1.1 0-2-.5-2.4-1.4" />
+      <path d="M10 5v1.3M10 13.6V15" />
+    </svg>
+  );
+}
+
+/** A league's history: a clock with its hand wound back. */
+export function HistoryIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3.5 10a6.5 6.5 0 1 0 1.9-4.6" />
+      <path d="M3.2 3.4v3.4h3.4" />
+      <path d="M10 6.5V10l2.5 1.6" />
+    </svg>
+  );
+}
+
+/** A calculator: its screen over its keys. */
+export function CalculatorIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4.5" y="2.5" width="11" height="15" rx="1.5" />
+      <path d="M7 5.5h6" />
+      <path d="M7.5 9.5h.01M10 9.5h.01M12.5 9.5h.01M7.5 12h.01M10 12h.01M12.5 12h.01M7.5 14.5h.01M10 14.5h.01M12.5 14.5h.01" strokeWidth={2.2} />
+    </svg>
+  );
+}
+
+/** Standings: a podium, first in the middle, second and third either side. */
+export function StandingsIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M7.5 17V7.5h5V17" />
+      <path d="M2.5 17v-6h5M12.5 17v-4h5v4" />
+      <path d="M2 17h16" />
+    </svg>
+  );
+}

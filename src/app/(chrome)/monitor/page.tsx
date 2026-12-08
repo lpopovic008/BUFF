@@ -1,5 +1,7 @@
 "use client";
 
+import { CalculatorIcon, StandingsIcon, SwapIcon } from "@/components/ui/Icon";
+import { PageView, usePublishPageViews } from "@/lib/page-views";
 import { useEffect, useMemo, useState } from "react";
 import { HeaderLeagueSwitcher } from "@/components/LeagueSwitcher";
 import { TradeAnalyzer } from "@/components/TradeAnalyzer";
@@ -152,10 +154,10 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 /** On a phone, what the one column shows: the league's trades, the calculator, or where the league stands. */
 type PhoneView = "trades" | "calc" | "standings";
-const PHONE_VIEWS: { id: PhoneView; label: string }[] = [
-  { id: "trades", label: "Trades" },
-  { id: "calc", label: "Calculator" },
-  { id: "standings", label: "Standings" },
+const PHONE_VIEWS: { id: PhoneView; label: string; icon: PageView["icon"] }[] = [
+  { id: "trades", label: "Trades", icon: SwapIcon },
+  { id: "calc", label: "Calculator", icon: CalculatorIcon },
+  { id: "standings", label: "Standings", icon: StandingsIcon },
 ];
 
 /**
@@ -248,6 +250,8 @@ function LeagueMonitor({
 }) {
   const monitor = useTradeMonitor(leagueId, myUserId);
   const [view, setView] = useState<PhoneView>("trades");
+  // On a phone, its views, for the tab bar to show flowing out of the Trades' own icon (see TabBar).
+  usePublishPageViews("/monitor", wide ? null : PHONE_VIEWS, view, (id) => setView(id as PhoneView));
   const open = (p: MonitorPlayer) =>
     monitor &&
     onOpen({
