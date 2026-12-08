@@ -558,14 +558,14 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
               data-floor-ui
               className={`fixed z-[4] transition-opacity duration-300 ${action === null && !cardUp && !floorAway ? "" : "pointer-events-none opacity-0"}`}
               inert={action !== null || cardUp || floorAway}
-              style={{ top: room.height * lineupShare + 4, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
+              style={{ top: room.height * lineupShare + 4, height: Math.max(0, room.height - tabBar - 4 - room.height * lineupShare - 4), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
             >
               <FloorRace
                 runners={race.runners}
                 label="Every team's score this week"
                 room={room}
                 share={lineupShare}
-                box={{ left: PANEL_GAP_PX, top: room.height * lineupShare + 4, width: room.width - 2 * PANEL_GAP_PX, height: Math.max(0, room.height - tabBar - 16 - room.height * lineupShare - 4) }}
+                box={{ left: PANEL_GAP_PX, top: room.height * lineupShare + 4, width: room.width - 2 * PANEL_GAP_PX, height: Math.max(0, room.height - tabBar - 4 - room.height * lineupShare - 4) }}
                 onPick={() => {}}
               />
             </div>

@@ -19,11 +19,8 @@ export interface FloorRunner {
   mine?: boolean;
 }
 
-/**
- * The score the front of the floor stands for, unless a team's past it (then that team's score): a big week's, so a
- * team's way down the floor reads as how big its week is, not just how it stands against the others.
- */
-const FULL_RACE_POINTS = 150;
+/** The least the front of the floor stands for (points): so the race starts out across the floor, before anyone's scored. */
+const LEAST_RACE_POINTS = 1;
 /** How long a logo takes to move up to a new score (ms) — and, coming in, to run from the back up to its score. */
 const MOVE_MS = 900;
 /** How strongly a line's still-to-come part is drawn, on toward its projected total ahead of its logo. */
@@ -96,7 +93,9 @@ function useFloorColor(): string {
  * line's end. Lanes by projected total (its score, till the projections are in): the most in the middle, the next
  * just right of it, the next just left, and so on out to the sides — laid on the floor in its perspective, closing in
  * toward the back, a logo smaller the further back it is. Each is a button (the arrow keys move along
- * them). `box` is where it's drawn on the screen, in a room `room` big whose horizon is `share` of the way down.
+ * them). The front of the floor — the box's bottom — stands for the most any team's projected (or has scored past
+ * it), so the leader's line runs the floor's whole depth and the others as far as theirs go against it. `box` is
+ * where it's drawn on the screen, in a room `room` big whose horizon is `share` of the way down.
  */
 export function FloorRace({
   runners,
@@ -123,7 +122,8 @@ export function FloorRace({
   const n = Math.max(1, runners.length);
   // The lanes' spread at the front of the floor, and each logo there as big as its lane allows.
   const rFront = Math.max(7, Math.min(20, (box.width / n) * 0.42));
-  const yFront = box.top + box.height - rFront - 4;
+  // The front: the box's bottom (a logo there kept whole above it, see below).
+  const yFront = box.top + box.height;
   const dFront = floorDepth(yFront, H, share);
   const sF = floorScale(dFront);
   // The back of the floor: the horizon, where it meets the back wall.
@@ -132,7 +132,7 @@ export function FloorRace({
   const across = (box.left + box.width / 2 - W / 2) / sF;
   const span = (box.width - 2 * rFront) / sF;
   const lane = span / n;
-  const full = Math.max(FULL_RACE_POINTS, ...runners.map((r) => Math.max(r.points, r.projected ?? 0)));
+  const full = Math.max(LEAST_RACE_POINTS, ...runners.map((r) => Math.max(r.points, r.projected ?? 0)));
   // A floor point on the screen, in the box.
   const at = (a: number, d: number): [number, number] => {
     const [x, y] = floorPoint(a, d, W, H, share);
@@ -157,8 +157,10 @@ export function FloorRace({
     const d = depth(p);
     // Where its projected total would have it (never short of where it's got to).
     const dEnd = depth(Math.max(p, shownProjected.get(runner.key) ?? 0));
-    const [cx, cy] = at(a, d);
+    const [cx, y] = at(a, d);
     const r = Math.max(4, (rFront * floorScale(d)) / sF);
+    // (Its logo whole above the floor's front, however near it.)
+    const cy = Math.min(y, box.height - r - 2);
     // Its line as wide as its logo wherever it is on it (the logo's size there, in floor px) — wider toward you, as
     // anything on the floor is, narrowing to the horizon.
     const w = rFront / sF;
