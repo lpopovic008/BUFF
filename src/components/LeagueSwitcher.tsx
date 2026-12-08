@@ -17,20 +17,27 @@ export interface RoomLeague {
 /**
  * A league's logo and name, centred (or `start`, against the left edge), with whatever goes after them (`after`) —
  * `large`, as big as the header's "Week N" (on a phone's cleared header); `header`, a size down from that, in the
- * middle of the header from tablet width up.
+ * middle of the header from tablet width up. `underlined`: its name (not its logo) underlined as the header's week is,
+ * to say it opens — the name and its line together centred on the logo.
  */
+// The underlined name raised a touch, so its letters and the line under them together sit centred on the logo, as the
+// name alone did (the line hangs below the letters). (Room kept under it for the line: truncate would clip it.)
+const LIFT = "-translate-y-[0.16em] pb-[0.3em] -mb-[0.3em]";
+
 export function LeagueTitle({
   league,
   after,
   large = false,
   header = false,
   start = false,
+  underlined = false,
 }: {
   league: RoomLeague;
   after?: React.ReactNode;
   large?: boolean;
   header?: boolean;
   start?: boolean;
+  underlined?: boolean;
 }) {
   return (
     <span
@@ -42,7 +49,13 @@ export function LeagueTitle({
         // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper avatar on a static export; nothing for next/image to optimize
         <img src={league.logo} alt="" draggable={false} className={`shrink-0 rounded-full object-cover ${header ? "h-5 w-5 sm:h-6 sm:w-6" : large ? "h-5 w-5 sm:h-7 sm:w-7" : "h-4 w-4"}`} />
       ) : null}
-      <span className="min-w-0 truncate">{league.name}</span>
+      <span
+        className={`min-w-0 truncate ${
+          underlined ? `underline decoration-2 underline-offset-[0.2em] ${LIFT} ${large ? "sm:decoration-[3px]" : ""}` : ""
+        }`}
+      >
+        {league.name}
+      </span>
       {after}
     </span>
   );
@@ -189,7 +202,6 @@ export function LeagueSwitcher({
   useBackStep(open, () => setOpen(false));
 
   if (leagues.length === 0) return null;
-  const chevron = <ChevronDownIcon width={16} height={16} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />;
   const picked = leagues.find((l) => l.leagueId === selectedId) ?? leagues[0];
   return (
     <nav
@@ -204,7 +216,7 @@ export function LeagueSwitcher({
           names swiped through are each as wide as their row, so they'd hold nothing open themselves). */}
       {center ? (
         <div aria-hidden className="invisible h-0 overflow-hidden px-1">
-          <LeagueTitle league={picked} header after={chevron} />
+          <LeagueTitle league={picked} header underlined />
         </div>
       ) : null}
       <div className="overflow-hidden">
@@ -218,7 +230,7 @@ export function LeagueSwitcher({
               onClick={() => setOpen((o) => !o)}
               className="w-full shrink-0 px-1 text-ink-primary"
             >
-              <LeagueTitle league={league} large={!center} header={center} after={chevron} />
+              <LeagueTitle league={league} large={!center} header={center} underlined />
             </button>
           ))}
         </div>
