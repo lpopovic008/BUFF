@@ -93,8 +93,9 @@ function useFloorColor(): string {
  * its second, where the main one would be lost on the floor — run along the floor from the horizon to its projected
  * total for the week: full strength behind its logo (what it's scored), dimmer on ahead of it (what's still to come) —
  * yours, for a Commish Pro member, in the neon's pink, cyan and green instead, pink at the horizon to green at the
- * line's end. Lanes in the order given (a matchup's two side by side), laid on the floor in its perspective —
- * closing in toward the back, a logo smaller the further back it is. Each is a button (the arrow keys move along
+ * line's end. Lanes by projected total (its score, till the projections are in): the most in the middle, the next
+ * just right of it, the next just left, and so on out to the sides — laid on the floor in its perspective, closing in
+ * toward the back, a logo smaller the further back it is. Each is a button (the arrow keys move along
  * them). `box` is where it's drawn on the screen, in a room `room` big whose horizon is `share` of the way down.
  */
 export function FloorRace({
@@ -139,8 +140,18 @@ export function FloorRace({
   };
   const pts = (ps: [number, number][]) => ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
+  // Each runner's lane, from the left: by projected total, most first, in the middle and out from it — right, then
+  // left, by turns (two the same, the one given first first).
+  const middle = Math.floor((n - 1) / 2);
+  const slotOf = new Map<number, number>();
+  runners
+    .map((r, i) => ({ i, by: r.projected ?? r.points }))
+    .sort((a, b) => b.by - a.by || a.i - b.i)
+    .forEach(({ i }, rank) => slotOf.set(i, middle + (rank % 2 ? (rank + 1) / 2 : -rank / 2)));
+
   const lanes = runners.map((runner, i) => {
-    const a = across - span / 2 + lane * (i + 0.5);
+    const slot = slotOf.get(i) ?? i;
+    const a = across - span / 2 + lane * (slot + 0.5);
     const p = Math.max(0, shown.get(runner.key) ?? 0);
     const depth = (points: number) => dBack + ((dFront - dBack) * Math.min(points, full)) / full;
     const d = depth(p);
@@ -161,8 +172,10 @@ export function FloorRace({
     const [ex, ey] = at(a, Math.max(d, dEnd));
     // Its line's own run from the horizon to its end, for the neon (along the line, not across it).
     const trail = neon ? { x1: bx, y1: by, x2: ex, y2: ey } : null;
-    return { runner, i, cx, cy, r, line, ahead, color, trail };
+    return { runner, i, slot, cx, cy, r, line, ahead, color, trail };
   });
+  // The buttons in their lanes' order, left to right (so the arrow keys go along them as they stand).
+  const byLane = [...lanes].sort((a, b) => a.slot - b.slot);
   // The back of the floor where they start, across every lane.
   const [startL, startR] = [at(across - span / 2, dBack), at(across + span / 2, dBack)];
 
@@ -197,7 +210,7 @@ export function FloorRace({
           </g>
         ))}
       </g>
-      {lanes.map((l) => (
+      {byLane.map((l, at) => (
         <g
           key={l.runner.key}
           role="button"
@@ -212,7 +225,7 @@ export function FloorRace({
             } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
               e.preventDefault();
               e.stopPropagation();
-              const next = Math.min(lanes.length - 1, Math.max(0, l.i + (e.key === "ArrowLeft" ? -1 : 1)));
+              const next = Math.min(lanes.length - 1, Math.max(0, at + (e.key === "ArrowLeft" ? -1 : 1)));
               (e.currentTarget.parentElement?.querySelectorAll<SVGGElement>("[role=button]")[next])?.focus();
             }
           }}
