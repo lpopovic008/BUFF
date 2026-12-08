@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06T21:15:08.885Z",
+  "updatedAt": "2026-12-08T02:56:08.019Z",
   "source": "yafsb",
   "dynastyOneQB": [
     {
@@ -2615,6 +2615,12 @@
       "adp": 119.1
     },
     {
+      "name": "Daniel Jones",
+      "position": "QB",
+      "team": "ATL",
+      "adp": 120.4
+    },
+    {
       "name": "Josh Downs",
       "position": "WR",
       "team": "KC",
@@ -2635,7 +2641,7 @@
     {
       "name": "J.K. Dobbins",
       "position": "RB",
-      "team": "DEN",
+      "team": "JAX",
       "adp": 126.5
     },
     {
@@ -3141,12 +3147,6 @@
       "position": "WR",
       "team": "PHI",
       "adp": 214.4
-    },
-    {
-      "name": "Jauan Jennings",
-      "position": "WR",
-      "team": "MIN",
-      "adp": 216.2
     },
     {
       "name": "Mason Taylor",
@@ -6041,8 +6041,14 @@
     {
       "name": "J.K. Dobbins",
       "position": "RB",
-      "team": "DEN",
+      "team": "JAX",
       "adp": 103.5
+    },
+    {
+      "name": "Daniel Jones",
+      "position": "QB",
+      "team": "ATL",
+      "adp": 105.2
     },
     {
       "name": "Alec Pierce",
@@ -6847,12 +6853,6 @@
       "position": "WR",
       "team": "DEN",
       "adp": 196.2
-    },
-    {
-      "name": "Jauan Jennings",
-      "position": "WR",
-      "team": "MIN",
-      "adp": 196.3
     },
     {
       "name": "Nicholas Singleton",
