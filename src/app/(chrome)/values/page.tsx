@@ -502,7 +502,6 @@ export default function ValuesPage() {
             wide={desktop}
             query={query}
             onQuery={setQuery}
-            count={tableShown ? rows.length : null}
             league={
               picked
                 ? null

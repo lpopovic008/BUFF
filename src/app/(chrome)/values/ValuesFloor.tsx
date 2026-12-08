@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { SearchIcon } from "@/components/ui/Icon";
 
 /** One of a column's values, as its list on the floor shows it: shown in the table (ticked), or hidden. */
@@ -48,6 +48,9 @@ export interface FloorLeague {
   neon: boolean;
 }
 
+/** Every element the floor's own: a tap anywhere else puts the picked column down (see ValuesFloor's `onClose`). */
+export const FLOOR_ATTR = "data-values-floor";
+
 /** A filter on, named, to take off from the floor. */
 export interface FloorFilterOn {
   key: string;
@@ -70,40 +73,60 @@ function Plate({ className = "", style, children }: { className?: string; style?
   );
 }
 
-/** A pair of choices on a plate, the one on lit. */
-function Pair({
-  label,
-  first,
-  second,
-  on,
-  onPick,
-  lit,
-}: {
-  label: string;
-  first: string;
-  second: string;
-  /** The first's on. */
-  on: boolean;
-  onPick: (first: boolean) => void;
-  lit: string;
-}) {
-  const button = (text: string, isOn: boolean, first: boolean) => (
-    <button
-      type="button"
-      aria-pressed={isOn}
-      onClick={() => onPick(first)}
-      className={`flex-1 whitespace-nowrap border px-1.5 py-1 text-[0.625rem] font-extrabold uppercase tracking-wide transition-colors ${
-        isOn ? lit : "border-transparent text-ink-muted hover:text-ink-primary"
-      }`}
-    >
-      {text}
-    </button>
-  );
+/** One of the scoring's settings on a plate: what it's set to, tapped to set it to the other. */
+function Toggle({ label, on, off, isOn, onSet }: { label: string; on: string; off: string; isOn: boolean; onSet: (on: boolean) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-0.5 p-0.5">
-      {button(first, on, true)}
-      {button(second, !on, false)}
-    </div>
+    <Plate className="pointer-events-auto">
+      <button
+        type="button"
+        onClick={() => onSet(!isOn)}
+        aria-label={`${label}: ${isOn ? on : off} — tap for ${isOn ? off : on}`}
+        title={`Tap for ${isOn ? off : on}`}
+        className="whitespace-nowrap px-2 py-1 text-[0.625rem] font-extrabold uppercase tracking-wide text-ink-primary transition-colors hover:bg-ink-primary/10"
+      >
+        {isOn ? on : off}
+      </button>
+    </Plate>
+  );
+}
+
+/** How many rays of light go from the lens up to the search's edge. */
+const RAYS = 7;
+
+/**
+ * The search's light, as the home page's map's is (see FloorProjection): from a lens on the floor (`lens`), a haze of
+ * light thrown up to the search's bottom edge (`left` to `right` across, at `top`), brightest as it leaves the lens,
+ * rays fanned out to it — the outermost two brightest — flickering a little, as a projector's light does.
+ */
+function Beam({ lens: [sx, sy], left, right, top }: { lens: [number, number]; left: number; right: number; top: number }) {
+  const id = useId().replace(/:/g, "");
+  const rays = Array.from({ length: RAYS }, (_, k) => left + ((right - left) * k) / (RAYS - 1));
+  const spread = right - left;
+  return (
+    <svg aria-hidden className="projector-flicker pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+      <defs>
+        <linearGradient id={`${id}-beam`} gradientUnits="userSpaceOnUse" x1={sx} y1={sy} x2={sx} y2={top}>
+          <stop offset="0%" stopColor="var(--ink-primary)" stopOpacity={0.16} />
+          <stop offset="55%" stopColor="var(--ink-primary)" stopOpacity={0.06} />
+          <stop offset="100%" stopColor="var(--ink-primary)" stopOpacity={0.03} />
+        </linearGradient>
+        <linearGradient id={`${id}-ray`} gradientUnits="userSpaceOnUse" x1={sx} y1={sy} x2={sx} y2={top}>
+          <stop offset="0%" stopColor="var(--ink-primary)" stopOpacity={0.3} />
+          <stop offset="100%" stopColor="var(--ink-primary)" stopOpacity={0.06} />
+        </linearGradient>
+        <radialGradient id={`${id}-lens`}>
+          <stop offset="0%" stopColor="var(--ink-primary)" stopOpacity={0.55} />
+          <stop offset="35%" stopColor="var(--ink-primary)" stopOpacity={0.18} />
+          <stop offset="100%" stopColor="var(--ink-primary)" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <path d={`M${sx},${sy}L${left},${top}L${right},${top}Z`} fill={`url(#${id}-beam)`} />
+      <path d={rays.slice(1, -1).map((x) => `M${sx},${sy}L${x},${top}`).join("")} fill="none" stroke={`url(#${id}-ray)`} strokeWidth={0.75} strokeOpacity={0.55} />
+      <path d={`M${sx},${sy}L${left},${top}M${sx},${sy}L${right},${top}`} fill="none" stroke={`url(#${id}-ray)`} strokeWidth={1.25} />
+      {/* The lens, a glow on the floor round a point of light. */}
+      <ellipse cx={sx} cy={sy} rx={spread * 0.3} ry={spread * 0.05} fill={`url(#${id}-lens)`} />
+      <ellipse cx={sx} cy={sy} rx={3.5} ry={2} fill="var(--ink-primary)" />
+    </svg>
   );
 }
 
@@ -133,11 +156,13 @@ function NumberField({ value, onChange, label }: { value: number | null; onChang
 
 /**
  * The Values page's floor: what the table on the back wall is searched and filtered by, standing on the floor in
- * front of it, never over it. In the middle, the search, and under it what's filtered on, each to take off. At the
- * left, at the back, the scoring the values are for; in front of it, the column picked in the table's head sorted
- * either way and, for a number, kept to a range. And at the right, a little screen with each of that column's values
- * on it, ticked where it's shown in the table — tapped, hidden or shown again — as a spreadsheet's filter lists them
- * (with a box to find one in a long list); before a column's picked, how to pick one.
+ * front of it, never over it. At the top of its middle, the search, projected up into the air as the home page's map
+ * is (see Beam) from a lens on the floor under it, what's filtered on under it, each to take off; at the bottom of
+ * its middle, the scoring the values are for, each setting tapped to the other. And once a column's picked in the
+ * table's head: at the left, it sorted either way and, for a number, kept to a range; at the right, a little screen with
+ * each of its values on it, ticked where it's shown in the table — tapped, hidden or shown again — as a spreadsheet's
+ * filter lists them (with a box to find one in a long list). A tap anywhere but the floor or the table's head puts it
+ * down (`onClose`).
  * `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at screen y `bottom`.
  */
 export function ValuesFloor({
@@ -145,7 +170,6 @@ export function ValuesFloor({
   wide,
   query,
   onQuery,
-  count,
   league,
   column,
   onClose,
@@ -156,8 +180,6 @@ export function ValuesFloor({
   wide: boolean;
   query: string;
   onQuery: (query: string) => void;
-  /** How many players are in the table — none, for a league's lists. */
-  count: number | null;
   league: FloorLeague | null;
   column: FloorColumn | null;
   /** The column put down (no longer picked) — none where it's always up (a league's positions). */
@@ -175,6 +197,36 @@ export function ValuesFloor({
   const needle = find.trim().toLowerCase();
   const listed = options && needle ? options.filter((o) => o.value.toLowerCase().includes(needle)) : options;
   const shownCount = options?.filter((o) => o.shown).length ?? 0;
+  // A tap anywhere but the floor or the table's head (FLOOR_ATTR on both) puts the picked column down.
+  useEffect(() => {
+    if (!column || !onClose) return;
+    const down = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest(`[${FLOOR_ATTR}]`)) onClose();
+    };
+    window.addEventListener("pointerdown", down, true);
+    return () => window.removeEventListener("pointerdown", down, true);
+  }, [column, onClose]);
+  // The middle's size, and the search's bottom edge in it, for its light (see Beam).
+  const [middle, setMiddle] = useState<HTMLDivElement | null>(null);
+  const [search, setSearch] = useState<HTMLDivElement | null>(null);
+  const [scoring, setScoring] = useState<HTMLDivElement | null>(null);
+  const [beam, setBeam] = useState<{ lens: [number, number]; left: number; right: number; top: number } | null>(null);
+  useEffect(() => {
+    if (!middle || !search) return;
+    const measure = () => {
+      const box = middle.getBoundingClientRect();
+      const bar = search.getBoundingClientRect();
+      const under = scoring?.getBoundingClientRect();
+      // The lens on the floor just over the scoring's settings (with none, near the floor's front).
+      const lensY = (under ? under.top - box.top : box.height) - 14;
+      const top = bar.bottom - box.top;
+      setBeam(lensY > top + 20 ? { lens: [box.width / 2, lensY], left: bar.left - box.left, right: bar.right - box.left, top } : null);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    [middle, search, scoring].forEach((el) => el && watch.observe(el));
+    return () => watch.disconnect();
+  }, [middle, search, scoring]);
   // Turned in a little toward the middle, as things standing either side of it would be.
   const toward = (side: "left" | "right") => ({
     transform: `perspective(${wide ? 1100 : 700}px) rotateY(${side === "left" ? 12 : -12}deg)`,
@@ -183,24 +235,14 @@ export function ValuesFloor({
 
   return (
     <div
+      {...{ [FLOOR_ATTR]: "" }}
       className={`pointer-events-none fixed grid ${
         wide ? "grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,1fr)] gap-10 px-10" : "grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)_minmax(0,1fr)] gap-2 px-3"
       }`}
       style={{ top, left: 0, right: 0, height: Math.max(0, bottom - top - GAP_PX) }}
     >
-      {/* At the left: the scoring at the back, the picked column's order and range in front. */}
-      <div className="flex min-h-0 flex-col justify-between gap-2">
-        {league ? (
-          <Plate className={`pointer-events-auto ${wide ? "w-56" : "w-full"}`} style={toward("left")}>
-            <div className="flex flex-col">
-              <Pair label="League" first="Dynasty" second="Redraft" on={league.dynasty} onPick={league.onDynasty} lit={lit} />
-              <Pair label="QB" first="SF" second="1QB" on={league.superflex} onPick={league.onSuperflex} lit={lit} />
-              <Pair label="TE" first="Std" second="TE+" on={!league.tep} onPick={(std) => league.onTep(!std)} lit={lit} />
-            </div>
-          </Plate>
-        ) : (
-          <span />
-        )}
+      {/* At the left: the picked column's order and range. */}
+      <div className="flex min-h-0 flex-col justify-start gap-2">
         {column && (column.onSort || column.onRange) ? (
           <Plate key={column.key} className={`pointer-events-auto animate-[fade-in_0.25s_ease-out] ${wide ? "w-56" : "w-full"}`} style={toward("left")}>
             <div className="flex flex-col gap-1 p-1.5">
@@ -238,45 +280,63 @@ export function ValuesFloor({
         ) : null}
       </div>
 
-      {/* In the middle: the search, and what's filtered on under it. */}
-      <div className="flex min-h-0 flex-col items-stretch justify-center gap-2">
-        <Plate className="pointer-events-auto">
-          <label className="flex items-center gap-2 px-2.5">
-            <SearchIcon className="h-4 w-4 shrink-0 text-ink-muted" />
-            <input
-              value={query}
-              onChange={(e) => onQuery(e.target.value)}
-              placeholder={wide ? "Search a player…" : "Search…"}
-              aria-label="Search a player"
-              className={`min-w-0 flex-1 bg-transparent text-ink-primary outline-none placeholder:text-ink-muted ${wide ? "h-11 text-sm" : "h-10 text-[0.8125rem]"}`}
-            />
-            {query ? (
-              <button type="button" onClick={() => onQuery("")} aria-label="Clear the search" className="text-sm text-ink-muted hover:text-ink-primary">
-                ×
-              </button>
-            ) : null}
-          </label>
-        </Plate>
-        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1">
-          {count !== null ? <span className="px-1 text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted tabular-nums">{count} players</span> : null}
-          {filters.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              onClick={f.onClear}
-              title={`Take off: ${f.label}`}
-              className="flex items-center gap-1 border border-border bg-page/75 px-1.5 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-ink-primary backdrop-blur-md hover:border-ink-primary"
-            >
-              {f.label}
-              <span className="text-ink-muted">×</span>
-            </button>
-          ))}
+      {/* In the middle: the search at the top, projected from a lens on the floor; what's filtered on under it; the
+          scoring at the bottom. */}
+      <div ref={setMiddle} className="relative flex min-h-0 flex-col items-stretch justify-between gap-2">
+        {beam ? <Beam {...beam} /> : null}
+        <div className="relative flex flex-col gap-2">
+          <div
+            ref={setSearch}
+            className="pointer-events-auto relative border border-ink-primary/80 bg-ink-primary/[0.06] shadow-[0_0_10px_color-mix(in_srgb,var(--ink-primary)_35%,transparent)] backdrop-blur-[2px]"
+          >
+            {/* Scan lines across it, as a projection's light has. */}
+            <span aria-hidden className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(to_bottom,color-mix(in_srgb,var(--ink-primary)_7%,transparent)_0_1px,transparent_1px_3px)]" />
+            <label className="relative flex items-center gap-2 px-2.5">
+              <SearchIcon className="h-4 w-4 shrink-0 text-ink-primary/80" />
+              <input
+                value={query}
+                onChange={(e) => onQuery(e.target.value)}
+                placeholder={wide ? "Search a player…" : "Search…"}
+                aria-label="Search a player"
+                className={`min-w-0 flex-1 bg-transparent text-ink-primary outline-none placeholder:text-ink-primary/50 ${wide ? "h-11 text-sm" : "h-10 text-[0.8125rem]"}`}
+              />
+              {query ? (
+                <button type="button" onClick={() => onQuery("")} aria-label="Clear the search" className="text-sm text-ink-muted hover:text-ink-primary">
+                  ×
+                </button>
+              ) : null}
+            </label>
+          </div>
+          {filters.length > 0 ? (
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1">
+              {filters.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={f.onClear}
+                  title={`Take off: ${f.label}`}
+                  className="flex items-center gap-1 border border-border bg-page/75 px-1.5 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-ink-primary backdrop-blur-md hover:border-ink-primary"
+                >
+                  {f.label}
+                  <span className="text-ink-muted">×</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
+        {league ? (
+          <div ref={setScoring} role="group" aria-label="What the values are for" className="relative flex justify-center gap-1.5">
+            <Toggle label="League" on="Dynasty" off="Redraft" isOn={league.dynasty} onSet={league.onDynasty} />
+            <Toggle label="QB" on="SF" off="1QB" isOn={league.superflex} onSet={league.onSuperflex} />
+            <Toggle label="TE" on="TE+" off="Std" isOn={league.tep} onSet={league.onTep} />
+          </div>
+        ) : null}
       </div>
 
       {/* At the right: the little screen with the picked column's values on it. */}
+      {column ? (
       <Plate className={`pointer-events-auto min-h-0 ${wide ? "w-72 justify-self-end" : ""}`} style={toward("right")}>
-        {column ? (
+        {(
           <div key={column.key} className="flex h-full min-h-0 animate-[fade-in_0.25s_ease-out] flex-col">
             <div className="flex items-center justify-between gap-1 border-b border-border px-2 py-1">
               <span className="truncate text-[0.6875rem] font-extrabold uppercase tracking-wide text-ink-primary">{column.label}</span>
@@ -336,12 +396,11 @@ export function ValuesFloor({
               </>
             )}
           </div>
-        ) : (
-          <div className="flex h-full items-center justify-center p-3 text-center text-[0.6875rem] font-semibold leading-snug text-ink-muted">
-            Tap a column&rsquo;s title to sort and filter it here
-          </div>
         )}
       </Plate>
+      ) : (
+        <span />
+      )}
     </div>
   );
 }

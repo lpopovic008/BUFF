@@ -276,7 +276,8 @@ export function ValueTableHead({ metrics, sort, wide, picked, onPick, scroll }: 
     );
   };
   return (
-    <div className={`flex items-end border-b border-ink-primary/60 ${NAME_COL_VAR}`}>
+    // (One of the Values page's floor's own: tapped, the column picked isn't put down — see ValuesFloor's FLOOR_ATTR.)
+    <div data-values-floor="" className={`flex items-end border-b border-ink-primary/60 ${NAME_COL_VAR}`}>
       <div className="grid shrink-0 items-end" style={{ gridTemplateColumns: template(pinned) }}>
         {pinned.map(head)}
       </div>
