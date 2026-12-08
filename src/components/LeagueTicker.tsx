@@ -167,7 +167,7 @@ export interface MatchupRowTeam {
   mine?: boolean;
   /** The matchup's winner (or, as it stands, its leader): its name and score lit like a map tag. */
   winning?: boolean;
-  /** A line under its row, starting where its name does. */
+  /** What's under its row, starting where its name does — its record and streak moved down into it, off the name's line. */
   below?: React.ReactNode;
 }
 
@@ -185,12 +185,12 @@ function TickerTeamRow({ team, fitWidth, dense, small }: { team: MatchupRowTeam;
   // Its line under it, past the place's column, so it starts where the name does — close under it.
   return (
     <div className="relative">
-      {/* Its place, big and bold: as tall as its name's line and half the one under it, its top flush with the top of
-          its name — in the place's column (and the room to its left), nothing else moved for it. */}
+      {/* Its place, big and bold, its top flush with the top of its name — in the place's column (and the room to its
+          left), nothing else moved for it. */}
       {team.standing?.rank != null ? (
-        <span aria-hidden className={`absolute inset-y-0 left-0 flex w-[2ch] items-center justify-end ${small ? "text-[0.6875rem]" : "text-xs"}`}>
-          {/* (Raised from the middle of its two lines till its numeral's top meets the name's capitals.) */}
-          <span className={`${small ? "text-[1.125rem]" : "text-xl"} -translate-y-[0.24em] font-bold leading-none tabular-nums ${team.winning ? "" : "text-accent"}`}>
+        <span aria-hidden className={`absolute left-0 top-0 flex w-[2ch] justify-end ${small ? "text-[0.6875rem]" : "text-xs"}`}>
+          {/* (Down a hair, till its numeral's top meets the name's capitals.) */}
+          <span className={`${small ? "text-[1.125rem]" : "text-xl"} translate-y-[0.1em] font-bold leading-none tabular-nums ${team.winning ? "" : "text-accent"}`}>
             {team.standing.rank}
           </span>
         </span>
@@ -216,7 +216,8 @@ function TeamLine({
   fitWidth: boolean;
   dense: boolean;
   small?: boolean;
-  /** Its place drawn big over its two lines instead (see TickerTeamRow): its column here kept, empty. */
+  /** Its place drawn big beside its lines instead (see TickerTeamRow): its column here kept, empty — and its record
+   * and streak left to what's under it. */
   bigRank?: boolean;
 }) {
   const { name, points, standing, mine = false, winning = false } = team;
@@ -245,12 +246,12 @@ function TeamLine({
         >
           {name}
         </span>
-        {record ? (
+        {record && !bigRank ? (
           <span className={`shrink-0 ${small ? main : minor} tabular-nums ${winning ? "opacity-75" : "text-ink-muted"}`}>
             ({formatRecord(record.wins, record.losses, record.ties)})
           </span>
         ) : null}
-        <StreakBadge streak={streak} onTag={winning} sizeClass={small ? main : undefined} />
+        {bigRank ? null : <StreakBadge streak={streak} onTag={winning} sizeClass={small ? main : undefined} />}
       </div>
       {/* Room for a five-digit score ("163.80") at the least, so the scores always line up and always fit. */}
       <span

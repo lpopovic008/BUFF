@@ -1185,7 +1185,10 @@ export function MatchupList({
   standings: Map<number, TeamStanding>;
   pickedId: number;
   onPick: (matchupId: number) => void;
-  /** Under each team, from where its name starts: its points-for and points-against ranks, and its projected total under its score. */
+  /**
+   * Under each team, from where its name starts: its points-for rank over its points-against, its record and streak
+   * beside them (as big as they were by its name, between the two) — and its projected total under its score.
+   */
   details?: boolean;
   /** Set as small as the lineups beside it (see MatchupRows). */
   small?: boolean;
@@ -1216,19 +1219,35 @@ export function MatchupList({
                 small={small}
                 teams={sides(g, myRosterId).map((t) => {
                   const total = projected?.get(t.rosterId);
+                  const standing = standings.get(t.rosterId);
                   return {
                     name: t.teamName,
                     points: t.points,
                     standing: standings.get(t.rosterId),
                     mine: t.rosterId === myRosterId,
                     below: details ? (
-                      <span className="flex items-baseline justify-between gap-2">
-                        {/* Its points for and against this season, ranked in the league. */}
-                        <PointsRankBadges
-                          pointsRanks={standings.get(t.rosterId)?.pointsRanks}
-                          leagueSize={standings.size}
-                          sizeClass="text-[0.6875rem] leading-none"
-                        />
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="flex items-center gap-3">
+                          {/* Its points for over its points against this season, ranked in the league. */}
+                          <span className="flex flex-col gap-0.5">
+                            {(["for", "against"] as const).map((only) => (
+                              <PointsRankBadges
+                                key={only}
+                                only={only}
+                                pointsRanks={standing?.pointsRanks}
+                                leagueSize={standings.size}
+                                sizeClass="text-[0.6875rem] leading-none"
+                              />
+                            ))}
+                          </span>
+                          {/* Its record and streak, as big as by its name. */}
+                          {standing?.record ? (
+                            <span className="flex items-center gap-1.5 whitespace-nowrap text-[0.9375rem] leading-none">
+                              <span className="tabular-nums text-ink-muted">{formatRecord(standing.record.wins, standing.record.losses, standing.record.ties)}</span>
+                              <StreakBadge streak={standing.streak} sizeClass="text-[0.9375rem]" />
+                            </span>
+                          ) : null}
+                        </span>
                         <span className="text-[0.6875rem] leading-none tabular-nums text-ink-primary opacity-70" title="Projected">
                           {total !== undefined ? formatPoints(total) : ""}
                         </span>
