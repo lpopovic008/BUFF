@@ -1,6 +1,6 @@
 "use client";
 
-import { ComponentType, SVGProps, useEffect, useRef, useSyncExternalStore } from "react";
+import { ComponentType, startTransition, SVGProps, useEffect, useRef, useSyncExternalStore } from "react";
 
 /** One of a page's views (see PageViews): what it's called, and its icon in the phone's tab bar. */
 export interface PageView {
@@ -42,7 +42,8 @@ export function usePageViews(): PageViews | null {
 
 /**
  * Tells the app's navigation a page's views (see PageViews) while it's up — none (`views` null) while it's not showing
- * them, and gone with the page.
+ * them, and gone with the page. Another view picked from the navigation is lit there at once, the page putting it up
+ * after (as work that can wait, so the tap's never held up by it).
  */
 export function usePublishPageViews(parent: string, views: PageView[] | null, active: string, pick: (id: string) => void): void {
   // (Its picker as it is now, without telling again every time it's a new function.)
@@ -51,15 +52,35 @@ export function usePublishPageViews(parent: string, views: PageView[] | null, ac
     picker.current = pick;
   });
   const key = views ? views.map((v) => v.id).join(",") : "";
+  // Told as they change — the one up, or the views themselves — without being taken away in between (which would
+  // have the navigation grow them out all over again).
   useEffect(() => {
     if (!views) return;
-    current = { parent, views, active, pick: (id) => picker.current(id) };
-    tell();
-    return () => {
-      current = null;
-      tell();
+    current = {
+      parent,
+      views,
+      active,
+      pick: (id) => {
+        if (current && current.active !== id) {
+          current = { ...current, active: id };
+          tell();
+        }
+        startTransition(() => picker.current(id));
+      },
     };
+    tell();
     // (The views stand for themselves by their ids: `key`.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parent, key, active]);
+  // Gone with the page, or once it's not showing them.
+  const shown = !!views;
+  useEffect(() => {
+    if (!shown) return;
+    return () => {
+      if (current?.parent === parent) {
+        current = null;
+        tell();
+      }
+    };
+  }, [shown, parent]);
 }
