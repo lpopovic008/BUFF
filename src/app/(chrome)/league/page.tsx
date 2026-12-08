@@ -581,7 +581,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
             bottom={room.height * lineupShare - PANEL_GAP_PX}
             className="inset-x-2"
             onClose={close}
-            folders={{ width: room.width, height: room.height, share: lineupShare, bottom: room.height - tabBar }}
+            floor={{ width: room.width, height: room.height, share: lineupShare, bottom: room.height - tabBar }}
             onLift={setLift}
           />
           {stagePlaces ? (
@@ -1087,6 +1087,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
               onClose={close}
               back
               contentsSlot={contentsSlot}
+              floor={{ width: room.width, height: room.height, share, bottom: room.height - 12 }}
             />
           ) : null}
           {columnPlaces ? (
@@ -1107,8 +1108,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
             </>
           ) : null}
           {/* Every team's score as a race down the floor in front of the lineups (see teamRace) — out of the way of
-              whatever else has the floor (the payouts, a player's card). */}
-          {middleBox && raceBox && !fullStage && action !== "history" && race.runners.length > 0 ? (
+              whatever else has the floor (the payouts, a player's card, the write-ups' sections). */}
+          {middleBox && raceBox && !fullStage && action !== "history" && !writeups && race.runners.length > 0 ? (
             <div data-floor-ui className="fixed z-[4] animate-[fade-in_0.3s_ease-out]" style={raceBox}>
               <FloorRace
                 runners={race.runners}

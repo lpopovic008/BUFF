@@ -14,7 +14,7 @@ import { LIST_MOVE, useListScroll } from "@/hooks/useListScroll";
 import { useRecapWriteup } from "@/app/(chrome)/recap/useRecapWriteup";
 import { RecapEditor } from "@/app/(chrome)/recap/RecapEditor";
 import { RecapContents } from "@/app/(chrome)/recap/RecapContents";
-import { FloorFolder, FloorFolders } from "@/components/FloorFolders";
+import { FloorSection, FloorSections } from "@/components/FloorSections";
 import type { RecapSectionKey } from "@/lib/recap-model";
 import { Select } from "@/components/ui/Dropdown";
 
@@ -47,12 +47,12 @@ interface PanelProps {
   /** Where the write-up's contents go (from laptop width up, the right-hand column): none, no contents. */
   contentsSlot?: HTMLElement | null;
   /**
-   * On a phone: its sections' tabs standing on the room's floor (see FloorFolders), the one on screen lit as it's
-   * scrolled through — the room it's in, its horizon `share` of the way down and the floor's front at `bottom`.
+   * Its sections out on the room's floor (see FloorSections), the one on screen picked as it's scrolled through — the
+   * room it's in, its horizon `share` of the way down and the floor's front at `bottom`.
    */
-  folders?: { width: number; height: number; share: number; bottom: number };
+  floor?: { width: number; height: number; share: number; bottom: number };
   /**
-   * On a phone (`folders`), told as its header's dragged up from `top` toward the page's header: how far (px, up
+   * On a phone, told as its header's dragged up from `top` toward the page's header: how far (px, up
    * negative), that share of the way, and whether it's being dragged now — for what's over it to go up with it.
    */
   onLift?: (lift: { by: number; share: number; moving: boolean }) => void;
@@ -63,9 +63,9 @@ interface PanelProps {
  * panel up out of the floor (on a phone to just under the week's matchups, from laptop width up the whole middle
  * column), see-through as the home page's Red Zone is — its sections one over another, every one the same size,
  * scrolling within it, a section to add at the bottom. Dragged up or down by its header (flung down, put away). From
- * laptop width up, the write-up's contents go in `contentsSlot`. On a phone (`folders`), a row of tabs standing on
- * the floor follows it — the section on screen lit as it's scrolled, a tab tapped scrolling to its section — and its
- * header snaps between under the matchups and under the page's header (the matchups going up with it). Sinks back down when it's closed, then leaves.
+ * laptop width up, the write-up's contents go in `contentsSlot`. Out on the floor (`floor`), its sections follow it —
+ * the section on screen picked as it's scrolled, one tapped scrolling to its section. On a phone its header snaps
+ * between under the matchups and under the page's header (the matchups going up with it). Sinks back down when it's closed, then leaves.
  */
 export function WriteupsPanel(props: PanelProps) {
   const { open } = props;
@@ -91,7 +91,7 @@ export function WriteupsPanel(props: PanelProps) {
   return <PanelBody {...props} up={up} />;
 }
 
-function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className = "", onClose, back, contentsSlot, folders, onLift, up }: PanelProps & { up: boolean }) {
+function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className = "", onClose, back, contentsSlot, floor, onLift, up }: PanelProps & { up: boolean }) {
   // The week written up — its own, picked in the header, apart from the week the room's showing. At first, last
   // week's until Thursday, then this week's (see recapWeekFor).
   const [picked, setPicked] = useState<number | null>(null);
@@ -112,15 +112,15 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
   // Scrolled as an iPhone scrolls (see useListScroll).
   useListScroll(list);
 
-  // On a phone, its parts as tabs on the floor — the title, each section (not the upcoming week's heading, which
-  // isn't one), and a section to add — the one on screen lit.
-  const folderList: FloorFolder[] = contentsProps
+  // Its parts out on the floor — the title, each section (not the upcoming week's heading, which isn't one), and,
+  // with no contents beside it to add one from, a section to add — the one on screen picked.
+  const folderList: FloorSection[] = contentsProps
     ? [
         ...contentsProps.entries
           .filter((e) => e.key !== "upcoming")
           // (A section moves among its own part's sections: this week's, or the upcoming week's.)
           .map((e) => ({ key: e.key, label: e.label, emoji: e.emoji, group: e.section ? (e.nested ? "upcoming" : "week") : undefined })),
-        ...(contentsProps.toAdd.length > 0 ? [{ key: "add", label: "Add a section", emoji: "+" }] : []),
+        ...(contentsProps.toAdd.length > 0 && !contentsSlot ? [{ key: "add", label: "Add a section", emoji: "➕" }] : []),
       ]
     : [];
   const folderKeys = folderList.map((f) => f.key).join(",");
@@ -128,7 +128,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
   // all, however short) — kept up as it's scrolled, and as the write-up changes size.
   const [onScreen, setOnScreen] = useState(0);
   useEffect(() => {
-    if (!folders || !list || !ready) return;
+    if (!floor || !list || !ready) return;
     const keys = folderKeys.split(",");
     let frame = 0;
     const update = () => {
@@ -158,7 +158,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
       window.removeEventListener("resize", soon);
       grows.disconnect();
     };
-  }, [folders, list, ready, folderKeys]);
+  }, [floor, list, ready, folderKeys]);
   const shownFolder = Math.min(onScreen, Math.max(0, folderList.length - 1));
   // A tab picked on the floor: its section scrolled up to the list's top.
   const toFolder = (i: number) => {
@@ -179,7 +179,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
   });
   // On a phone, its header's dragged only between where it starts, under the matchups, and the page's header — and
   // let go, it settles at whichever's nearer: the matchups in sight, or not.
-  const snaps = !!folders;
+  const snaps = !!floor && !back;
   useEffect(() => {
     const el = head.current;
     if (!el) return;
@@ -335,7 +335,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
                     room
                     // (Each section's buttons are its row's in the contents beside it, where there is one; on a phone, its
                     // tab's on the floor, held and dragged — along the row to move it, to the bin to take it out.)
-                    controls={!contentsSlot && !folders}
+                    controls={!contentsSlot && !floor}
                     adds={!contentsSlot}
                   />
                 )}
@@ -346,16 +346,18 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
         </section>
       </div>
       {contentsSlot && contentsProps && ready ? createPortal(<RecapContents {...contentsProps} room scroller={list} />, contentsSlot) : null}
-      {/* On a phone, its parts as tabs standing on the floor, the one on screen jumped up. */}
-      {folders && ready && !error && folderList.length > 0 ? (
+      {/* Its parts out on the floor, the one on screen picked. */}
+      {floor && ready && !error && folderList.length > 0 ? (
         <div className={`transition-opacity ease-out ${up ? "opacity-100" : "pointer-events-none opacity-0"}`} style={{ transitionDuration: `${RISE_MS}ms` }}>
-          <FloorFolders
-            folders={folderList}
+          <FloorSections
+            sections={folderList}
             picked={shownFolder}
             onPick={toFolder}
             onMove={(from, to) => contentsProps?.onPlace(folderList[from].key as RecapSectionKey, folderList[to].key as RecapSectionKey)}
             onRemove={(i) => contentsProps?.onRemove(folderList[i].key as RecapSectionKey)}
-            room={folders}
+            room={floor}
+            // (From laptop width up, clear of the arrows at the floor's edges.)
+            inset={back ? 150 : 16}
             label="Write-up sections"
           />
         </div>
