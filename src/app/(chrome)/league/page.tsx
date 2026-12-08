@@ -1,7 +1,7 @@
 "use client";
 
 import { Welcome } from "@/components/Welcome";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
@@ -30,7 +30,10 @@ import { useLeagueMatchupCarousel } from "@/hooks/useLeagueMatchupCarousel";
 import { useLineupDetails } from "@/hooks/useLineupDetails";
 import { getLeagueSummary, LeagueSummary, teamStandings } from "@/lib/league-data";
 import { avatarUrl, getCurrentWeek } from "@/lib/sleeper";
-import { setHeaderWeek } from "@/lib/header-week";
+import { setHeaderWeek, useHeaderWeek } from "@/lib/header-week";
+import { WeekPicker, weekLabel } from "@/components/WeekPicker";
+import { useNFLState } from "@/hooks/useNFLState";
+import { useProMember } from "@/lib/billing";
 import { setHeaderBare, useBackStep, useHeaderSlot } from "@/lib/header-slot";
 import { visibleLeagues } from "@/lib/localStore";
 import type { ResolvedPlayer } from "@/lib/players";
@@ -647,10 +650,28 @@ function LeaguePane({
   useBottom(brief ? briefList : null, onBriefEnd);
   // Scrolled as an iPhone scrolls, by the page, so its reflection moves with it exactly (see useListScroll).
   useListScroll(column);
-  // Another week's lineups start from their top.
+  // The week over the matchups (see WallWeek): scrolled up out of sight under the header at first — and for another
+  // week's lineups, which start from their top under it. (With room to spare, the lineups folded away, it can't be:
+  // there it is.)
+  const [weekRow, setWeekRow] = useState<HTMLDivElement | null>(null);
+  const loaded = !!carousel;
+  useLayoutEffect(() => {
+    column?.scrollTo({ top: weekRow?.offsetHeight ?? 0 });
+  }, [week, column, weekRow, loaded]);
+  // A matchup's lineups folded away (the list a good deal shorter all at once): back to its top, the week in sight
+  // over every matchup.
   useEffect(() => {
-    column?.scrollTo({ top: 0 });
-  }, [week, column]);
+    const content = column?.firstElementChild;
+    if (!column || !content) return;
+    let was = content.getBoundingClientRect().height;
+    const watch = new ResizeObserver(() => {
+      const now = content.getBoundingClientRect().height;
+      if (now < was - 120) column.scrollTo({ top: 0, behavior: "smooth" });
+      was = now;
+    });
+    watch.observe(content);
+    return () => watch.disconnect();
+  }, [column]);
   const games = carousel?.games ?? [];
   const pad = { paddingTop: `calc(${UNDER_SWITCHER})` };
   return (
@@ -662,6 +683,7 @@ function LeaguePane({
         style={pad}
       >
         <div>
+          {brief ? null : <WallWeek box={setWeekRow} />}
           {!carousel
             ? loadingLineups
             : games.length === 0
@@ -693,6 +715,28 @@ function LeaguePane({
       <ScrollThumb source={column} />
       {reflections ? createPortal(<FloorReflection source={column} className="px-2 pb-2" style={pad} />, reflections) : null}
     </>
+  );
+}
+
+/**
+ * On a phone, the week shown, picked on the back wall over the matchups — the header, with the league's name in its
+ * middle, has no room for it — as the header's week is (see NavBar). Scrolled up out of sight under the header at first
+ * (see LeaguePane): there once scrolled back to, or once the lineups are folded away.
+ */
+function WallWeek({ box }: { box: (el: HTMLDivElement | null) => void }) {
+  const pickable = useHeaderWeek();
+  const phase = useNFLState();
+  const member = useProMember();
+  if (!pickable || !phase.loaded) return null;
+  return (
+    <div ref={box} className="flex justify-center pb-3">
+      <WeekPicker
+        {...pickable}
+        neon={member}
+        // The NFL's own label ("Playoffs · Week 15") for the week it's in; else just the week.
+        label={pickable.week === phase.week && pickable.week > 0 && phase.label ? phase.label : weekLabel(pickable.week)}
+      />
+    </div>
   );
 }
 
