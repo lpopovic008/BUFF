@@ -96,6 +96,7 @@ export function RecapEditor({
   onAddSection,
   room = false,
   controls = true,
+  adds = controls,
   only,
 }: {
   model: RecapModel | null;
@@ -125,6 +126,8 @@ export function RecapEditor({
   room?: boolean;
   /** Each section's own buttons (see RecapSectionsEditor's `controls`). */
   controls?: boolean;
+  /** The section to add at the bottom (see RecapSectionsEditor's `adds`). */
+  adds?: boolean;
   /** Just one part of it (see RecapSectionsEditor's `only`). */
   only?: string;
 }) {
@@ -176,6 +179,7 @@ export function RecapEditor({
       onAddSection={onAddSection}
       room={room}
       controls={controls}
+      adds={adds}
       only={only}
     />
   );

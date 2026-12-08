@@ -552,6 +552,16 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
     [next[i], next[j]] = [next[j], next[i]];
     changeLayout(next);
   };
+  // A section put where another is, among the sections of its own part (this week's, or the upcoming week's).
+  const placeSection = (key: RecapSectionKey, at: RecapSectionKey) => {
+    if (!model) return;
+    const layout = recapLayout(model);
+    const [i, j] = [layout.indexOf(key), layout.indexOf(at)];
+    if (i < 0 || j < 0 || i === j || isUpcomingSection(key) !== isUpcomingSection(at)) return;
+    const next = layout.filter((k) => k !== key);
+    next.splice(j, 0, key);
+    changeLayout(next);
+  };
 
   // Each team's points for and against through this week and their ranks in the league, and every two teams' all-time record against each other
   // (by manager, see useAllTimeHeadToHead), for next week's Matchups of the Week.
@@ -647,6 +657,7 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
         toAdd: sectionsToAdd(model, maxMatchups),
         upcomingLabel: `Upcoming week ${model.upcomingWeek}`,
         onMove: moveSection,
+        onPlace: placeSection,
         onRemove: removeSection,
         onAdd: addSection,
       }

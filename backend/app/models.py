@@ -81,7 +81,7 @@ class RecapGenerateRequest(BaseModel):
     league_name: str
     week: int
     matchups: list[str] = Field(
-        min_length=1, description="One line per matchup, e.g. \"Gridiron Gang def. Danger Zone 128.4-101.2\""
+        min_length=1, description="One line per matchup, e.g. \"Gridiron Gang def. Danger Zone 128.42-101.18\""
     )
     high_scorer: str | None = None
     standings_leader: str | None = None
@@ -90,6 +90,19 @@ class RecapGenerateRequest(BaseModel):
 
 class RecapGenerateResponse(BaseModel):
     text: str
+
+
+class RecapDetailRequest(BaseModel):
+    """
+    A line or two of commentary for one section of the write-up (its Details), from what that section shows — the
+    same "facts in, prose out" as /recap/generate, for one section rather than the whole week.
+    """
+
+    league_name: str
+    week: int
+    section: str = Field(min_length=1, description="The section's name, e.g. \"High Scorer\"")
+    facts: list[str] = Field(min_length=1, description="What the section shows, a line each")
+    tone: str = "a witty, lightly roasting fantasy football league commissioner"
 
 
 # ---- Payout reading (POST /payouts/parse) ---------------------------------

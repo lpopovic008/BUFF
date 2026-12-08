@@ -1102,3 +1102,36 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A section's Details, and at the end of its line, AI to write some (see DetailAi). */
+.recap-neon .rn-detail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.recap-neon .rn-detail-row > textarea {
+  flex: 1;
+  min-width: 0;
+}
+.recap-neon .rn-detail-ai {
+  flex-shrink: 0;
+  margin-top: 2px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.75;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+.recap-neon .rn-detail-ai:hover {
+  opacity: 1;
+}
+.recap-neon .rn-detail-ai:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.recap-neon .rn-detail-ai-error {
+  outline: 1px solid var(--status-critical, #ef4444);
+}

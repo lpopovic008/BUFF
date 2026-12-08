@@ -15,6 +15,7 @@ import { useRecapWriteup } from "@/app/(chrome)/recap/useRecapWriteup";
 import { RecapEditor } from "@/app/(chrome)/recap/RecapEditor";
 import { RecapContents } from "@/app/(chrome)/recap/RecapContents";
 import { FloorFolder, FloorFolders } from "@/components/FloorFolders";
+import type { RecapSectionKey } from "@/lib/recap-model";
 import { Select } from "@/components/ui/Dropdown";
 
 /** The weeks there's a write-up for to pick from (the preseason's, 0, and the NFL's 18 — more if the league runs on). */
@@ -115,7 +116,10 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
   // isn't one), and a section to add — the one on screen lit.
   const folderList: FloorFolder[] = contentsProps
     ? [
-        ...contentsProps.entries.filter((e) => e.key !== "upcoming").map((e) => ({ key: e.key, label: e.label, emoji: e.emoji })),
+        ...contentsProps.entries
+          .filter((e) => e.key !== "upcoming")
+          // (A section moves among its own part's sections: this week's, or the upcoming week's.)
+          .map((e) => ({ key: e.key, label: e.label, emoji: e.emoji, group: e.section ? (e.nested ? "upcoming" : "week") : undefined })),
         ...(contentsProps.toAdd.length > 0 ? [{ key: "add", label: "Add a section", emoji: "+" }] : []),
       ]
     : [];
@@ -329,8 +333,10 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
                   <RecapEditor
                     {...editorProps}
                     room
-                    // (Each section's buttons are its row's in the contents beside it, where there is one.)
-                    controls={!contentsSlot}
+                    // (Each section's buttons are its row's in the contents beside it, where there is one; on a phone, its
+                    // tab's on the floor, held and dragged — along the row to move it, to the bin to take it out.)
+                    controls={!contentsSlot && !folders}
+                    adds={!contentsSlot}
                   />
                 )}
               </div>
@@ -343,7 +349,15 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
       {/* On a phone, its parts as tabs standing on the floor, the one on screen jumped up. */}
       {folders && ready && !error && folderList.length > 0 ? (
         <div className={`transition-opacity ease-out ${up ? "opacity-100" : "pointer-events-none opacity-0"}`} style={{ transitionDuration: `${RISE_MS}ms` }}>
-          <FloorFolders folders={folderList} picked={shownFolder} onPick={toFolder} room={folders} label="Write-up sections" />
+          <FloorFolders
+            folders={folderList}
+            picked={shownFolder}
+            onPick={toFolder}
+            onMove={(from, to) => contentsProps?.onPlace(folderList[from].key as RecapSectionKey, folderList[to].key as RecapSectionKey)}
+            onRemove={(i) => contentsProps?.onRemove(folderList[i].key as RecapSectionKey)}
+            room={folders}
+            label="Write-up sections"
+          />
         </div>
       ) : null}
     </>

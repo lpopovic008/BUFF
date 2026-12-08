@@ -10,6 +10,7 @@ import {
   isExtraSection,
   isUpcomingSection,
   recapLayout,
+  joinRecapModel,
   isSectionIncluded,
   isDetailShown,
   upcomingWeekLabel,
@@ -28,7 +29,7 @@ import { LeagueTeamOption } from "@/hooks/useLeagueTeams";
 import { WeekRecapData } from "@/lib/league-data";
 import { PayoutLedger } from "@/lib/payouts";
 import { recapDisplayFont } from "@/lib/fonts";
-import { generateAiRecap } from "@/lib/recap-ai";
+import { generateAiDetail, generateAiRecap } from "@/lib/recap-ai";
 import { useRouter } from "next/navigation";
 import { useProAccess } from "@/lib/billing";
 import { ProBadge } from "@/components/ProBadge";
@@ -97,16 +98,70 @@ function SectionHeader({ emoji, label }: { emoji: string; label: string }) {
   );
 }
 
-/** Freeform commentary — always a visible textarea, sized/weighted/colored exactly like the graphic's own Detail text (bright bold white), so what you type here is what the picture will show. */
-function DetailField({ value, onChange, placeholder = "Add a detail…" }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+/** Freeform commentary — always a visible textarea, sized/weighted/colored exactly like the graphic's own Detail text (bright bold white), so what you type here is what the picture will show — and at the end of its line, AI to write some (see DetailAi). */
+function DetailField({ value, onChange, placeholder = "Add a detail…", ai }: { value: string; onChange: (v: string) => void; placeholder?: string; ai?: DetailAiProps }) {
   return (
-    <textarea
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      rows={2}
-      className="rn-detail-textarea"
-    />
+    <div className="rn-detail-row">
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        rows={2}
+        className="rn-detail-textarea"
+      />
+      {ai ? <DetailAi {...ai} value={value} onChange={onChange} /> : null}
+    </div>
+  );
+}
+
+/** What DetailAi writes from: the section's name, and what it shows (asked for when it's pressed). */
+interface DetailAiProps {
+  section: string;
+  facts: () => string[];
+  leagueName: string | null;
+  week: number;
+}
+
+/**
+ * A section's Details written by AI: pressed, a line or two of commentary on what the section shows, added after
+ * whatever's written there already (nothing's ever overwritten). Commish Pro's, as the AI Recap is — without it, to
+ * where to subscribe.
+ */
+function DetailAi({ section, facts, leagueName, week, value, onChange }: DetailAiProps & { value: string; onChange: (v: string) => void }) {
+  const [status, setStatus] = useState<"idle" | "writing" | "error">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const { pro } = useProAccess();
+  const router = useRouter();
+  const lines = leagueName ? facts() : [];
+  const write = async () => {
+    if (!pro) {
+      router.push("/settings#pro");
+      return;
+    }
+    if (!leagueName || lines.length === 0) return;
+    setStatus("writing");
+    setError(null);
+    try {
+      const text = (await generateAiDetail({ leagueName, week, section, facts: lines })).trim();
+      onChange(value.trim() ? `${value.trimEnd()} ${text}` : text);
+      setStatus("idle");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setStatus("error");
+    }
+  };
+  const label = !leagueName || lines.length === 0 ? "AI details: once this week's results are in" : status === "error" && error ? `AI details: ${error}` : "Write details with AI";
+  return (
+    <button
+      type="button"
+      onClick={write}
+      disabled={status === "writing" || !leagueName || lines.length === 0}
+      title={label}
+      aria-label={label}
+      className={`rn-detail-ai ${status === "error" ? "rn-detail-ai-error" : ""}`}
+    >
+      {status === "writing" ? "…" : "✨"}
+    </button>
   );
 }
 
@@ -124,8 +179,13 @@ function GrowingTextarea({ value, onChange, placeholder, className }: { value: s
 
 /** In the League Room, a section's own Details: always there under what it shows, a small grey "Add details…" until
  * it's written in — then the graphic's own Detail text — as tall as what's written in it. */
-function RoomDetails({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <GrowingTextarea value={value} onChange={onChange} placeholder="Add details…" className="rn-detail-textarea rn-room-details" />;
+function RoomDetails({ value, onChange, ai }: { value: string; onChange: (v: string) => void; ai?: DetailAiProps }) {
+  return (
+    <div className="rn-detail-row">
+      <GrowingTextarea value={value} onChange={onChange} placeholder="Add details…" className="rn-detail-textarea rn-room-details" />
+      {ai ? <DetailAi {...ai} value={value} onChange={onChange} /> : null}
+    </div>
+  );
 }
 
 /** In the League Room, a section's title as the graphic draws it — its emoji either side of its name — the name typed
@@ -424,13 +484,13 @@ function RecordsStandingsBody({ recapData, teams }: { recapData: WeekRecapData |
   );
 }
 
-/** One line per real matchup this week, in the same "W def. L 128.4-101.2" shape the backend's prompt expects — byes (a game with only one team) are skipped since there's nothing to narrate. */
+/** One line per real matchup this week, in the same "W def. L 128.42-101.18" shape (to the hundredth, as Sleeper scores — tenths would tie two close games) the backend's prompt expects — byes (a game with only one team) are skipped since there's nothing to narrate. */
 function buildMatchupLines(recapData: WeekRecapData): string[] {
   return recapData.games
     .filter((g) => g.teams.length === 2)
     .map((g) => {
       const [a, b] = g.teams;
-      const fmt = (n: number) => n.toFixed(1);
+      const fmt = (n: number) => n.toFixed(2);
       if (a.points === b.points) return `${a.teamName} tied ${b.teamName} ${fmt(a.points)}-${fmt(b.points)}`;
       const [winner, loser] = a.points > b.points ? [a, b] : [b, a];
       return `${winner.teamName} def. ${loser.teamName} ${fmt(winner.points)}-${fmt(loser.points)}`;
@@ -625,7 +685,8 @@ function SectionBox({
       className={`rn-card ${poster ? "rn-poster-card" : ""} ${included ? "" : "rn-excluded"} ${over ? "rn-drop-over" : ""}`}
       {...drop}
     >
-      {controls ? (
+      {/* (Without its buttons, one left out still has its box, to put it back in.) */}
+      {controls || !included ? (
         <label
           className="rn-include-toggle-wrap"
           title={included ? "Included — click to leave this out" : "Excluded — click to include it"}
@@ -687,6 +748,7 @@ export function RecapSectionsEditor({
   onAddSection,
   room = false,
   controls = true,
+  adds = controls,
   only,
 }: {
   model: RecapModel;
@@ -714,6 +776,8 @@ export function RecapSectionsEditor({
   room?: boolean;
   /** Each section's own buttons — to leave it out, to take it out — for where there's no contents beside it to do it. */
   controls?: boolean;
+  /** The section to add at the bottom, in the League Room (out of it, always) — as `controls`, unless said otherwise. */
+  adds?: boolean;
   /**
    * Just one part of it (on a phone in the League Room, picked on the floor): the title ("title"), one section (its
    * key), or the section to add ("add") — none, all of it.
@@ -743,9 +807,22 @@ export function RecapSectionsEditor({
       <SectionHeader emoji={emoji} label={label} />
     );
   };
-  // Its Details: in the League Room, always there under it; elsewhere, the box behind its "+".
-  const details = (value: string, onDetail: (v: string) => void) =>
-    room ? <RoomDetails value={value} onChange={onDetail} /> : <DetailField value={value} onChange={onDetail} />;
+  // What a section shows, a line each, for AI to write its Details from: its own part of the write-up's text, less its
+  // Details and the upcoming week's heading.
+  const sectionFacts = (key: RecapSectionKey, detail: string) => () => {
+    const own = new Set(detail.split("\n").map((l) => l.trim()).filter(Boolean));
+    return joinRecapModel({ ...model, layout: [key], include: { ...model.include, [key]: true } })
+      .split("\n")
+      .slice(2)
+      .map((l) => l.trim())
+      .filter((l) => l && !own.has(l) && !/^UPCOMING WEEK \d+:$/.test(l));
+  };
+  // Its Details: in the League Room, always there under it; elsewhere, the box behind its "+" — either way, AI at the
+  // end of its line to write some.
+  const details = (key: RecapSectionKey, value: string, onDetail: (v: string) => void) => {
+    const ai: DetailAiProps = { section: sectionName(key, model).label, facts: sectionFacts(key, value), leagueName: recapData?.league.name ?? null, week };
+    return room ? <RoomDetails value={value} onChange={onDetail} ai={ai} /> : <DetailField value={value} onChange={onDetail} ai={ai} />;
+  };
 
   // A Matchup of the Week's Detail, wherever it's kept: a field of its own for the first two, `more` for the rest.
   const matchupDetail = (key: RecapSectionKey): string => {
@@ -781,7 +858,7 @@ export function RecapSectionsEditor({
         }
         detailShown={detailShown(key)}
         onToggleDetail={() => toggleDetail(key)}
-        detail={details(matchupDetail(key), (v) => setMatchupDetail(key, v))}
+        detail={details(key, matchupDetail(key), (v) => setMatchupDetail(key, v))}
       >
         {decidedMatchupFor(teams, result) ? (
           <DecidedMatchupBody matchup={result} teams={teams} />
@@ -815,7 +892,7 @@ export function RecapSectionsEditor({
         }
         detailShown={detailShown(key)}
         onToggleDetail={() => toggleDetail(key)}
-        detail={details(matchupDetail(key), (v) => setMatchupDetail(key, v))}
+        detail={details(key, matchupDetail(key), (v) => setMatchupDetail(key, v))}
       >
         <PreviewMatchupBody
           pick={pickAt(matchups.upcomingPicks, n)}
@@ -838,7 +915,7 @@ export function RecapSectionsEditor({
         header={head("aiRecap")}
         detailShown={detailShown("aiRecap")}
         onToggleDetail={() => toggleDetail("aiRecap")}
-        detail={details(model.aiRecapDetail, (v) => set("aiRecapDetail", v))}
+        detail={details("aiRecap", model.aiRecapDetail, (v) => set("aiRecapDetail", v))}
       >
         <AiRecapBody
           value={model.aiRecap}
@@ -861,7 +938,7 @@ export function RecapSectionsEditor({
         header={head("highScorer")}
         detailShown={detailShown("highScorer")}
         onToggleDetail={() => toggleDetail("highScorer")}
-        detail={details(model.highScorerDetail, (v) => set("highScorerDetail", v))}
+        detail={details("highScorer", model.highScorerDetail, (v) => set("highScorerDetail", v))}
       >
         <HighScorerBody {...live} playerNames={playerNames} />
         <HighScorerSentence {...live} playerNames={playerNames} />
@@ -876,7 +953,7 @@ export function RecapSectionsEditor({
         header={head("winners")}
         detailShown={detailShown("winners")}
         onToggleDetail={() => toggleDetail("winners")}
-        detail={details(model.winnersDetail, (v) => set("winnersDetail", v))}
+        detail={details("winners", model.winnersDetail, (v) => set("winnersDetail", v))}
       >
         <WinnersBody {...live} />
       </SectionBox>
@@ -890,7 +967,7 @@ export function RecapSectionsEditor({
         header={head("lastWeek")}
         detailShown={detailShown("lastWeek")}
         onToggleDetail={() => toggleDetail("lastWeek")}
-        detail={details(model.lastWeekDetail, (v) => set("lastWeekDetail", v))}
+        detail={details("lastWeek", model.lastWeekDetail, (v) => set("lastWeekDetail", v))}
       >
         <LastWeekBody {...live} />
       </SectionBox>
@@ -904,7 +981,7 @@ export function RecapSectionsEditor({
         header={head("standings")}
         detailShown={detailShown("standings")}
         onToggleDetail={() => toggleDetail("standings")}
-        detail={details(model.standingsDetail, (v) => set("standingsDetail", v))}
+        detail={details("standings", model.standingsDetail, (v) => set("standingsDetail", v))}
       >
         <StandingsBody {...live} />
       </SectionBox>
@@ -918,7 +995,7 @@ export function RecapSectionsEditor({
         header={head("records")}
         detailShown={detailShown("records")}
         onToggleDetail={() => toggleDetail("records")}
-        detail={details(model.recordsDetail, (v) => set("recordsDetail", v))}
+        detail={details("records", model.recordsDetail, (v) => set("recordsDetail", v))}
       >
         <RecordsStandingsBody recapData={recapData} teams={teams} />
       </SectionBox>
@@ -976,7 +1053,7 @@ export function RecapSectionsEditor({
 
       {/* On a phone, where there's no contents down the side: a section to add (in the League Room, wherever the
           sections have their own buttons — not beside the contents, which has its own). */}
-      {onAddSection && missing.length > 0 && (only === undefined || only === "add") && (controls || !room) ? (
+      {onAddSection && missing.length > 0 && (only === undefined || only === "add") && (adds || !room) ? (
         <label data-recap-section="add" className={`rn-add-section ${room ? "" : "md:hidden"}`}>
           <span>+ Add a section</span>
           {/* This week's recap, then next week's previews — each under its own heading. */}

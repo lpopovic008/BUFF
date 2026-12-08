@@ -4,6 +4,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FLOOR_TILT, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/Icon";
+import { CARRY_EVENT } from "@/components/FloorFolders";
 
 /** What the League Room's floor offers, each a button lying on a square of its grid. */
 export type FloorAction = "bench" | "graph" | "payouts" | "writeups" | "history";
@@ -503,13 +504,17 @@ export function FloorPager({
     const cancel = (e: PointerEvent) => {
       if (start && e.pointerId === start.id) start = null;
     };
+    // (A tab on the floor held up to be carried: where it's carried isn't a swipe.)
+    const carried = () => (start = null);
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener(CARRY_EVENT, carried);
     return () => {
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener(CARRY_EVENT, carried);
     };
   }, [hidden, floorBottom, pages]);
   // A trackpad's swipe: its sideways scrolling added up till it's far enough for a step — one a swipe, however long

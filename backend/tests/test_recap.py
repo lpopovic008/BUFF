@@ -97,3 +97,40 @@ def test_generate_recap_502s_when_gemini_returns_no_text():
         assert res.status_code == 502
     finally:
         app.dependency_overrides.clear()
+
+
+DETAIL_REQUEST = {
+    "league_name": "Test League",
+    "week": 3,
+    "section": "High Scorer",
+    "facts": ["Gridiron Gang scored 151.32, the most this week", "Josh Allen led them with 34.52"],
+}
+
+
+def test_generate_detail_without_api_key_returns_503(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    res = client.post("/recap/detail", json=DETAIL_REQUEST)
+    assert res.status_code == 503
+
+
+def test_generate_detail_rejects_empty_facts():
+    app.dependency_overrides[get_gemini_client] = lambda: _FakeGeminiClient()
+    try:
+        res = client.post("/recap/detail", json={**DETAIL_REQUEST, "facts": []})
+        assert res.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_generate_detail_returns_the_text_and_sends_the_section_and_facts():
+    fake = _FakeGeminiClient("Gridiron Gang didn't just win, they made it look easy.")
+    app.dependency_overrides[get_gemini_client] = lambda: fake
+    try:
+        res = client.post("/recap/detail", json=DETAIL_REQUEST)
+        assert res.status_code == 200
+        assert res.json() == {"text": "Gridiron Gang didn't just win, they made it look easy."}
+        sent = fake.models.last_kwargs
+        assert "High Scorer" in sent["config"].system_instruction
+        assert "Josh Allen led them with 34.52" in sent["contents"]
+    finally:
+        app.dependency_overrides.clear()

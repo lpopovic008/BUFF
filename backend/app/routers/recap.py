@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from google import genai
 from google.genai import errors, types
 
-from ..models import RecapGenerateRequest, RecapGenerateResponse
+from ..models import RecapDetailRequest, RecapGenerateRequest, RecapGenerateResponse
 
 router = APIRouter(prefix="/recap", tags=["recap"])
 
@@ -57,12 +57,21 @@ def _build_prompt(req: RecapGenerateRequest) -> tuple[str, str]:
     return system, "\n".join(lines)
 
 
-@router.post("/generate", response_model=RecapGenerateResponse)
-def generate_recap(
-    req: RecapGenerateRequest,
-    client: genai.Client = Depends(get_gemini_client),
-) -> RecapGenerateResponse:
-    system, user_content = _build_prompt(req)
+def _build_detail_prompt(req: RecapDetailRequest) -> tuple[str, str]:
+    system = (
+        f"You are writing one or two short sentences of commentary as {req.tone} "
+        f"for the \"{req.section}\" section of a fantasy football league's weekly "
+        "recap. Use ONLY the facts given below - never invent a stat, a player, "
+        "or a result you weren't given. The section already shows these facts, "
+        "so add color and a take rather than restating every number. "
+        "Plain prose only: no headers, no bullet points, no markdown, no emoji."
+    )
+    lines = [f"League: {req.league_name}", f"Week: {req.week}", f"Section: {req.section}", "", "What it shows:"]
+    lines += [f"- {fact}" for fact in req.facts]
+    return system, "\n".join(lines)
+
+
+def _write(client: genai.Client, system: str, user_content: str) -> RecapGenerateResponse:
     try:
         response = client.models.generate_content(
             model=GEMINI_MODEL,
@@ -79,3 +88,20 @@ def generate_recap(
     if not text:
         raise HTTPException(status_code=502, detail="Gemini returned no text.")
     return RecapGenerateResponse(text=text)
+
+
+@router.post("/generate", response_model=RecapGenerateResponse)
+def generate_recap(
+    req: RecapGenerateRequest,
+    client: genai.Client = Depends(get_gemini_client),
+) -> RecapGenerateResponse:
+    return _write(client, *_build_prompt(req))
+
+
+@router.post("/detail", response_model=RecapGenerateResponse)
+def generate_detail(
+    req: RecapDetailRequest,
+    client: genai.Client = Depends(get_gemini_client),
+) -> RecapGenerateResponse:
+    """A section's Details: a line or two of commentary on what the section shows."""
+    return _write(client, *_build_detail_prompt(req))
