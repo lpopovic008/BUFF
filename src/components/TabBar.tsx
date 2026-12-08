@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon, LeagueRoomIcon, SwapIcon, TrendIcon, UserIcon } from "@/components/ui/Icon";
-import { litPlate, useProMember } from "@/lib/billing";
+import { useProMember } from "@/lib/billing";
+import { NEON_STOPS } from "@/lib/neon";
 
 /**
  * The app's pages, in order, and whether each is the one at `pathname` — the phone's tab bar and the header's tabs
@@ -24,12 +25,15 @@ export function appPages(pathname: string, home = false) {
 /** The pages standing in the room, whose floor runs right under the tab bar to the screen's bottom. */
 const ROOM_PAGES = new Set(["/", "/league", "/values", "/monitor", "/settings"]);
 
-// Each button is its whole column of the bar, to tap; the one you're on lit by just a small square of the theme's
-// tag color around its icon (the neon's, for a Commish Pro member), not the whole column — nor, tapped, the phone's own
-// grey flash over the column.
+// Each button is its whole column of the bar, to tap — not lit, nor, tapped, given the phone's own grey flash over the
+// column. The one you're on is told by its icon alone: grown into the room its column has round it, and drawn in the
+// neon (pink to cyan to green, corner to corner) for a Commish Pro member, in the ink at full strength for anyone else.
 const tabClass = (active: boolean) =>
-  `flex h-full items-center justify-center transition-colors [-webkit-tap-highlight-color:transparent] ${active ? "" : "text-ink-secondary hover:text-ink-primary active:scale-90"}`;
-const iconClass = (active: boolean, member: boolean) => `flex items-center justify-center p-1.5 ${active ? litPlate(member) : ""}`;
+  `flex h-full items-center justify-center transition-colors [-webkit-tap-highlight-color:transparent] ${active ? "text-ink-primary" : "text-ink-secondary hover:text-ink-primary active:scale-90"}`;
+const iconClass = (active: boolean) =>
+  `flex items-center justify-center transition-transform duration-200 ease-out motion-reduce:transition-none ${active ? "scale-[1.4]" : ""}`;
+/** The neon an icon's drawn in (see tabClass): across its 20-unit box, corner to corner. */
+const NEON_ID = "tabbar-neon";
 
 /**
  * On a phone, the app's pages along the bottom of the screen: Profile & settings,
@@ -69,12 +73,23 @@ export function TabBar() {
         ROOM_PAGES.has(pathname) ? "" : "bg-page/95 backdrop-blur"
       }`}
     >
+      {member ? (
+        <svg aria-hidden width={0} height={0} className="absolute">
+          <defs>
+            <linearGradient id={NEON_ID} gradientUnits="userSpaceOnUse" x1={2} y1={2} x2={18} y2={18}>
+              {NEON_STOPS.map((s) => (
+                <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+              ))}
+            </linearGradient>
+          </defs>
+        </svg>
+      ) : null}
       {/* As many columns as there are pages, the buttons spread evenly across the screen. */}
       <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map(({ href, label, icon: Icon, active }) => (
           <Link key={href} href={href} aria-label={label} title={label} aria-current={active ? "page" : undefined} className={tabClass(active)}>
-            <span className={iconClass(active, member)}>
-              <Icon width={22} height={22} />
+            <span className={iconClass(active)}>
+              <Icon width={22} height={22} {...(active && member ? { stroke: `url(#${NEON_ID})` } : {})} />
             </span>
           </Link>
         ))}
