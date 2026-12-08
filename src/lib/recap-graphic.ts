@@ -27,8 +27,6 @@ import {
   isUpcomingSection,
   recapLayout,
   upcomingWeekLabel,
-  WHO_WILL_PREVAIL,
-  GOOD_LUCK_TO_ALL,
   matchupNumber,
   matchupTitle,
   MoreMatchup,
@@ -295,6 +293,8 @@ export interface PreviewMatchup {
   teamB: MatchupTeam;
   statsA?: TeamPointsStats | null;
   statsB?: TeamPointsStats | null;
+  /** Their all-time record against each other, team A's first. */
+  record?: { wins: number; losses: number } | null;
 }
 
 /** The High Scorer section's live data: the week's top-3-scoring teams and the winning team's top 3 individual players. */
@@ -779,14 +779,19 @@ class Layout {
       const cx = inner.x + inner.width / 2;
       let h = this.sectionHeader(paint, inner, title);
       h += 16;
-      h += drawText(this.ctx, paint, cx, inner.y + h, inner.width, data.bowlName.toUpperCase(), {
-        size: 30,
-        color: COLOR.primary,
-        lineHeight: 36,
-        align: "center",
-        family: this.gctx.displayFamily,
-      });
-      h += 24;
+      // Its title, when it's been given one.
+      if (data.bowlName.trim()) {
+        h += drawText(this.ctx, paint, cx, inner.y + h, inner.width, data.bowlName.toUpperCase(), {
+          size: 30,
+          color: COLOR.primary,
+          lineHeight: 36,
+          align: "center",
+          family: this.gctx.displayFamily,
+        });
+        h += 24;
+      } else {
+        h += 8;
+      }
 
       const avatarR = 40;
       // Each team's PF and PA (and their ranks) stacked on its outside, where there are any: the teams moved in to
@@ -808,7 +813,14 @@ class Layout {
         this.ctx.font = `800 14px ${FONT_STACK}`;
         this.ctx.textAlign = "center";
         this.ctx.textBaseline = "middle";
-        this.ctx.fillText("VS", cx, rowY + avatarR);
+        // The VS — and under it their record against each other, the two together centred on the logos.
+        const mid = rowY + avatarR;
+        this.ctx.fillText("VS", cx, data.record ? mid - 10 : mid);
+        if (data.record) {
+          this.ctx.fillStyle = COLOR.secondary;
+          this.ctx.font = `700 15px ${FONT_STACK}`;
+          this.ctx.fillText(`${data.record.wins}–${data.record.losses}`, cx, mid + 11);
+        }
         if (data.statsA) this.pointsStack(data.statsA, inner.x, "left", rowY + avatarR);
         if (data.statsB) this.pointsStack(data.statsB, inner.x + inner.width, "right", rowY + avatarR);
       }
@@ -1555,14 +1567,13 @@ function runLayout(
           );
           break;
         case "upcomingBowl":
-          l.previewMatchup(matchupTitle(1, true), matchups.upcoming ?? PLACEHOLDER_PREVIEW, model.upcomingBowlDetail, WHO_WILL_PREVAIL);
+          l.previewMatchup(matchupTitle(1, true), matchups.upcoming ?? PLACEHOLDER_PREVIEW, model.upcomingBowlDetail);
           break;
         case "upcomingHonorable":
           l.previewMatchup(
             matchupTitle(2, true),
             matchups.upcomingHonorable ?? PLACEHOLDER_PREVIEW,
-            model.upcomingHonorableDetail,
-            GOOD_LUCK_TO_ALL
+            model.upcomingHonorableDetail
           );
           break;
         default: {
@@ -1571,7 +1582,7 @@ function runLayout(
           if (n === null) break;
           const more = model.more?.[n as MoreMatchup];
           if (isUpcomingSection(key)) {
-            l.previewMatchup(matchupTitle(n, true), matchups.morePreviews?.[n] ?? PLACEHOLDER_PREVIEW, more?.detail ?? "", WHO_WILL_PREVAIL);
+            l.previewMatchup(matchupTitle(n, true), matchups.morePreviews?.[n] ?? PLACEHOLDER_PREVIEW, more?.detail ?? "");
           } else {
             l.decidedMatchup(matchups.more?.[n] ?? PLACEHOLDER_MATCHUP, more?.resultDetail ?? "");
           }

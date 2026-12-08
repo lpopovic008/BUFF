@@ -461,10 +461,10 @@ export function joinRecapModel(saved: RecapModel): string {
         break;
       }
       case "upcomingBowl":
-        lines.push(RECAP_HEADERS.upcomingBowl, ...model.upcomingBowlLines.split("\n"), "", model.upcomingBowlDetail, WHO_WILL_PREVAIL, "");
+        lines.push(RECAP_HEADERS.upcomingBowl, ...model.upcomingBowlLines.split("\n"), "", model.upcomingBowlDetail, "");
         break;
       case "upcomingHonorable":
-        lines.push(RECAP_HEADERS.upcomingHonorable, ...model.upcomingHonorableLines.split("\n"), "", model.upcomingHonorableDetail, GOOD_LUCK_TO_ALL, "");
+        lines.push(RECAP_HEADERS.upcomingHonorable, ...model.upcomingHonorableLines.split("\n"), "", model.upcomingHonorableDetail, "");
         break;
       default: {
         // A Matchup of the Week past the second: its result like the first Matchup Recap's, its preview like #1's.
@@ -473,7 +473,7 @@ export function joinRecapModel(saved: RecapModel): string {
         if (!more) continue;
         if (isUpcomingSection(key)) {
           const { emoji, label } = matchupTitle(n!, true);
-          lines.push(`${emoji} ${label}:`, ...more.lines.split("\n"), "", more.detail, WHO_WILL_PREVAIL, "");
+          lines.push(`${emoji} ${label}:`, ...more.lines.split("\n"), "", more.detail, "");
         } else {
           lines.push(more.result, more.resultDetail, "");
         }
@@ -481,7 +481,7 @@ export function joinRecapModel(saved: RecapModel): string {
     }
     last = key;
   }
-  // The sign-off closes the write-up: nothing after it.
+  // The last preview closes the write-up: nothing after it.
   if (last === "upcomingHonorable") lines.pop();
   return lines.join("\n");
 }
@@ -512,10 +512,20 @@ function readBlockUntilBlank(lines: string[], start: number): { block: string[];
 function splitOnTrailingMarker(
   lines: string[],
   start: number,
-  marker: string
+  marker: string,
+  /** Where the block ends without its marker (text written since the previews lost their closing line): the next
+   * section's header, the blank line before it not the block's — else the end of the text. */
+  stop?: (line: string) => boolean
 ): { lines: string[]; detail: string[]; next: number } | null {
-  const markerIndex = lines.indexOf(marker, start);
-  if (markerIndex === -1) return null;
+  let markerIndex = lines.indexOf(marker, start);
+  let next = markerIndex + 1;
+  if (markerIndex === -1) {
+    let end = start;
+    while (end < lines.length && !stop?.(lines[end])) end++;
+    if (end < lines.length && end > start && lines[end - 1] === "") end--;
+    markerIndex = end;
+    next = end;
+  }
 
   let detailStart = markerIndex - 1;
   const detail: string[] = [];
@@ -525,7 +535,7 @@ function splitOnTrailingMarker(
   }
   if (detailStart < start || lines[detailStart] !== "") return null;
 
-  return { lines: lines.slice(start, detailStart), detail, next: markerIndex + 1 };
+  return { lines: lines.slice(start, detailStart), detail, next };
 }
 
 /**
@@ -598,7 +608,7 @@ export function parseRecapModel(body: string): RecapModel | null {
 
   if (!isHeader(lines[i], "upcomingBowl")) return null;
   i++;
-  const upcomingBowl = splitOnTrailingMarker(lines, i, WHO_WILL_PREVAIL);
+  const upcomingBowl = splitOnTrailingMarker(lines, i, WHO_WILL_PREVAIL, (line) => isHeader(line, "upcomingHonorable"));
   if (!upcomingBowl) return null;
   i = upcomingBowl.next;
   if (lines[i] === "") i++;

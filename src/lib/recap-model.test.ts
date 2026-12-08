@@ -47,8 +47,10 @@ test("joinRecapModel produces the documented section order and blank-line spacin
   assert.equal(lines[2], "👑 The Sharks won THE BIJAN BOWL! Congrats to The Sharks!");
   assert.ok(text.includes(RECAP_HEADERS.winners));
   assert.ok(text.includes("UPCOMING WEEK 5:"));
-  assert.ok(text.includes("WHO WILL PREVAIL?!"));
-  assert.ok(text.endsWith("Good Luck to All!"));
+  // The previews end on their own detail: no rallying cry after them.
+  assert.ok(!text.includes("WHO WILL PREVAIL?!"));
+  assert.ok(!text.includes("Good Luck to All!"));
+  assert.ok(text.endsWith("<Detail>"));
 });
 
 test("parseRecapModel is the exact inverse of joinRecapModel for a fully-filled model", () => {
@@ -89,9 +91,17 @@ test("parseRecapModel returns null when a required header line is missing", () =
   assert.equal(parseRecapModel(text), null);
 });
 
-test("parseRecapModel returns null when the closing rallying-cry line is missing", () => {
-  const text = joinRecapModel(sampleModel()).replace("Good Luck to All!", "Good luck everyone!");
-  assert.equal(parseRecapModel(text), null);
+test("parseRecapModel still reads text saved with the previews' old closing lines", () => {
+  // As written before the previews lost them: "WHO WILL PREVAIL?!" after the first, "Good Luck to All!" closing it all.
+  const model = sampleModel();
+  const text = joinRecapModel(model)
+    .replace(`${model.upcomingBowlDetail}\n`, `${model.upcomingBowlDetail}\nWHO WILL PREVAIL?!\n`)
+    .concat("\nGood Luck to All!");
+  const parsed = parseRecapModel(text);
+  assert.equal(parsed?.upcomingBowlLines, model.upcomingBowlLines);
+  assert.equal(parsed?.upcomingBowlDetail, model.upcomingBowlDetail);
+  assert.equal(parsed?.upcomingHonorableLines, model.upcomingHonorableLines);
+  assert.equal(parsed?.upcomingHonorableDetail, model.upcomingHonorableDetail);
 });
 
 test("parseRecapModel handles an embedded blank line inside the upcoming-matchup preview", () => {
@@ -168,7 +178,7 @@ test("joinRecapModel follows the recap's own layout, added sections under their 
   // Sections left out of the layout are gone, and the upcoming heading comes before the one preview left.
   assert.ok(!text.includes(RECAP_HEADERS.winners));
   assert.ok(lines.indexOf("UPCOMING WEEK 5:") < lines.indexOf(RECAP_HEADERS.upcomingHonorable));
-  assert.equal(lines.at(-1), "Good Luck to All!");
+  assert.equal(lines.at(-1), "<Detail>");
 });
 
 test("parseRecapModel still reads text saved when the second matchup was the Honorable Mention", () => {

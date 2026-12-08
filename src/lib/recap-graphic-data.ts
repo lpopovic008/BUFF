@@ -44,7 +44,8 @@ export function decidedMatchupFor(teams: Record<number, GraphicTeam>, result: Bo
 export function previewMatchupFor(
   teams: Record<number, GraphicTeam>,
   preview: BowlMatchupPreview | null,
-  recapData: WeekRecapData | null = null
+  recapData: WeekRecapData | null = null,
+  recordBetween?: (a: number, b: number) => { wins: number; losses: number } | null
 ): PreviewMatchup | null {
   if (!preview) return null;
   const [aId, bId] = preview.rosterIds;
@@ -54,6 +55,7 @@ export function previewMatchupFor(
     teamB: teamFor(teams, bId),
     statsA: pointsStatsFor(recapData, aId),
     statsB: pointsStatsFor(recapData, bId),
+    record: recordBetween?.(aId, bId) ?? null,
   };
 }
 

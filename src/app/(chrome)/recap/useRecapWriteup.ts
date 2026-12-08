@@ -28,7 +28,6 @@ import {
   formatUpcomingBowlBlock,
   formatUpcomingHonorableBlock,
   resolveBowlMatchup,
-  resolveBowlMatchupPreview,
   BowlMatchupResult,
   BowlMatchupPreview,
   suggestMatchups,
@@ -212,8 +211,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
   // apart. Null wherever the flat text also falls back to brackets.
   const [bowlMatchup, setBowlMatchup] = useState<BowlMatchupResult | null>(null);
   const [honorableMatchup, setHonorableMatchup] = useState<BowlMatchupResult | null>(null);
-  const [upcomingBowlPreview, setUpcomingBowlPreview] = useState<BowlMatchupPreview | null>(null);
-  const [upcomingHonorablePreview, setUpcomingHonorablePreview] = useState<BowlMatchupPreview | null>(null);
   // How many Matchups of the Week there can be — one per game the league plays a week — and next week's games,
   // best first (see suggestMatchups), for filling in any added later.
   const [maxMatchups, setMaxMatchups] = useState(2);
@@ -224,11 +221,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
     for (const n of MORE_MATCHUPS) out[n] = recapData ? resolveBowlMatchup(pickAt(resultPicks, n), recapData.games) : null;
     return out;
   }, [resultPicks, recapData]);
-  const morePreviews = useMemo(() => {
-    const out: Record<number, BowlMatchupPreview | null> = {};
-    for (const n of MORE_MATCHUPS) out[n] = resolveBowlMatchupPreview(pickAt(upcomingPicks, n));
-    return out;
-  }, [upcomingPicks]);
 
   // Feeds the bowl-pick team selects — a league-wide roster dump, loaded lazily
   // (the picker shows "Loading teams…" until ready) and needed for both regular
@@ -264,8 +256,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
       setHighScorerNames({});
       setBowlMatchup(null);
       setHonorableMatchup(null);
-      setUpcomingBowlPreview(null);
-      setUpcomingHonorablePreview(null);
       setError(null);
       try {
         if (week === PRESEASON_WEEK) {
@@ -304,8 +294,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
               saveBowlPicks(leagueId, league.season, PRESEASON_WEEK + 1, upcoming);
             }
             setUpcomingPicks(upcoming);
-            setUpcomingBowlPreview(resolveBowlMatchupPreview(upcoming.bowlOfWeek));
-            setUpcomingHonorablePreview(resolveBowlMatchupPreview(upcoming.honorableBowl));
             const fresh = {
               ...buildPreseasonRecapModel({
                 layout: leagueLayout(leagueId),
@@ -375,8 +363,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
           setResultPicks(resultPick);
           setBowlMatchup(resolveBowlMatchup(resultPick.bowlOfWeek, data.games));
           setHonorableMatchup(resolveBowlMatchup(resultPick.honorableBowl, data.games));
-          setUpcomingBowlPreview(resolveBowlMatchupPreview(upcoming.bowlOfWeek));
-          setUpcomingHonorablePreview(resolveBowlMatchupPreview(upcoming.honorableBowl));
 
           const summary = summarizeWeek(leagueMoney.ledger, week);
           const leaderIds = summary?.highScorer
@@ -432,8 +418,6 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
    */
   function handlePicksSaved(picks: RecapBowlPicks) {
     setUpcomingPicks(picks);
-    setUpcomingBowlPreview(resolveBowlMatchupPreview(picks.bowlOfWeek));
-    setUpcomingHonorablePreview(resolveBowlMatchupPreview(picks.honorableBowl));
     if (!leagueId || week === null) return;
     if (week !== PRESEASON_WEEK && !recapData) return;
     // Before Week 1 there are no standings for the previews' PF/PA yet.
@@ -569,6 +553,27 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
     changeLayout(next);
   };
 
+  // Each team's points for and against through this week and their ranks in the league, and every two teams' all-time record against each other
+  // (by manager, see useAllTimeHeadToHead), for next week's Matchups of the Week.
+  const allTime = useAllTimeHeadToHead(leagueId ?? "");
+  const teamStats = useMemo(() => {
+    const rows = new Map((recapData?.standingsAfter ?? []).map((r) => [r.rosterId, r]));
+    return {
+      of: (rosterId: number) => pointsStatsFor(recapData, rosterId),
+      between: (a: number, b: number) => {
+        const [ra, rb] = [rows.get(a), rows.get(b)];
+        if (!ra || !rb) return null;
+        return allTime.get(headToHeadKey(a, ra.ownerId))?.get(headToHeadKey(b, rb.ownerId)) ?? { wins: 0, losses: 0 };
+      },
+    };
+  }, [recapData, allTime]);
+  // Next week's Matchups of the Week as the graphic draws them: once both teams are picked, titled or not, so it shows
+  // them as the editor does.
+  const graphicPreview = (n: number): BowlMatchupPreview | null => {
+    const pick = pickAt(upcomingPicks, n);
+    return pick.rosterIds.length === 2 ? { bowlName: pick.name.trim(), rosterIds: [pick.rosterIds[0], pick.rosterIds[1]] } : null;
+  };
+
   const actions = useRecapActions({
     leagueId: leagueId ?? "",
     season: header?.season ?? "",
@@ -594,30 +599,17 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
     googleClientId,
     bowlMatchup,
     honorableMatchup,
-    upcomingMatchup: upcomingBowlPreview,
-    upcomingHonorableMatchup: upcomingHonorablePreview,
+    upcomingMatchup: graphicPreview(1),
+    upcomingHonorableMatchup: graphicPreview(2),
     moreMatchups: moreResults,
-    morePreviews,
+    morePreviews: Object.fromEntries(MORE_MATCHUPS.map((n) => [n, graphicPreview(n)])),
+    recordBetween: teamStats.between,
     teams: teamsById,
     recapData,
     ledger: money?.ledger ?? null,
     playerNames: highScorerNames,
   });
 
-  // Each team's points for and against through this week and their ranks in the league, and every two teams' all-time record against each other
-  // (by manager, see useAllTimeHeadToHead), for next week's Matchups of the Week.
-  const allTime = useAllTimeHeadToHead(leagueId ?? "");
-  const teamStats = useMemo(() => {
-    const rows = new Map((recapData?.standingsAfter ?? []).map((r) => [r.rosterId, r]));
-    return {
-      of: (rosterId: number) => pointsStatsFor(recapData, rosterId),
-      between: (a: number, b: number) => {
-        const [ra, rb] = [rows.get(a), rows.get(b)];
-        if (!ra || !rb) return null;
-        return allTime.get(headToHeadKey(a, ra.ownerId))?.get(headToHeadKey(b, rb.ownerId)) ?? { wins: 0, losses: 0 };
-      },
-    };
-  }, [recapData, allTime]);
 
   // Loaded: the week's own data (or the preseason's header) in.
   const ready = isLoaded && !error;

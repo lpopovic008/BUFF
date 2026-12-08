@@ -54,6 +54,8 @@ export interface RecapActionsArgs {
   /** The same for the Matchups of the Week past the second, by number (3 on). */
   moreMatchups?: Record<number, BowlMatchupResult | null>;
   morePreviews?: Record<number, BowlMatchupPreview | null>;
+  /** Two teams' all-time record against each other (the first's), for the previews' graphic, as the editor shows it. */
+  recordBetween?: (a: number, b: number) => { wins: number; losses: number } | null;
   /** Roster id -> team name/logo/username, for turning the matchups above into the graphic's MatchupTeam shape, and for the Winners/Standings sections' usernames. */
   teams: Record<number, GraphicTeam>;
   /** This write-up's own week's matchup data and money ledger — feeds the graphic's High Scorer podium, Winners margins, and Updated Standings, the same live data the on-screen sections already show (see RecapSectionsEditor). Null in preseason or before it's loaded. */
@@ -162,10 +164,10 @@ export function useRecapActions(args: RecapActionsArgs) {
     return {
       bowl: decidedMatchupFor(canvasTeams, args.bowlMatchup),
       honorable: decidedMatchupFor(canvasTeams, args.honorableMatchup),
-      upcoming: previewMatchupFor(canvasTeams, args.upcomingMatchup, args.recapData),
-      upcomingHonorable: previewMatchupFor(canvasTeams, args.upcomingHonorableMatchup, args.recapData),
+      upcoming: previewMatchupFor(canvasTeams, args.upcomingMatchup, args.recapData, args.recordBetween),
+      upcomingHonorable: previewMatchupFor(canvasTeams, args.upcomingHonorableMatchup, args.recapData, args.recordBetween),
       more: Object.fromEntries(Object.entries(args.moreMatchups ?? {}).map(([n, m]) => [n, decidedMatchupFor(canvasTeams, m)])),
-      morePreviews: Object.fromEntries(Object.entries(args.morePreviews ?? {}).map(([n, m]) => [n, previewMatchupFor(canvasTeams, m, args.recapData)])),
+      morePreviews: Object.fromEntries(Object.entries(args.morePreviews ?? {}).map(([n, m]) => [n, previewMatchupFor(canvasTeams, m, args.recapData, args.recordBetween)])),
       highScorer: highScorerForGraphic(
         args.recapData,
         args.ledger,

@@ -12,8 +12,6 @@ import {
   recapLayout,
   isSectionIncluded,
   isDetailShown,
-  WHO_WILL_PREVAIL,
-  GOOD_LUCK_TO_ALL,
   upcomingWeekLabel,
   DETAIL_FIELD,
   matchupNumber,
@@ -223,8 +221,8 @@ function PreviewMatchupBody({
   }
   const rosterIds = pick?.rosterIds ?? [];
   const [a, b] = [rosterIds[0], rosterIds[1]];
-  // On each team's outside, once it's picked, its PF over its PA with their ranks; under the VS, once both are, their
-  // record against each other, the left team's first.
+  // On each team's outside, once it's picked, its PF over its PA with their ranks; with the VS, once both are, their
+  // record against each other, the left team's first — the two together centred on the logos.
   const points = (id: number | undefined, side: "left" | "right") => {
     const of = id !== undefined ? stats?.of(id) : null;
     return <span className={`rn-points-stack rn-${side}`}>{of ? <PointsStack stats={of} /> : null}</span>;
@@ -239,8 +237,8 @@ function PreviewMatchupBody({
       <span className="rn-vs-col">
         <span className="rn-vs">VS</span>
         {between ? (
-          <span className="rn-alltime" title="Their all-time record against each other">
-            All-time {between.wins}–{between.losses}
+          <span className="rn-alltime" title="Their all-time record against each other, the left team's first">
+            {between.wins}–{between.losses}
           </span>
         ) : null}
       </span>
@@ -777,7 +775,7 @@ export function RecapSectionsEditor({
         header={
           <BowlNameInput
             value={pickAt(matchups.resultPicks, n).name}
-            placeholder={`Name the ${matchupTitle(n, false).label}…`}
+            placeholder="Matchup title…"
             onRename={(name) => matchups.onRenameResult(n, name)}
           />
         }
@@ -810,7 +808,7 @@ export function RecapSectionsEditor({
             <SectionHeader emoji={emoji} label={label} />
             <BowlNameInput
               value={pickAt(matchups.upcomingPicks, n).name}
-              placeholder={`Name next week's ${label}…`}
+              placeholder="Matchup title…"
               onRename={(name) => matchups.onRenameUpcoming(n, name)}
             />
           </>
@@ -825,8 +823,6 @@ export function RecapSectionsEditor({
           onChangeTeam={(slot, rosterId) => matchups.onChangeUpcomingTeam(n, slot, rosterId)}
           stats={matchups.teamStats}
         />
-        {/* The second closes the house style's write-up; every other one asks who'll win. */}
-        <p className="rn-trailer">{n === 2 ? GOOD_LUCK_TO_ALL : WHO_WILL_PREVAIL}</p>
       </SectionBox>
     );
   };
