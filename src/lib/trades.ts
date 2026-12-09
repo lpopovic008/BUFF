@@ -213,8 +213,8 @@ export interface TradeSide {
   /** FAAB dollars received. */
   faab: number;
   /**
-   * What it got, added up, when traded and now — before any added value. Each piece counts at its whole grade
-   * (to the hundred below, as it's shown), so the totals add up to what's on screen; so do `added` and `path`.
+   * What it got, added up, when traded and now — before any added value. Each piece counts at its exact value, as
+   * it's shown (its grade in full, "41.23"), so the totals add up to what's on screen; so do `added` and `path`.
    */
   then: number;
   now: number;
@@ -397,11 +397,6 @@ export function filterTrades(trades: AnalyzedTrade[], filter: TradeFilter): Anal
     .sort((a, b) => key[filter.sort](b) - key[filter.sort](a) || b.at - a.at);
 }
 
-/** A value at its whole grade, as the trade analyzer shows and adds it up: to the hundred below. */
-export function wholeGrade(value: number): number {
-  return Math.floor(value / 100) * 100;
-}
-
 /** Sleeper's details for a player id: name and position. */
 export type PlayerInfo = Map<string, { name: string; position: string | null }>;
 
@@ -577,8 +572,8 @@ export function analyzeTrades(
       };
       const sides: TradeSide[] = t.roster_ids.map((rosterId) => {
         const got = assets.get(rosterId) ?? [];
-        const extra = wholeGrade(added(rosterId));
-        const sum = (pick: (a: (typeof got)[number]) => number | null) => got.reduce((total, a) => total + wholeGrade(pick(a) ?? 0), 0);
+        const extra = added(rosterId);
+        const sum = (pick: (a: (typeof got)[number]) => number | null) => got.reduce((total, a) => total + (pick(a) ?? 0), 0);
         return {
           rosterId,
           team: teamNames.get(rosterId) ?? `Team ${rosterId}`,

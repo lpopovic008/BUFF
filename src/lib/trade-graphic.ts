@@ -4,15 +4,15 @@
 // it's ready to share in the same tap that asked for it.
 
 import { exportTheme } from "./recap-graphic";
-import { shownGrade, valueGrade } from "./player-values";
+import { fullGrade } from "./player-values";
 import { chartPieces, type AnalyzedTrade, type TradeAsset, type TradeSide } from "./trades";
 
 const WIDTH = 1080;
 const PAD = 56;
 const GAP = 24;
 
-/** A value as the values page shows it: its whole grade. */
-const grade = (value: number) => shownGrade(valueGrade(value));
+/** A value as the trade's card shows it: its grade in full, "41.23". */
+const grade = (value: number) => fullGrade(value);
 
 /** A CSS color variable's value on the page, or `fallback` off it. */
 function cssColor(name: string, fallback: string): string {
@@ -159,19 +159,17 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
       by += 14;
       // Each piece: its name, then its grade then → now and the change, in columns — every arrow (the total's too) one
       // above the other, however many digits are either side of it.
-      const signed = (d: number | null) => (d === null ? "" : d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : "0");
+      const signed = (d: number | null) => (d === null ? "" : d > 0 ? `+${grade(d)}` : d < 0 ? `−${grade(Math.abs(d))}` : grade(0));
       type Row = { name: string; muted?: boolean; then?: string; now?: string; delta?: number | null; text?: string };
       const rowsOf: Row[] = [];
       if (side.got.length === 0 && side.faab === 0) rowsOf.push({ name: "Nothing", muted: true });
       for (const a of side.got) {
-        const then = a.then !== null ? grade(a.then) : null;
-        const now = a.now !== null ? grade(a.now) : null;
-        rowsOf.push({ name: pieceName(a), then: then !== null ? String(then) : "–", now: now !== null ? String(now) : "–", delta: then !== null && now !== null ? now - then : null });
+        const [then, now] = [a.then, a.now];
+        rowsOf.push({ name: pieceName(a), then: then !== null ? grade(then) : "–", now: now !== null ? grade(now) : "–", delta: then !== null && now !== null ? now - then : null });
       }
       if (side.faab > 0) rowsOf.push({ name: `$${side.faab} FAAB`, muted: true });
-      if (side.added > 0) rowsOf.push({ name: "Added value", muted: true, text: String(grade(side.added)) });
-      const totalThen = grade(side.then + side.added);
-      const totalNow = grade(side.now + side.added);
+      if (side.added > 0) rowsOf.push({ name: "Added value", muted: true, text: grade(side.added) });
+      const [totalThen, totalNow] = [side.then + side.added, side.now + side.added];
       // One place for every arrow (the total's too): as far left as the widest row needs, right of it each row's
       // value now straight after its arrow, and its change at the block's right edge.
       const widthIn = (size: number, weight: string, text: string) => {
@@ -183,7 +181,7 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
       const arrowW = Math.max(widthIn(30, "600", "→"), widthIn(26, "600", "→"));
       const pieceNowW = Math.max(0, ...pieces.map((r) => widthIn(26, "800", r.now!)));
       const pieceDeltaW = Math.max(0, ...pieces.map((r) => widthIn(26, "800", signed(r.delta ?? null))));
-      const totalRoom = widthIn(42, "800", String(totalNow)) + colGap + widthIn(42, "800", signed(totalNow - totalThen));
+      const totalRoom = widthIn(42, "800", grade(totalNow)) + colGap + widthIn(42, "800", signed(totalNow - totalThen));
       const pieceRoom = pieceNowW + colGap + pieceDeltaW;
       const right = x + colW - 24;
       const arrowMid = right - Math.max(totalRoom, pieceRoom) - colGap - arrowW / 2;
@@ -238,7 +236,7 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
       type(24, "800");
       ctx.fillStyle = color;
       ctx.fillText("TOTAL", x + 24, ty);
-      numbers(ty, String(totalThen), String(totalNow), totalNow - totalThen, color, true);
+      numbers(ty, grade(totalThen), grade(totalNow), totalNow - totalThen, color, true);
     });
     y += rowHeights[ri] + GAP;
   });
@@ -335,7 +333,7 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
       } else {
         type(22, "800");
         ctx.fillStyle = C.primary;
-        ctx.fillText(l.asset.now !== null ? String(grade(l.asset.now)) : "–", plot.x + plot.w + 14, rights[i]);
+        ctx.fillText(l.asset.now !== null ? grade(l.asset.now) : "–", plot.x + plot.w + 14, rights[i]);
       }
       if (Math.abs(rights[i] - endY[i]) > 1) {
         ctx.strokeStyle = l.color;
@@ -363,7 +361,7 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
       type(20, "800");
       ctx.fillStyle = l.color;
       ctx.textAlign = "left";
-      valueText(String(grade(l.points[0]?.value ?? 0)), plot.x + 10, at);
+      valueText(grade(l.points[0]?.value ?? 0), plot.x + 10, at);
     });
     const placedEnds: number[] = [];
     lines.forEach((l, i) => {
@@ -373,7 +371,7 @@ export function drawTradeGraphic(canvas: HTMLCanvasElement, trade: AnalyzedTrade
       type(20, "800");
       ctx.fillStyle = l.color;
       ctx.textAlign = "right";
-      valueText(l.asset.now !== null ? String(grade(l.asset.now)) : "–", plot.x + plot.w - 10, at);
+      valueText(l.asset.now !== null ? grade(l.asset.now) : "–", plot.x + plot.w - 10, at);
     });
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";

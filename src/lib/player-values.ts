@@ -56,6 +56,11 @@ export function valueGrade(value: number): number {
   return value / 100;
 }
 
+/** A value's grade written out in full, both decimals and all: 4,123 is "41.23", 4,850 is "48.50". */
+export function fullGrade(value: number): string {
+  return valueGrade(value).toFixed(2);
+}
+
 /** A grade as it's shown: the whole number alone, so 99.99 reads 99. */
 export function shownGrade(grade: number): number {
   return Math.floor(grade);

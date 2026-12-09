@@ -97,7 +97,7 @@ test("analyzeTrades holds a side's added value at what it was when traded", () =
   const [t] = analyzeTrades([{ ...seasons[0], trades: [twoForOne] }], drafts, history, bySleeperId, players, true, 1021 * DAY_MS);
   const [alpha, beta] = t.sides;
   assert.deepEqual([alpha.then, beta.then], [8000, 8000]);
-  assert.deepEqual([alpha.added, beta.added], addedValues([8000], [5000, 3000]).map((v) => Math.floor(v / 100) * 100));
+  assert.deepEqual([alpha.added, beta.added], addedValues([8000], [5000, 3000]));
   assert.ok(alpha.added > 0);
   // Every week since, the haul plus that same added value — however the pieces' values have moved.
   assert.deepEqual(alpha.path.map((p) => p.value), [8000 + alpha.added, 8200 + alpha.added, 8400 + alpha.added, 8600 + alpha.added]);
@@ -232,15 +232,14 @@ test("playerRoute follows a player from team to team, oldest trade first", () =>
   assert.deepEqual(tradedPlayers(trades), ["Drake London", "Mike Evans", "Puka Nacua"]);
 });
 
-test("a side's totals add up each piece at its whole grade, as shown", () => {
+test("a side's totals add up each piece at its exact value, as shown", () => {
   const odd: ValueHistory = { ...history, players: { ...history.players, "1": { ...history.players["1"], sf: [8050, 8199, 8401, 8699] } } };
   const twoForOne: SleeperTransaction = { ...trade, adds: { s1: 1, s4: 2 }, drops: { s1: 2, s4: 1 }, draft_picks: [{ ...trade.draft_picks![0], owner_id: 2, previous_owner_id: 1 }], waiver_budget: [] };
   const bySleeper = new Map(bySleeperId).set("s1", odd.players["1"]);
   const [t] = analyzeTrades([{ ...seasons[0], trades: [twoForOne] }], drafts, odd, bySleeper, players, true, 1021 * DAY_MS);
   const [alpha] = t.sides;
-  assert.deepEqual([alpha.then, alpha.now], [8000, 8600]);
-  assert.equal(alpha.added % 100, 0);
-  assert.deepEqual(alpha.path.map((p) => p.value - alpha.added), [8000, 8100, 8400, 8600]);
+  assert.deepEqual([alpha.then, alpha.now], [8050, 8699]);
+  assert.deepEqual(alpha.path.map((p) => p.value - alpha.added), [8050, 8199, 8401, 8699]);
   // The piece itself keeps its exact values.
   assert.deepEqual(alpha.got[0].path.map((p) => p.value), [8050, 8199, 8401, 8699]);
 });
