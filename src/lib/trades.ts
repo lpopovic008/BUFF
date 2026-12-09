@@ -226,6 +226,8 @@ export interface TradeSide {
    * from the trade's week on, wherever they've been rostered, a pick's from whoever it became (to the hundredth).
    */
   points: number;
+  /** Those points a week: over the regular-season weeks played since the trade (to the hundredth) — null before one has been. */
+  perWeek: number | null;
   /** The haul's value, added value and all, at each week since the trade, its last point now — every piece at its
    * exact value (the decimals of its grade and all), as the chart's plotted, not the whole grades shown. */
   path: { day: number; value: number }[];
@@ -459,6 +461,17 @@ export function analyzeTrades(
   );
   // A player's points from a season's (`seasonAt`, newest first) week `week` on: the rest of that season and every
   // season since.
+  // How many of those weeks have been played (any points scored in them).
+  const weeksSince = (seasonAt: number, week: number) => {
+    let played = 0;
+    weekPoints.forEach((weeks, at) => {
+      if (at > seasonAt) return;
+      weeks.forEach((points, i) => {
+        if ((at < seasonAt || i + 1 >= week) && [...points.values()].some((p) => p !== 0)) played++;
+      });
+    });
+    return played;
+  };
   const pointsSince = (seasonAt: number, week: number, playerId: string) => {
     let total = 0;
     weekPoints.forEach((weeks, at) => {
@@ -608,6 +621,7 @@ export function analyzeTrades(
         const other = t.roster_ids.find((r) => r !== rosterId)!;
         return addedValues(piecesOf(rosterId, (a) => a.asset.then), piecesOf(other, (a) => a.asset.then))[0];
       };
+      const weeksPlayed = weeksSince(seasonAt, Math.max(1, t.leg ?? 1));
       const sides: TradeSide[] = t.roster_ids.map((rosterId) => {
         const got = assets.get(rosterId) ?? [];
         const exactExtra = added(rosterId);
@@ -624,6 +638,7 @@ export function analyzeTrades(
           now: sum((a) => a.asset.now),
           added: extra,
           points: Math.round((scored.get(rosterId) ?? 0) * 100) / 100,
+          perWeek: weeksPlayed > 0 ? Math.round(((scored.get(rosterId) ?? 0) / weeksPlayed) * 100) / 100 : null,
           path: days.map((d) => ({ day: d, value: exactSum((a) => a.on(d)) + exactExtra })),
         };
       });

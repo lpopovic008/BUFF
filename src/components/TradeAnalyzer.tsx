@@ -473,9 +473,9 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
       <TradeChart trade={trade} colorOf={colorOf} />
       {/* Each side's totals, in its color: what it got at its whole grades, added up, then → now and the change — any
           added value over the then (its last digit over the then's), a crown over the now of whoever's ahead now; under
-          that the fantasy points its players have scored since, the most by how many more; then any FAAB (or, given
-          nothing at all, "Nothing"). The last side's mirrored against the right wall, its change innermost too. (Room
-          above them for the added value and the crown.) */}
+          that the fantasy points its players have scored since, the most by how many more, and under those its points a
+          week since; then any FAAB (or, given nothing at all, "Nothing"). The last side's mirrored against the right wall,
+          its change innermost too. (Room above them for the added value and the crown.) */}
       <div className="grid gap-x-4 border-t border-border pt-4" style={columns}>
         {trade.sides.map((side, i) => {
           const flip = mirrored(i);
@@ -515,6 +515,13 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
                 </span>
                 <span className="text-sm font-semibold tabular-nums text-ink-primary">{points(side.points)}</span>
                 {pointsLead?.side === side ? <span className="text-sm tabular-nums text-status-good">+{points(pointsLead.by)}</span> : null}
+              </div>
+              {/* Those a week since — "–" before a week's been played. */}
+              <div className={row} title="Those points a week, over the weeks played since the trade">
+                <span className={label} style={{ color: inkColor(colorOf(side)) }}>
+                  Per week
+                </span>
+                <span className="text-sm tabular-nums text-ink-secondary">{side.perWeek !== null ? points(side.perWeek) : "–"}</span>
               </div>
               {side.faab > 0 ? <span className="text-xs text-ink-muted">${side.faab} FAAB</span> : null}
               {side.got.length === 0 && side.faab === 0 ? <span className="text-xs text-ink-muted">Nothing</span> : null}
