@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useNFLState } from "@/hooks/useNFLState";
@@ -108,6 +108,32 @@ export function NavBar() {
       <span />
     );
 
+  // A page's leagues in the middle (from tablet width up): centred on the header, and no wider than leaves clear the
+  // wider of its two sides — the logo, the tabs and any page's views under them; the week, your record and the
+  // profile button — so a long name is cut short before it reaches either.
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
+  const [left, setLeft] = useState<HTMLDivElement | null>(null);
+  const [right, setRight] = useState<HTMLDivElement | null>(null);
+  const [centerMax, setCenterMax] = useState<number | null>(null);
+  useEffect(() => {
+    if (!centerTaken || !row || !left || !right) return;
+    const measure = () => {
+      const box = row.getBoundingClientRect();
+      // (The views' row hangs out of the tabs' box: reach as far as it does.)
+      const leftEnd = Math.max(left.getBoundingClientRect().right, ...[...left.querySelectorAll("[role=group]")].map((g) => g.getBoundingClientRect().right));
+      const side = Math.max(leftEnd - box.left, box.right - right.getBoundingClientRect().left) + 16;
+      setCenterMax(Math.max(0, box.width - 2 * side));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    [row, left, right].forEach((el) => watch.observe(el));
+    const late = window.setTimeout(measure, 350);
+    return () => {
+      watch.disconnect();
+      window.clearTimeout(late);
+    };
+  }, [centerTaken, row, left, right, viewsHere, pageViews?.active]);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -155,10 +181,10 @@ export function NavBar() {
       ) : (
       <>
       {/* The week centered — unless one side's too wide for that (the page tabs beside a long week, on a tablet), then just clear of it. */}
-      <div className="relative grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6 sm:py-3 md:px-1">
+      <div ref={setRow} className="relative grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 px-4 py-2 sm:gap-3 sm:px-6 sm:py-3 md:px-1">
         {/* The app's icon, home (filled in while you're there) — and from tablet width up the other pages as text tabs,
             the one you're on lit like a map tag. (Back and forward sit just under the header: see HistoryButtons.) */}
-        <div className="flex min-w-0 items-center gap-2 justify-self-start sm:gap-3 md:gap-0">
+        <div ref={setLeft} className="flex min-w-0 items-center gap-2 justify-self-start sm:gap-3 md:gap-0">
           {/* On a phone, centred in a box as wide as your record on the right (a copy of it, unseen), so the two sit
               mirrored, each centred as far in from its edge. From tablet width up, in a box the size of the profile
               button, halfway between the screen's edge and the first tab's word (past the tab's own padding). */}
@@ -223,14 +249,22 @@ export function NavBar() {
         </div>
 
         {centerTaken ? (
-          // The page's leagues (see useClaimHeaderCenter): the one shown named here, to swipe or pick another.
-          <div ref={setHeaderCenterSlot} className="relative min-w-0 max-w-full justify-self-center" />
+          // The page's leagues (see useClaimHeaderCenter): the one shown named here, to swipe or pick another — centred
+          // on the header itself, as wide as its name up to what both sides leave clear (see centerMax).
+          <>
+            <span />
+            <div
+              ref={setHeaderCenterSlot}
+              className="absolute left-1/2 top-1/2 min-w-0 -translate-x-1/2 -translate-y-1/2"
+              style={{ maxWidth: centerMax ?? undefined, visibility: centerMax === null ? "hidden" : undefined }}
+            />
+          </>
         ) : (
           week(false)
         )}
 
         {/* From tablet width up, the profile button's icon halfway between your record and the screen's edge. */}
-        <div className="flex items-center justify-self-end gap-2 sm:gap-4 md:gap-2.5">
+        <div ref={setRight} className="flex items-center justify-self-end gap-2 sm:gap-4 md:gap-2.5">
           {/* The week, beside your record, while the middle's a page's leagues. */}
           {centerTaken ? week(true) : null}
           {/* Your record across the leagues you show (those hidden in Settings left out). */}

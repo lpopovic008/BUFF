@@ -843,7 +843,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   const [carry, setCarry] = useState<{ player: ResolvedPlayer; leagueId: string } | null>(null);
   // (The lineups kept out of sight while a carried card's on its way, so they don't flash up between the two.)
   const carryPending = carry !== null;
-  const fullStage = action === "payouts" || floorAway || cardUp || carryPending;
+  // (The score graph has the middle column too: the lineups step aside for it.)
+  const fullStage = action === "payouts" || action === "graph" || floorAway || cardUp || carryPending;
   // While the payouts have the floor, as it swings up and back down: how far down the back wall shows (see
   // PayoutStage) — the columns standing down to it, the lineups' under it hidden behind the floor — and how far the
   // lineups have given way to what the payouts put in the middle of the wall. Set on the columns as it moves, every
@@ -885,6 +886,17 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           // Its text as big as the columns' (see middleZoom); reflected in the floor as they are.
           zoom: middleZoom,
           reflect: true,
+        }
+      : null;
+  // The score graph: the whole middle column of the back wall, from under the header to the horizon, where the
+  // lineups were — its key (the teams, their totals and its plays) in the right-hand column, under its buttons.
+  const graphPlaces: StagePlaces | null =
+    columnPlaces && middleBox && room
+      ? {
+          ...columnPlaces,
+          wall: { top: underHeader, height: Math.max(0, room.height * lineupShare - PANEL_GAP_PX - underHeader), left: middleBox.left, width: middleBox.width },
+          floor: { ...columnPlaces.floor, left: middleBox.left, width: middleBox.width },
+          legend: columnPlaces.wall,
         }
       : null;
   // The race down the floor (see FloorRace): the whole width of the floor's front — short of the score graph's stage
@@ -1038,7 +1050,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
                 ? null
                 : action === "history"
                   ? // The league's history in the lineups' place, its seasons to pick from in the right-hand column.
-                    <LeagueHistory leagueId={leagueId} listSlot={historyList} />
+                    <LeagueHistory leagueId={leagueId} listSlot={historyList} seeThrough />
                   : !carousel
                   ? loadingLineups
                   : !shownGame
@@ -1123,7 +1135,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
               <RoomStagePanel
                 kind="graph"
                 open={action === "graph"}
-                places={columnPlaces}
+                places={graphPlaces ?? columnPlaces}
                 onClose={close}
                 back
                 league={rooms[index]}
@@ -1133,9 +1145,9 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
               />
             </>
           ) : null}
-          {/* Every team's score as a race down the floor in front of the lineups (see teamRace) — out of the way of
-              whatever else has the floor (the payouts, a player's card, the write-ups' sections). */}
-          {middleBox && raceBox && !fullStage && action !== "history" && !writeups && race.runners.length > 0 ? (
+          {/* Every team's score as a race down the floor in front of the lineups (see teamRace) — the lineups' alone (the
+              bench up beside them): each other view has the floor to itself; and out of the way of a player's card. */}
+          {middleBox && raceBox && !fullStage && action === "bench" && race.runners.length > 0 ? (
             <div data-floor-ui className="fixed z-[4] animate-[fade-in_0.3s_ease-out]" style={raceBox}>
               <FloorRace
                 runners={race.runners}
@@ -1210,7 +1222,7 @@ function PhoneHistory({ open, leagueId, bottom, onClose }: { open: boolean; leag
       <div className="relative min-h-0 flex-1">
         <div ref={setList} data-scroll-list className="h-full touch-none overflow-y-auto overscroll-none pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div>
-            <LeagueHistory leagueId={leagueId} />
+            <LeagueHistory leagueId={leagueId} seeThrough />
           </div>
         </div>
         <ScrollThumb source={list} />

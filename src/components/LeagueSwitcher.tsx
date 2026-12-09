@@ -197,6 +197,8 @@ export function LeagueSwitcher({
   center?: boolean;
 }) {
   const [own, setOwn] = useState<HTMLElement | null>(null);
+  // The picked league's own button — just its logo and name — that the list drops down from, as wide as the longest name.
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   // Dropped down, a back button's one step back puts it away.
   useBackStep(open, () => setOpen(false));
@@ -221,22 +223,26 @@ export function LeagueSwitcher({
       ) : null}
       <div className="overflow-hidden">
         <div ref={track} className="flex will-change-transform">
+          {/* Each league its row's width, to swipe through; tapped, just its logo and name (not the room round them). */}
           {leagues.map((league) => (
-            <button
-              key={league.leagueId}
-              type="button"
-              aria-expanded={open}
-              aria-label={`${league.name} — pick another league`}
-              onClick={() => setOpen((o) => !o)}
-              className="w-full shrink-0 px-1 text-ink-primary"
-            >
-              <LeagueTitle league={league} large={!center} header={center} underlined />
-            </button>
+            <div key={league.leagueId} className="flex w-full min-w-0 shrink-0 justify-center px-1">
+              <button
+                ref={league.leagueId === picked.leagueId ? setAnchor : undefined}
+                type="button"
+                aria-expanded={open}
+                aria-label={`${league.name} — pick another league`}
+                onClick={() => setOpen((o) => !o)}
+                className="min-w-0 max-w-full text-ink-primary"
+              >
+                <LeagueTitle league={league} large={!center} header={center} underlined />
+              </button>
+            </div>
           ))}
         </div>
       </div>
-      {/* Every league, to pick one from, floating under the header's middle (see FloatingList). */}
-      <FloatingList anchor={own} open={open} onClose={() => setOpen(false)} align="center" label="Your leagues">
+      {/* Every league, to pick one from, floating under the picked one's name (see FloatingList) — as wide as the
+          longest of them. */}
+      <FloatingList anchor={anchor ?? own} open={open} onClose={() => setOpen(false)} align="center" label="Your leagues">
         {leagues.map((league) => (
           <FloatingOption
             key={league.leagueId}

@@ -42,6 +42,8 @@ export interface StagePlaces {
   zoom?: number;
   /** What stands on the wall reflected in the floor at its foot, as the columns around it are. */
   reflect?: boolean;
+  /** Where a stage's key goes, apart from it (the score graph's teams and its plays, see MatchupGraph's `legendTo`) — none, with it. */
+  legend?: React.CSSProperties;
 }
 
 /**
@@ -124,8 +126,18 @@ export function RoomGraph({
   scoring?: Record<string, number>;
 }) {
   const [wall, setWall] = useState<HTMLDivElement | null>(null);
+  const [legend, setLegend] = useState<HTMLDivElement | null>(null);
   return (
     <>
+      {/* Its key — the teams and their totals, and its plays — apart from it, where it's put (see StagePlaces' legend). */}
+      {places.legend ? (
+        <div
+          ref={setLegend}
+          data-floor-ui
+          className={`fixed z-[6] transition-[opacity,transform] ease-out ${up ? "opacity-100" : "translate-y-2 opacity-0"}`}
+          style={{ ...places.legend, transitionDuration: `${STAGE_MS}ms` }}
+        />
+      ) : null}
       {/* The graph on the back wall. */}
       <div
         ref={setWall}
@@ -134,7 +146,7 @@ export function RoomGraph({
         style={{ ...places.wall, transitionDuration: `${STAGE_MS}ms` }}
       >
         <div className="flex h-full min-h-0 flex-col" style={wallZoom(places)}>
-          <MatchupGraph mine={mine} theirs={theirs} weekGames={weekGames} scoring={scoring} />
+          <MatchupGraph mine={mine} theirs={theirs} weekGames={weekGames} scoring={scoring} legendTo={places.legend ? legend : undefined} />
         </div>
       </div>
       {places.reflect ? <WallReflection source={wall} up={up} /> : null}

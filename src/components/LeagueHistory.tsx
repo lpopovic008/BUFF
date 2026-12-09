@@ -418,7 +418,19 @@ const ALL_TIME = "all-time";
  * left and the list on the right, as wide as it needs (on a phone, the list first, the stats under it). Or the list
  * put elsewhere (`listSlot`, the League Room's right-hand column, the stats in its middle one).
  */
-export function LeagueHistory({ leagueId, listSlot }: { leagueId: string | null; listSlot?: HTMLElement | null }) {
+export function LeagueHistory({
+  leagueId,
+  listSlot,
+  seeThrough = false,
+}: {
+  leagueId: string | null;
+  listSlot?: HTMLElement | null;
+  /** In the League Room: its boxes see-through, the room showing through them as it does everything else on its walls. */
+  seeThrough?: boolean;
+}) {
+  // (Its boxes' own ground taken away, their edges and title plates kept.)
+  const clear = seeThrough ? "[&_.bg-surface-raised]:bg-transparent" : "";
+  const plain = seeThrough ? "!bg-transparent" : "";
   const [seasons, setSeasons] = useState<SeasonRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // All-time, or a season by league id — All-time to start.
@@ -448,16 +460,16 @@ export function LeagueHistory({ leagueId, listSlot }: { leagueId: string | null;
   }, [leagueId, asItStands]);
 
   if (!leagueId) {
-    return <Card className="p-12 text-center text-sm text-ink-secondary">No league selected.</Card>;
+    return <Card className={`p-12 text-center text-sm text-ink-secondary ${plain}`}>No league selected.</Card>;
   }
   if (error) {
-    return <Card className="p-12 text-center text-sm text-status-critical">{error}</Card>;
+    return <Card className={`p-12 text-center text-sm text-status-critical ${plain}`}>{error}</Card>;
   }
   if (seasons === null) {
-    return <Card className="p-12 text-center text-sm text-ink-secondary">Loading history…</Card>;
+    return <Card className={`p-12 text-center text-sm text-ink-secondary ${plain}`}>Loading history…</Card>;
   }
   if (seasons.length === 0) {
-    return <Card className="p-12 text-center text-sm text-ink-secondary">No season history found.</Card>;
+    return <Card className={`p-12 text-center text-sm text-ink-secondary ${plain}`}>No season history found.</Card>;
   }
 
   const managers: ManagerCareerStats[] = aggregateCareerStats(seasons);
@@ -471,7 +483,7 @@ export function LeagueHistory({ leagueId, listSlot }: { leagueId: string | null;
   const span = years.length > 1 ? `${years.at(-1)}–${years[0]}` : years[0];
 
   const list = (
-    <ul className="order-1 flex flex-col gap-2 md:order-2" aria-label="All-time and each season">
+    <ul className={`order-1 flex flex-col gap-2 md:order-2 ${clear}`} aria-label="All-time and each season">
       <li>
         <PickButton
           active={picked === null}
@@ -508,7 +520,7 @@ export function LeagueHistory({ leagueId, listSlot }: { leagueId: string | null;
     <>
       {/* The pick's stats on the left, All-time and every season listed on the right, as wide as the
           list needs. On a phone the list comes first, the stats under it. */}
-      <div className={listSlot === undefined ? "grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_18rem]" : "min-w-0"}>
+      <div className={`${listSlot === undefined ? "grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_18rem]" : "min-w-0"} ${clear}`}>
         <div className="order-2 min-w-0 md:order-1">
           {picked ? (
             <SeasonDetail key={picked.leagueId} season={picked} profile={profile} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { GameStarters, GroupedStarter } from "@/lib/my-starters";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { cleanPlayText } from "@/lib/play-by-play";
@@ -67,6 +68,7 @@ export function MatchupGraph({
   focus = null,
   onBlocks,
   stepRef,
+  legendTo,
 }: {
   mine: MatchupSide;
   theirs: MatchupSide | null;
@@ -78,6 +80,9 @@ export function MatchupGraph({
   onBlocks?: (blocks: (Span & { label: string })[]) => void;
   /** Given a way to step the cursor a play back (-1) or on (1) — within `focus`, when there is one. */
   stepRef?: React.MutableRefObject<((by: -1 | 1) => void) | null>;
+  /** Where its key goes, apart from it: the teams and their totals, one over the other, and its plays under them — so
+   * the graph has its place to itself. None, over and under it. */
+  legendTo?: HTMLElement | null;
 }) {
   const sides = useMemo(() => (theirs ? [mine, theirs] : [mine]), [mine, theirs]);
   // Every starter's game, and the games to follow plays in.
@@ -264,6 +269,8 @@ export function MatchupGraph({
   }, [blockKey]);
   type Mark = { at: number; day: string; time: string; anchor: "start" | "middle" | "end" };
   const weekday = (at: number) => new Date(at).toLocaleDateString("en-US", { weekday: "short" });
+  // A time block's start as it's said: "Noon" for 12:00, else the clock ("1:00", "8:20").
+  const blockTime = (at: number) => (clock(at) === "12:00" ? "Noon" : clock(at));
   // Focused: the clock every quarter or half hour along it instead.
   const ticks = (() => {
     if (!focus || domainFrom === null || domainTo === null) return [];
@@ -274,16 +281,15 @@ export function MatchupGraph({
   })();
   const allMarks: Mark[] = focus
     ? ticks.map((t, i): Mark => ({ at: t, day: weekday(t), time: clock(t), anchor: i === 0 && x(t) - PAD.left < 12 ? "start" : "middle" }))
-    : bands.map((b, i): Mark => ({ at: b.from, day: weekday(b.from), time: clock(b.from), anchor: i === 0 ? "start" : "middle" }));
+    : bands.map((b, i): Mark => ({ at: b.from, day: weekday(b.from), time: blockTime(b.from), anchor: i === 0 ? "start" : "middle" }));
   // Each label's reach along the axis — about 5.6px a character — one line ("Sun 1:00") or two (the day over the time).
   const reach = (m: Mark, stacked: boolean) => {
     const w = (focus ? m.time.length : stacked ? Math.max(m.day.length, m.time.length) : m.day.length + 1 + m.time.length) * 5.6;
     const at = x(m.at);
     return m.anchor === "start" ? [at, at + w] : m.anchor === "end" ? [at - w, at] : [at - w / 2, at + w / 2];
   };
-  const collides = (marks: Mark[], stacked: boolean) => marks.some((m, i) => i > 0 && reach(m, stacked)[0] - reach(marks[i - 1], stacked)[1] < 6);
-  // Any two crowding each other on one line: every label goes to two, the day over the time.
-  const stacked = !focus && plotW !== null && collides(allMarks, false);
+  // Every label on two lines, the day over the time ("Sun" over "Noon").
+  const stacked = !focus && plotW !== null;
   // Still crowded on two lines: the later one gives way.
   const marks: Mark[] = [];
   if (plotW !== null) {
@@ -430,13 +436,41 @@ export function MatchupGraph({
     </span>
   );
 
+  // The two teams and their totals — at the cursor's moment while it's on the lines: side by side over the graph, or
+  // (apart from it, see `legendTo`) one over the other.
+  const teams = (
+    <div className={legendTo ? "flex flex-col gap-1.5 py-1.5" : "flex items-center justify-between gap-3 px-2 py-1.5"}>
+      {team(mine, true, cursorTotals?.mine ?? mine.points)}
+      {theirs ? team(theirs, false, cursorTotals?.theirs ?? theirs.points) : null}
+    </div>
+  );
+  // The last scoring play by the cursor (the latest, before any drag), in full. Every play's description sits in the
+  // same spot, all but the shown one invisible, so the box is as tall as the longest and never changes size as the
+  // cursor moves.
+  const plays = (
+    <div className="flex shrink-0 gap-2 border-t border-ink-muted/25 px-2 py-1 text-[0.6875rem] leading-snug">
+      <div className="grid min-w-0 flex-1 text-ink-secondary">
+        {events.map((e) => (
+          <p key={`${e.mine}-${e.playId}`} className={`col-start-1 row-start-1 ${e === shownEvent ? "" : "invisible"}`} aria-hidden={e !== shownEvent}>
+            <span className={e.mine ? "text-ink-primary" : "text-ink-muted"}>{e.name}</span> · {cleanPlayText(e.text)}
+          </p>
+        ))}
+        <p className={`col-start-1 row-start-1 ${shownEvent ? "invisible" : ""}`} aria-hidden={!!shownEvent}>
+          {started ? "No points yet" : "\u00a0"}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-col items-end tabular-nums">
+        <span className="text-ink-muted">{shownEvent && shownEvent.period > 0 ? `${quarterName(shownEvent.period)} ${shownEvent.clock}` : "\u00a0"}</span>
+        <span className={shownEvent?.mine ? "text-status-good" : "text-status-critical"}>
+          {shownEvent ? `${shownEvent.delta > 0 ? "+" : ""}${shownEvent.delta.toFixed(2)}` : "\u00a0"}
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <div ref={rootRef} className="flex h-full w-full min-w-0 flex-col">
-      {/* The two teams and their totals — at the cursor's moment while it's on the lines. */}
-      <div className="flex items-center justify-between gap-3 px-2 py-1.5">
-        {team(mine, true, cursorTotals?.mine ?? mine.points)}
-        {theirs ? team(theirs, false, cursorTotals?.theirs ?? theirs.points) : null}
-      </div>
+      {legendTo ? null : teams}
 
       <div ref={plotRef} className="relative min-h-[8rem] flex-1 touch-pan-y select-none" {...plotHandlers}>
         {plot && size && start !== null && end !== null ? (
@@ -560,29 +594,7 @@ export function MatchupGraph({
         ) : null}
       </div>
 
-      {/* The last scoring play by the cursor (the latest, before any drag), in full. Every play's description
-          sits in the same spot, all but the shown one invisible, so the box is as tall as the longest
-          and never changes size as the cursor moves. */}
-      <div className="flex shrink-0 gap-2 border-t border-ink-muted/25 px-2 py-1 text-[0.6875rem] leading-snug">
-        <div className="grid min-w-0 flex-1 text-ink-secondary">
-          {events.map((e) => (
-            <p key={`${e.mine}-${e.playId}`} className={`col-start-1 row-start-1 ${e === shownEvent ? "" : "invisible"}`} aria-hidden={e !== shownEvent}>
-              <span className={e.mine ? "text-ink-primary" : "text-ink-muted"}>{e.name}</span> · {cleanPlayText(e.text)}
-            </p>
-          ))}
-          <p className={`col-start-1 row-start-1 ${shownEvent ? "invisible" : ""}`} aria-hidden={!!shownEvent}>
-            {started ? "No points yet" : start !== null ? `Kicks off ${dayClock(start)}` : "\u00a0"}
-          </p>
-        </div>
-        {/* Two lines whatever's shown, so the box keeps its height. */}
-        <div className="flex shrink-0 flex-col items-end tabular-nums">
-          <span className="text-ink-muted">{shownEvent && shownEvent.period > 0 ? `${quarterName(shownEvent.period)} ${shownEvent.clock}` : "\u00a0"}</span>
-          {/* Your points green, theirs red. */}
-          <span className={shownEvent?.mine ? "text-status-good" : "text-status-critical"}>
-            {shownEvent ? `${shownEvent.delta > 0 ? "+" : ""}${shownEvent.delta.toFixed(2)}` : "\u00a0"}
-          </span>
-        </div>
-      </div>
+      {legendTo ? createPortal(<div className="flex flex-col gap-2">{teams}{plays}</div>, legendTo) : plays}
     </div>
   );
 }
