@@ -10,7 +10,6 @@ import { playerPhotoUrl } from "@/lib/sleeper";
 import { POSITION_COLOR_VAR } from "@/lib/position-colors";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { NEON_SIDE } from "@/lib/trades";
-import { inkClass, inkColor } from "@/lib/neon";
 import { playSound } from "@/lib/sound";
 
 /** A trade drawn on the room's floor (see FloorTradeMove): the rosters it changed, and what moved. */
@@ -109,12 +108,12 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
   const horizon = height * share;
   const floor = bottom - horizon;
   // The timeline at the floor's back, just in front of the back wall (while it's shown); the diagram from there — or,
-  // without it, from just in front of the back wall — to near the front of the floor, its teams' names under their
-  // columns' front ends.
+  // without it, from just in front of the back wall — to just short of the floor's front edge (no names under its
+  // columns: the trade's card above says whose is whose, in the same order).
   const timelineDepth = floorDepth(horizon + floor * 0.08, height, share);
   const depths = {
     back: floorDepth(horizon + floor * (TIMELINE_SHOWN ? 0.24 : 0.05), height, share),
-    front: floorDepth(bottom - Math.max(34, floor * 0.1), height, share),
+    front: floorDepth(bottom - Math.max(12, floor * 0.03), height, share),
   };
   const wide = width >= SIDES_FROM_PX;
   const middle: Slot = wide ? { left: (width * (1 - MIDDLE_SHARE)) / 2, width: width * MIDDLE_SHARE } : { left: 0, width };
@@ -128,13 +127,13 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
 
 /**
  * A trade drawn on the room's floor, across `slot` of the screen: each of the trading teams' lineups — as the trade
- * left them — a column running from the front of the floor (`depths.front`) to the back (`depths.back`), side by side
- * across it (its name at its front end), each piece a dot in its position's color, evenly spaced down its column in
- * its order — the most valuable nearest you. Each that changed hands has his photo standing up out of the floor out
- * beside his new team's column, toward the diagram's edge (see PieceFace) — level with his dot where there's room,
- * spread evenly down the column where they'd crowd — named with what he was worth then just off his head, reflected
- * in the floor; a dashed ring marks the place he left, and a line along the floor, in the color of the team that got
- * him, runs from it to where he landed. Drawn as it is, nothing moving. `faint`: one beside the trade shown.
+ * left them — a column along one of the floor's grid lines, from the front of the floor (`depths.front`) to the back
+ * (`depths.back`), in the order the trade's card has them (no names on the floor), each piece a dot in its position's
+ * color, as far back as how much less it's worth than the trade's most valuable piece (one scale for every column, see
+ * VALUE_GAP). Each that changed hands has his photo standing up out of the floor beside his dot, out toward the
+ * diagram's edge (see PieceFace), reflected in the floor; a wire-thin empty ring keeps the place he left, and a line
+ * along the floor, in the color of the team that got him, comes in from nothing there to whole where he landed. Drawn
+ * as it is, nothing moving. `faint`: one beside the trade shown.
  */
 function TradeDiagram({
   trade,
@@ -154,7 +153,7 @@ function TradeDiagram({
 }) {
   const { width, height, share } = room;
   const { back, front } = depths;
-  const { rosters, moved, people, order, teamName } = trade;
+  const { rosters, moved, people, order } = trade;
   const n = Math.max(1, rosters.length);
   const before = rosters.map((r) => [...r.before].sort(order));
   const after = rosters.map((r) => [...r.after].sort(order));
@@ -209,14 +208,12 @@ function TradeDiagram({
   const spots = new Map<string, ReturnType<typeof place>>();
   after.forEach((list, lane) => list.forEach((id) => spots.set(id, place(lane, list, id))));
   const colorOf = (id: string) => (people.get(id)?.position === PICK ? "var(--ink-muted)" : (POSITION_COLOR_VAR[people.get(id)?.position ?? ""] ?? "var(--ink-muted)"));
-  // Each column's ends: its line along the floor, and its name at its front end.
+  // Each column's ends: its line along the floor.
   const lanes = rosters.map((r, lane) => ({
     rosterId: r.rosterId,
     from: floorPoint(laneX(lane), back, width, height, share),
     to: floorPoint(laneX(lane), front, width, height, share),
   }));
-  // How far apart the columns' front ends are (px), side by side.
-  const laneGap = lanes.length > 1 ? Math.abs(lanes[1].to[0] - lanes[0].to[0]) : 0;
   // Nearer pieces in front of farther ones.
   const drawOrder = [...spots.keys()].sort((a, b) => spots.get(a)!.d - spots.get(b)!.d);
   // Which way is out, for each column: toward its diagram's nearer edge (the middle one, if there's one, to the right).
@@ -288,17 +285,6 @@ function TradeDiagram({
           </defs>
         ) : null}
       </svg>
-      {/* Each team's name under its column's front end — no wider than the gap to the next column, so they never run
-          into each other. */}
-      {lanes.map((lane) => (
-        <span
-          key={lane.rosterId}
-          className={`absolute -translate-x-1/2 truncate whitespace-nowrap text-[0.6875rem] font-extrabold uppercase tracking-wide ${inkClass(teamColor(lane.rosterId))}`}
-          style={{ left: lane.to[0], top: lane.to[1] + 8, color: inkColor(teamColor(lane.rosterId)), maxWidth: laneGap > 0 ? Math.min(slot.width * 0.4, laneGap - 8) : slot.width * 0.4 }}
-        >
-          {teamName(lane.rosterId)}
-        </span>
-      ))}
       {drawOrder.map((id) => {
         const at = spots.get(id)!;
         const person = people.get(id);
