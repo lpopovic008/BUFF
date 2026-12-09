@@ -3,7 +3,7 @@
 import { PickFaceIcon } from "@/components/ui/Icon";
 import { createContext, useId, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
-import { floorDepth, floorPoint, floorScale, GRID_PX } from "@/lib/grid-room";
+import { floorDepth, floorPoint, floorScale, floorY, GRID_PX } from "@/lib/grid-room";
 import type { TradeRoster } from "@/lib/trade-viewer";
 import { nflLogoUrl } from "@/lib/nfl-logos";
 import { playerPhotoUrl } from "@/lib/sleeper";
@@ -65,13 +65,14 @@ const DOT_LEAST_PX = 6;
 const dotSize = (px: number, s: number) => Math.max(DOT_LEAST_PX * (px / DOT_PX), px * s);
 const FACE_PX = 210;
 /** How far out from its dot a moved piece's photo stands, toward its diagram's edge (px, nearest you), past half its
- * width — a pick's (from laptop width up) a step further out again, a share of its photo's width, to tell it apart. */
+ * width — a pick's the same as a player's, the photos in one line. */
 const FACE_OUT_PX = 10;
-const PICK_OUT_SHARE = 0.55;
-/** How a column's pieces are spaced front to back, by how much value there is between each and the next (as the
- * timeline spaces trades by the time between them, see trackOffsets): at least so far apart, and so much more for each
- * doubling of the grade points between them. */
-const VALUE_GAP = { min: 0.35, perDoubling: 1 };
+/** How the trade's pieces are spaced front to back, all its teams' on one scale, most valuable nearest you: each next
+ * one `perDoubling` further back for each doubling of the grade points between it and the one before — gap =
+ * perDoubling × log2(1 + grade points between), so a big gap's drawn a good deal shorter than it is — and never less
+ * than `min` behind the one before it in its own column, however little there is between them, so two close in value
+ * still sit apart. */
+const VALUE_GAP = { min: 1.4, perDoubling: 1 };
 /** The least a piece is worth (its value, as the values are kept) to be on the floor — less, left off, unless it changed hands. */
 const LEAST_VALUE = 2000;
 /** The timeline of trades across the floor's back — taken off for now, the whole floor the trade's. */
@@ -119,7 +120,7 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
   return (
     <div className="pointer-events-none fixed inset-0">
       {move.timeline ? <FloorTimeline timeline={move.timeline} depth={timelineDepth} room={room} rail={TIMELINE_SHOWN} /> : null}
-      <TradeDiagram trade={move} room={room} depths={depths} slot={middle} wide={wide} />
+      <TradeDiagram trade={move} room={room} depths={depths} slot={middle} />
     </div>
   );
 }
@@ -128,11 +129,11 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
  * A trade drawn on the room's floor, across `slot` of the screen: each of the trading teams' lineups — as the trade
  * left them, those worth LEAST_VALUE or more (and what changed hands) — a column along one of the floor's grid lines,
  * from the front of the floor (`depths.front`) to the back (`depths.back`), in the order the trade's card has them (no
- * names on the floor), each piece a dot in its position's color, spaced down its column by the value between it and the
- * one before (see VALUE_GAP), its team's best at the front. Each that changed hands has his photo standing up out of the
- * floor beside his dot, out toward the diagram's edge (see PieceFace), reflected in the floor; a wire-thin empty ring keeps the place he left, and a line
- * along the floor, in the color of the team that got him, comes in from nothing there to whole where he landed. Drawn
- * as it is, nothing moving. `faint`: one beside the trade shown.
+ * names on the floor), each piece a dot in its position's color, placed down its column by its value on one scale for
+ * every team (see VALUE_GAP), the trade's most valuable at the front. Each that changed hands has his photo standing up
+ * out of the floor beside his dot, out toward the diagram's edge (see PieceFace), reflected in the floor; a wire-thin
+ * empty ring keeps the place he left, and a line along the floor, in the color of the team that got him, comes in from
+ * nothing there to whole where he landed. Drawn as it is, nothing moving. `faint`: one beside the trade shown.
  */
 function TradeDiagram({
   trade,
@@ -140,15 +141,12 @@ function TradeDiagram({
   depths,
   slot,
   faint = false,
-  wide = false,
 }: {
   trade: FloorTrade;
   room: FloorRoom;
   depths: { back: number; front: number };
   slot: Slot;
   faint?: boolean;
-  /** From laptop width up: its columns a little further apart, and a pick's photo a step further out. */
-  wide?: boolean;
 }) {
   const { width, height, share } = room;
   const { back, front } = depths;
@@ -182,31 +180,38 @@ function TradeDiagram({
   // the middle two, either side of the middle; more, on each next one out.
   const mid = (slot.left + slot.width / 2 - width / 2) / nearest;
   const laneX = (lane: number) => mid + (lane - Math.floor(n / 2) + 0.5) * GRID_PX;
-  // `t` of the way from the front of a column to its back, on the floor.
+  // `t` of the way from the front of a column to its back, as it's seen: so much of the way up the screen from the
+  // front's line to the back's (not so far back along the floor, which would crowd the back half up against the wall).
+  const [frontY, backY] = [floorY(front, height, share), floorY(back, height, share)];
   const pointAt = (lane: number, t: number) => {
-    const d = front - t * (front - back);
+    const d = floorDepth(frontY - t * (frontY - backY), height, share);
     const [x, y] = floorPoint(laneX(lane), d, width, height, share);
     return { x, y, d, s: floorScale(d) / nearest };
   };
-  // Each piece's place down its column: in its order (its team's most valuable nearest you), each as far on from the one
-  // before as the value between them says — at least VALUE_GAP.min apart and VALUE_GAP.perDoubling further for each
-  // doubling of the grade points between them (as the timeline spaces trades by time) — the longest column the floor's
-  // whole depth and the others as long as theirs come to against it.
-  const offsetsOf = (list: string[]) => {
-    const out = new Map<string, number>();
-    let at = 0;
-    list.forEach((id, i) => {
-      if (i > 0) at += VALUE_GAP.min + VALUE_GAP.perDoubling * Math.log2(1 + Math.max(0, gradeOf(list[i - 1]) - gradeOf(id)));
-      out.set(id, at);
+  // Each piece's place down its column, every team's on the one scale (so a piece worth as much on one side as on the
+  // other is as far back, and one that changed hands runs straight across): the trade's pieces, its teams' all
+  // together, most valuable nearest you, each as far on from the one before as VALUE_GAP gives the value between them
+  // and at least VALUE_GAP.min on from the last in its column (one that changed hands is in two: where it left, where it
+  // landed) — the last the floor's whole depth.
+  const lanesOf = new Map<string, number[]>();
+  const inLane = (id: string, lane: number) => lanesOf.set(id, [...(lanesOf.get(id) ?? []), lane]);
+  after.forEach((list, lane) => list.forEach((id) => inLane(id, lane)));
+  before.forEach((list, lane) => list.forEach((id) => moved.has(id) && inLane(id, lane)));
+  const offsets = new Map<string, number>();
+  const lastIn = new Map<number, number>();
+  let at = 0;
+  [...lanesOf.keys()]
+    .sort((a, b) => gradeOf(b) - gradeOf(a))
+    .forEach((id, i, list) => {
+      const lanes = lanesOf.get(id)!;
+      if (i > 0) at += VALUE_GAP.perDoubling * Math.log2(1 + Math.max(0, gradeOf(list[i - 1]) - gradeOf(id)));
+      for (const lane of lanes) if (lastIn.has(lane)) at = Math.max(at, lastIn.get(lane)! + VALUE_GAP.min);
+      offsets.set(id, at);
+      for (const lane of lanes) lastIn.set(lane, at);
     });
-    return out;
-  };
-  const offsets = [...before, ...after].map(offsetsOf);
-  const longest = Math.max(1e-9, ...offsets.flatMap((o) => [...o.values()]));
-  const offsetIn = new Map<string[], Map<string, number>>([...before, ...after].map((list, i) => [list, offsets[i]]));
-  const place = (lane: number, list: string[], id: string) => pointAt(lane, (offsetIn.get(list)?.get(id) ?? 0) / longest);
+  const place = (lane: number, id: string) => pointAt(lane, at > 0 ? (offsets.get(id) ?? 0) / at : 0);
   const spots = new Map<string, ReturnType<typeof place>>();
-  after.forEach((list, lane) => list.forEach((id) => spots.set(id, place(lane, list, id))));
+  after.forEach((list, lane) => list.forEach((id) => spots.set(id, place(lane, id))));
   const colorOf = (id: string) => (people.get(id)?.position === PICK ? "var(--ink-muted)" : (POSITION_COLOR_VAR[people.get(id)?.position ?? ""] ?? "var(--ink-muted)"));
   // Each column's ends: its line along the floor.
   const lanes = rosters.map((r, lane) => ({
@@ -219,8 +224,7 @@ function TradeDiagram({
   // Which way is out, for each column: toward its diagram's nearer edge (the middle one, if there's one, to the right).
   const outward = (lane: number) => (laneX(lane) < mid ? -1 : 1);
   // Each moved piece's photo out beside its column, level with its dot (as big as its diagram's width lets it be —
-  // smaller on a phone), toward the diagram's nearer edge — a pick's, from laptop width up, a step further out — and
-  // kept on the screen.
+  // smaller on a phone), toward the diagram's nearer edge — a pick's the same as a player's — and kept on the screen.
   const faceScale = Math.min(1, Math.max(FACE_LEAST_SHARE, slot.width / FACE_FULL_WIDTH_PX));
   const faces = new Map<string, { x: number; y: number; s: number }>();
   after.forEach((list, lane) => {
@@ -228,8 +232,7 @@ function TradeDiagram({
       const at = spots.get(id);
       if (!moved.has(id) || !at) continue;
       const size = FACE_PX * faceScale * at.s;
-      const pickOut = wide && people.get(id)?.position === PICK ? size * PICK_OUT_SHARE : 0;
-      const x = at.x + outward(lane) * (size * 0.5 + FACE_OUT_PX * faceScale * at.s + pickOut);
+      const x = at.x + outward(lane) * (size * 0.5 + FACE_OUT_PX * faceScale * at.s);
       faces.set(id, { x: Math.min(slot.left + slot.width - size / 2, Math.max(slot.left + size / 2, x)), y: at.y, s: at.s });
     }
   });
@@ -254,9 +257,9 @@ function TradeDiagram({
         {before.flatMap((list, lane) =>
           list.map((id) => {
             if (!moved.has(id)) return null;
-            const from = place(lane, list, id);
+            const from = place(lane, id);
             const toLane = after.findIndex((l) => l.includes(id));
-            const to = toLane >= 0 ? place(toLane, after[toLane], id) : null;
+            const to = toLane >= 0 ? place(toLane, id) : null;
             // In the color of the team that got it: none at all where it left, full where it landed.
             const lineColor = toLane >= 0 ? teamColor(rosters[toLane].rosterId) : colorOf(id);
             const dot = dotSize(MOVED_DOT_PX, from.s);
