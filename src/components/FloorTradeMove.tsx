@@ -84,7 +84,13 @@ const TIMELINE_SHOWN = false;
 /** How wide a diagram has to be for the photos to be drawn full size (px); narrower, they're drawn that much smaller,
  * down to so much of it. */
 const FACE_FULL_WIDTH_PX = 1000;
-const FACE_LEAST_SHARE = 0.6;
+const FACE_LEAST_SHARE = 0.52;
+
+/** How much of a photo's box (as tall as it's wide) the player in it fills, from its foot up: what's told apart from
+ * the photos around it — two closer than that overlap. */
+const FACE_SEEN_HEIGHT = 0.75;
+/** The most a photo's moved in from the one in front of it, where photos overlap: so much of its width. */
+const FACE_SPREAD = 0.7;
 
 /** A photo's reflection in the floor: strongest at its foot, gone a little way down. */
 const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
@@ -235,14 +241,45 @@ function TradeDiagram({
   const outward = (lane: number) => (laneX(lane) < mid ? -1 : 1);
   // Each moved piece's photo out beside its column, level with its dot (as big as its diagram's width lets it be —
   // smaller on a phone), toward the diagram's nearer edge — a pick's the same as a player's — and kept on the screen.
+  // Where photos in a column would overlap, they're spread out across: the front one out at the screen's edge, each one
+  // behind it the same step further in (no further in than the middle of the diagram, its step shared out evenly
+  // across the room there is, up to FACE_SPREAD of a photo's width) — none moved that overlaps nothing.
   const faces = new Map<string, { x: number; y: number; s: number }>();
   after.forEach((list, lane) => {
-    for (const id of list) {
-      const at = spots.get(id);
-      if (!moved.has(id) || !at) continue;
-      const size = FACE_PX * faceScale * at.s;
-      const x = at.x + outward(lane) * (size * 0.5 + FACE_OUT_PX * faceScale * at.s);
-      faces.set(id, { x: Math.min(slot.left + slot.width - size / 2, Math.max(slot.left + size / 2, x)), y: at.y, s: at.s });
+    const out = outward(lane);
+    const placed = list
+      .filter((id) => moved.has(id) && spots.has(id))
+      .map((id) => {
+        const at = spots.get(id)!;
+        const size = FACE_PX * faceScale * at.s;
+        const keep = (x: number) => Math.min(slot.left + slot.width - size / 2, Math.max(slot.left + size / 2, x));
+        return { id, at, size, x: keep(at.x + out * (size * 0.5 + FACE_OUT_PX * faceScale * at.s)), edge: keep(out * Infinity) };
+      })
+      // Nearest first.
+      .sort((a, b) => b.at.y - a.at.y);
+    const overlap = (a: (typeof placed)[number], b: (typeof placed)[number]) =>
+      Math.abs(a.x - b.x) < (a.size + b.size) / 2 && Math.abs(a.at.y - b.at.y) < FACE_SEEN_HEIGHT * Math.max(a.size, b.size);
+    // Runs of photos each overlapping one before it in the run, front to back.
+    const runs: (typeof placed)[] = [];
+    for (const face of placed) {
+      const run = runs[runs.length - 1];
+      if (run && run.some((other) => overlap(face, other))) run.push(face);
+      else runs.push([face]);
+    }
+    const middle = slot.left + slot.width / 2;
+    for (const run of runs) {
+      if (run.length === 1) {
+        faces.set(run[0].id, { x: run[0].x, y: run[0].at.y, s: run[0].at.s });
+        continue;
+      }
+      const widest = Math.max(...run.map((f) => f.size));
+      const edge = run[0].edge;
+      const room = Math.max(0, Math.abs(edge - (middle + (out * widest) / 2)));
+      const step = Math.min(widest * FACE_SPREAD, room / (run.length - 1));
+      run.forEach((face, i) => {
+        const x = Math.min(slot.left + slot.width - face.size / 2, Math.max(slot.left + face.size / 2, edge - out * step * i));
+        faces.set(face.id, { x, y: face.at.y, s: face.at.s });
+      });
     }
   });
 

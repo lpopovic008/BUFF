@@ -44,6 +44,22 @@ const seasons: TradeSeason[] = [{ season: "2025", teamNames: new Map([[1, "Alpha
 // The 2025 draft on day 1014: team 2's first became the rookie.
 const drafts = new Map<string, DraftResult[]>([["2025", [{ at: 1014 * DAY_MS, players: new Map([["1-2", "s3"]]) }]]]);
 
+test("analyzeTrades adds up each side's fantasy points since the trade's week, a pick's from whoever it became", () => {
+  // Alpha gets Beta's first (it became s3); Beta gets s1 — traded in week 2.
+  const week = (points: Record<string, number>) => [{ roster_id: 1, matchup_id: 1, points: 0, players_points: points }];
+  const now: TradeSeason = {
+    ...seasons[0],
+    trades: [{ ...trade, leg: 2 }],
+    results: [week({ s1: 10, s3: 5 }), week({ s1: 20.5, s3: 7.25 }), week({ s1: 4, s3: 1 })],
+  };
+  // The season before: nothing of it counts.
+  const before: TradeSeason = { season: "2024", teamNames: seasons[0].teamNames, myRosterId: 1, trades: [], results: [week({ s1: 100 })] };
+  const [t] = analyzeTrades([now, before], drafts, history, bySleeperId, players, true, 1021 * DAY_MS);
+  const [alpha, beta] = t.sides;
+  assert.equal(alpha.points, 8.25);
+  assert.equal(beta.points, 24.5);
+});
+
 test("analyzeTrades weighs each side's haul when traded and now, a pick as whoever it became", () => {
   const [t] = analyzeTrades(seasons, drafts, history, bySleeperId, players, true, 1021 * DAY_MS);
   const [alpha, beta] = t.sides;
@@ -185,7 +201,7 @@ test("filterTrades finds trades by season and team slot, in the order picked", (
       id,
       at,
       season,
-      sides: sides.map(([rosterId, team, mine, got]) => ({ rosterId, team, mine, got: got.map((g) => (g.includes(">") ? asset(g.split(">")[0], g.split(">")[1]) : asset(g))), faab: 0, then: 1000 * got.length, now: 0, added: 0, path: [] })),
+      sides: sides.map(([rosterId, team, mine, got]) => ({ rosterId, team, mine, got: got.map((g) => (g.includes(">") ? asset(g.split(">")[0], g.split(">")[1]) : asset(g))), faab: 0, then: 1000 * got.length, now: 0, added: 0, points: 0, path: [] })),
       then: { gap: 0, ahead: null },
       gap: { gap, ahead: 1 },
       widest: { gap: widest, ahead: 1, day: 0 },
@@ -217,7 +233,7 @@ test("filterTrades finds trades by season and team slot, in the order picked", (
 
 test("playerRoute follows a player from team to team, oldest trade first", () => {
   const asset = (label: string, became?: string) => ({ label, position: became ? "PICK" : "WR", became: became ? { name: became, position: null, drafted: null, now: null } : undefined, then: null, thenEstimated: false, now: null, nowEstimated: false, path: [] });
-  const side = (rosterId: number, team: string, got: ReturnType<typeof asset>[]) => ({ rosterId, team, mine: false, got, faab: 0, then: 0, now: 0, added: 0, path: [] });
+  const side = (rosterId: number, team: string, got: ReturnType<typeof asset>[]) => ({ rosterId, team, mine: false, got, faab: 0, then: 0, now: 0, added: 0, points: 0, path: [] });
   const trade = (id: string, at: number, sides: ReturnType<typeof side>[]) => ({ id, at, season: "2025", sides, then: { gap: 0, ahead: null }, gap: { gap: 0, ahead: null }, widest: { gap: 0, ahead: null, day: 0 } }) as AnalyzedTrade;
   const trades = [
     trade("late", 5, [side(3, "Gamma", [asset("Puka Nacua")]), side(2, "Beta", [asset("Drake London")])]),

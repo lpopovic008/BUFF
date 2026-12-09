@@ -221,6 +221,11 @@ export interface TradeSide {
   now: number;
   /** The value it was due on top of its plain total when traded (see addedValues), held from then on — 0 for the other side. */
   added: number;
+  /**
+   * The fantasy points its players have scored since the trade, added up — every regular-season week of the league's
+   * from the trade's week on, wherever they've been rostered, a pick's from whoever it became (to the hundredth).
+   */
+  points: number;
   /** The haul's value, added value and all, at each week since the trade, its last point now — every piece at its
    * exact value (the decimals of its grade and all), as the chart's plotted, not the whole grades shown. */
   path: { day: number; value: number }[];
@@ -444,6 +449,27 @@ export function analyzeTrades(
     return null;
   };
 
+  // Each season's regular-season weeks (week 1 first), each player's points that week, wherever he was rostered.
+  const weekPoints = seasons.map(({ results }) =>
+    (results ?? []).map((week) => {
+      const points = new Map<string, number>();
+      for (const m of week) for (const [id, p] of Object.entries(m.players_points ?? {})) points.set(id, (points.get(id) ?? 0) + (p || 0));
+      return points;
+    })
+  );
+  // A player's points from a season's (`seasonAt`, newest first) week `week` on: the rest of that season and every
+  // season since.
+  const pointsSince = (seasonAt: number, week: number, playerId: string) => {
+    let total = 0;
+    weekPoints.forEach((weeks, at) => {
+      if (at > seasonAt) return;
+      weeks.forEach((points, i) => {
+        if (at < seasonAt || i + 1 >= week) total += points.get(playerId) ?? 0;
+      });
+    });
+    return total;
+  };
+
   const out: AnalyzedTrade[] = [];
   for (const [seasonAt, { season, teamNames, myRosterId, trades, results }] of seasons.entries()) {
     // The standings a trade's picks are read against: the season's as they were going into its week — or, before a
@@ -467,7 +493,11 @@ export function analyzeTrades(
       const add = (rosterId: number, asset: TradeAsset, valueOnDay: (d: number) => number | null, estimated: (d: number) => boolean = () => false) => {
         assets.set(rosterId, [...(assets.get(rosterId) ?? []), { asset, on: valueOnDay, estimated }]);
       };
+      // Each side's fantasy points since the trade: its players', and whoever its picks became.
+      const scored = new Map<number, number>();
+      const score = (rosterId: number, playerId: string) => scored.set(rosterId, (scored.get(rosterId) ?? 0) + pointsSince(seasonAt, Math.max(1, t.leg ?? 1), playerId));
       for (const [playerId, rosterId] of Object.entries(t.adds ?? {})) {
+        score(rosterId, playerId);
         const series = bySleeperId.get(playerId);
         const info = players.get(playerId);
         add(
@@ -488,6 +518,7 @@ export function analyzeTrades(
         const seasonDrafts = drafts.get(pick.season) ?? [];
         const draft = seasonDrafts.find((d) => d.players.has(key)) ?? seasonDrafts[0];
         const drafted = draft?.players.get(key);
+        if (drafted) score(pick.owner_id, drafted);
         const player = drafted ? bySleeperId.get(drafted) : undefined;
         const draftDay = draft ? dayOf(draft.at) : assumedDraftDay(pick.season);
         // A drafted pick turns into whoever it became once the NFL has drafted them — before the league's own draft
@@ -592,6 +623,7 @@ export function analyzeTrades(
           then: sum((a) => a.asset.then),
           now: sum((a) => a.asset.now),
           added: extra,
+          points: Math.round((scored.get(rosterId) ?? 0) * 100) / 100,
           path: days.map((d) => ({ day: d, value: exactSum((a) => a.on(d)) + exactExtra })),
         };
       });
