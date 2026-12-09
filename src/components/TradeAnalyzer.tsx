@@ -1,11 +1,11 @@
 "use client";
 
-import { ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ReactNode, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PlayerPathFloorContext } from "@/components/FloorPlayerPath";
 import { useLeagueTrades } from "@/hooks/useLeagueTrades";
 import { AnalyzedTrade, chartPieces, filterTrades, NEON_SIDE, playerRoute, TRADE_SORTS, TradeFilter, tradedPlayers, tradeGap, TradeAsset, TradeSide, TradeSort, tradeSideColors } from "@/lib/trades";
 import { abbreviateFirstName } from "@/lib/format";
-import { inkClass, inkColor, NEON_STOPS, paintBg } from "@/lib/neon";
+import { inkClass, inkColor, NEON_GRADIENT, NEON_STOPS, paintBg } from "@/lib/neon";
 import { useProMember } from "@/lib/billing";
 import { TradeViewer } from "@/components/TradeViewer";
 import { useProAccess } from "@/lib/billing";
@@ -102,14 +102,22 @@ function closestDay(trade: AnalyzedTrade): number | null {
  * color, but never the neon (a Commish Pro member's side's): that's for its lines alone. Inside the chart, two faint
  * wires: the week the sides were farthest apart, and the week they were closest.
  */
+/** Where each neon line runs across a trade's chart (px from its left): its name's start (`from`), its value now's
+ * start (`endAt`) and end (`to`), by line; and where the plot between them is. */
+type NeonRun = { plotAt: number; plotWidth: number; lines: Record<string, { from: number; to: number; endAt: number }> };
+
 function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: TradeSide) => string }) {
   const box = useRef<HTMLDivElement>(null);
   const neonId = `trade-neon-${useId().replace(/:/g, "")}`;
   const [tall, setTall] = useState(176);
+  const [wide, setWide] = useState(0);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => setTall(el.clientHeight || 176);
+    const measure = () => {
+      setTall(el.clientHeight || 176);
+      setWide(el.clientWidth);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -127,6 +135,34 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [picked]);
+  // Where a line in the neon runs, end to end — from its name's start to its value's end at the other side (px across
+  // the chart) — and where the chart itself is: so its name, its line and its value now are one gradient across.
+  const middle = useRef<HTMLDivElement>(null);
+  const [neonRun, setNeonRun] = useState<NeonRun | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const chart = middle.current;
+    if (!el || !chart) return;
+    const measure = () => {
+      const at = el.getBoundingClientRect().left;
+      const plot = chart.getBoundingClientRect();
+      const lines: NeonRun["lines"] = {};
+      el.querySelectorAll<HTMLElement>("[data-neon-start]").forEach((start) => {
+        const i = start.dataset.neonStart!;
+        const end = el.querySelector<HTMLElement>(`[data-neon-end="${i}"]`)?.getBoundingClientRect();
+        lines[i] = { from: start.getBoundingClientRect().left - at, to: (end ? end.right : plot.right) - at, endAt: (end?.left ?? plot.right) - at };
+      });
+      const next = { plotAt: plot.left - at, plotWidth: plot.width, lines };
+      setNeonRun((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+    };
+    measure();
+  }, [trade, tall, wide]);
+  // A neon line's name or value, painted with the slice of its run's gradient that falls where it is (`at`, px across).
+  const neonText = (i: number, at: (run: NeonRun["lines"][string]) => number): React.CSSProperties | undefined => {
+    const run = neonRun?.lines[i];
+    if (!run) return undefined;
+    return { backgroundImage: NEON_GRADIENT, backgroundSize: `${run.to - run.from}px 100%`, backgroundPosition: `${run.from - at(run)}px 0`, backgroundRepeat: "no-repeat" };
+  };
   const days = trade.sides[0]?.path.map((p) => p.day) ?? [];
   const [first, last] = [days[0] ?? 0, days[days.length - 1] ?? 0];
   // A line a piece — the same pieces one line, "2× 2027 2nd" (see chartPieces).
@@ -201,24 +237,34 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
           <span
             key={i}
             {...pickOut(i)}
-            className={`${label} right-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)}`}
-            style={{ top: `${lefts[i]}%`, color: textColor(l.color) }}
+            data-neon-start={l.color === NEON_SIDE ? i : undefined}
+            className={`${label} right-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)} ${l.color === NEON_SIDE && neonRun?.lines[i] ? "pro-ink" : ""}`}
+            style={{ top: `${lefts[i]}%`, color: textColor(l.color), ...(l.color === NEON_SIDE ? neonText(i, (run) => run.from) : undefined) }}
             title={[l.asset.label, l.asset.became ? `became ${l.asset.became.name}` : null, l.asset.pickOf ? `(${l.asset.pickOf})` : null, `· ${grade(firstValue(l))} when traded`].filter(Boolean).join(" ")}
           >
             {shortName(l.asset)} <span className="font-bold tabular-nums">{grade(firstValue(l))}</span>
           </span>
         ))}
       </div>
-      <div className="relative border-x border-border">
+      <div ref={middle} className="relative border-x border-border">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>
-          {/* The neon (a Commish Pro member's side), from the trade to now — across the chart, so a flat line takes it too. */}
+          {/* The neon (a Commish Pro member's side), from the trade to now — across the chart, so a flat line takes it too;
+              each such line's its own, laid along its whole run, its name to its value now (see neonRun), so the part
+              across the chart is the middle of the one gradient. */}
           {lines.some((l) => l.color === NEON_SIDE) ? (
             <defs>
-              <linearGradient id={neonId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0">
-                {NEON_STOPS.map((s) => (
-                  <stop key={s.offset} offset={s.offset} stopColor={s.color} />
-                ))}
-              </linearGradient>
+              {lines.map((l, i) => {
+                if (l.color !== NEON_SIDE) return null;
+                const run = neonRun?.lines[i];
+                const across = (px: number) => (neonRun && neonRun.plotWidth > 0 ? ((px - neonRun.plotAt) / neonRun.plotWidth) * 100 : 0);
+                return (
+                  <linearGradient key={i} id={`${neonId}-${i}`} gradientUnits="userSpaceOnUse" x1={run ? across(run.from) : 0} y1="0" x2={run ? across(run.to) : 100} y2="0">
+                    {NEON_STOPS.map((s) => (
+                      <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+                    ))}
+                  </linearGradient>
+                );
+              })}
             </defs>
           ) : null}
           {/* The week the sides were farthest apart, and the week they were closest. */}
@@ -242,7 +288,7 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
                 <polyline
                   points={points}
                   fill="none"
-                  stroke={l.color === NEON_SIDE ? `url(#${neonId})` : l.color}
+                  stroke={l.color === NEON_SIDE ? `url(#${neonId}-${i})` : l.color}
                   strokeWidth={lit === i ? 2.75 : 1.5}
                   vectorEffect="non-scaling-stroke"
                   className={`transition-opacity ${fade(i)}`}
@@ -279,11 +325,25 @@ function TradeChart({ trade, colorOf }: { trade: AnalyzedTrade; colorOf: (side: 
         </div>
         {lines.map((l, i) =>
           l.asset.became ? (
-            <span key={i} {...pickOut(i)} className={`${label} left-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)}`} style={{ top: `${rights[i]}%`, color: textColor(l.color) }} title={`${l.asset.label} became ${l.asset.became.name}`}>
+            <span
+              key={i}
+              {...pickOut(i)}
+              data-neon-end={l.color === NEON_SIDE ? i : undefined}
+              className={`${label} left-1.5 cursor-pointer font-semibold transition-opacity ${fade(i)} ${l.color === NEON_SIDE && neonRun?.lines[i] ? "pro-ink" : ""}`}
+              style={{ top: `${rights[i]}%`, color: textColor(l.color), ...(l.color === NEON_SIDE ? neonText(i, (run) => run.endAt) : undefined) }}
+              title={`${l.asset.label} became ${l.asset.became.name}`}
+            >
               {abbreviateFirstName(l.asset.became.name)} <span className="font-bold tabular-nums"><Shown value={l.asset.now} /></span>
             </span>
           ) : (
-            <span key={i} {...pickOut(i)} className={`${label} left-1.5 cursor-pointer font-bold tabular-nums text-ink-primary transition-opacity ${fade(i)}`} style={{ top: `${rights[i]}%` }} title="Now">
+            <span
+              key={i}
+              {...pickOut(i)}
+              data-neon-end={l.color === NEON_SIDE ? i : undefined}
+              className={`${label} left-1.5 cursor-pointer font-bold tabular-nums transition-opacity ${fade(i)} ${l.color === NEON_SIDE && neonRun?.lines[i] ? "pro-ink" : "text-ink-primary"}`}
+              style={{ top: `${rights[i]}%`, ...(l.color === NEON_SIDE ? neonText(i, (run) => run.endAt) : undefined) }}
+              title="Now"
+            >
               <Shown value={l.asset.now} />
             </span>
           )
