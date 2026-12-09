@@ -339,10 +339,10 @@ export function PickFaceIcon(props: IconProps) {
 }
 
 /**
- * A draft pick's figure where the trades stand it in for a player's photo, framed and sized as one is: a person's head
- * and shoulders as the narrowest of Sleeper's player photos stand — the head about as wide as a player's face, the
- * shoulders about three quarters of the photo's width, as tall as three quarters of it — solid, in the color it's
- * given, every edge rounded smooth and nothing seen through it.
+ * A draft pick's figure where the trades stand it in for a player's photo, framed and sized as one is: an oval head
+ * floating over a person's shoulders, no neck, as the narrowest of Sleeper's player photos stand — the head about as
+ * wide as a player's face, the shoulders about three quarters of the photo's width, as tall as three quarters of it —
+ * solid, in the color it's given, every edge rounded smooth and nothing seen through it.
  */
 export function PickFigure({ className }: { className?: string }) {
   return (
@@ -356,8 +356,8 @@ export function PickFigure({ className }: { className?: string }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      <ellipse cx="50" cy="24" rx="14.5" ry="18.5" />
-      <path d="M13 71.5V66C13 59.5 17 56 25 54L39 51Q42 50 42 46.5V40H58V46.5Q58 50 61 51L75 54C83 56 87 59.5 87 66V71.5Z" />
+      <ellipse cx="50" cy="26" rx="14.5" ry="18.5" />
+      <path d="M13 71.5V66C13 59.5 17 56 25 54L39 51.5Q50 49.5 61 51.5L75 54C83 56 87 59.5 87 66V71.5Z" />
     </svg>
   );
 }
