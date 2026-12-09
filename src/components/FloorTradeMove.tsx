@@ -129,7 +129,9 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
   const wide = width >= SIDES_FROM_PX;
   const middle: Slot = wide ? { left: (width * (1 - MIDDLE_SHARE)) / 2, width: width * MIDDLE_SHARE } : { left: 0, width };
   return (
-    <div className="pointer-events-none fixed inset-0">
+    // Over the horizon's line (see FloorGrid), as all that stands up out of the floor is: a photo far enough back
+    // reaches it.
+    <div className="pointer-events-none fixed inset-0 z-[6]">
       {move.timeline ? <FloorTimeline timeline={move.timeline} depth={timelineDepth} room={room} rail={TIMELINE_SHOWN} /> : null}
       <TradeDiagram trade={move} room={room} depths={depths} slot={middle} />
     </div>
@@ -378,7 +380,7 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
       {pick ? (
         // A pick: a solid figure where a player's photo would be, framed and sized as one is, no ring round it.
-        <PickFigure className="absolute inset-x-0 bottom-0 h-[96%] w-full text-ink-muted" />
+        <PickFigure className="absolute inset-x-0 bottom-0 h-[96%] w-full" />
       ) : (
         <>
           {/* No logo behind his photo — just standing in for it where there's no photo. */}

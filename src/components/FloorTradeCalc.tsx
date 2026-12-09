@@ -107,7 +107,8 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   });
 
   return (
-    <div className="pointer-events-none fixed inset-0" aria-hidden>
+    // Over the horizon's line (see FloorGrid), as all that stands up out of the floor is.
+    <div className="pointer-events-none fixed inset-0 z-[6]" aria-hidden>
       {titles.map((t) =>
         t.pieces.length > 0 ? (
           <span
@@ -144,7 +145,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
                   <div className="flex flex-col items-center gap-0.5">
                     <span className="block overflow-hidden rounded-full border-2 bg-page" style={{ width: size, height: size, borderColor: ring }}>
                       {pick ? (
-                        <PickFigure className="block h-full w-full text-ink-muted" />
+                        <PickFigure className="block h-full w-full" />
                       ) : (
                         <PlayerHeadshot playerId={piece.id} size={Math.round(size)} />
                       )}

@@ -112,7 +112,8 @@ export function FloorPlayerPath({ path, room }: { path: PlayerPath; room: { widt
   });
 
   return (
-    <div className="pointer-events-none fixed inset-0 animate-[fade-in_0.4s_ease-out]">
+    // Over the horizon's line (see FloorGrid), as all that stands up out of the floor is.
+    <div className="pointer-events-none fixed inset-0 z-[6] animate-[fade-in_0.4s_ease-out]">
       <svg className="absolute inset-0 h-full w-full overflow-visible">
         {/* Each column's teams, a dot each. */}
         {stops.map((_, i) =>

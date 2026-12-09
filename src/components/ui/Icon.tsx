@@ -338,11 +338,14 @@ export function PickFaceIcon(props: IconProps) {
   );
 }
 
+/** A pick figure's fill: the muted ink taken most of the way to black. */
+const PICK_FIGURE_FILL = "color-mix(in srgb, var(--ink-muted) 45%, #000)";
+
 /**
  * A draft pick's figure where the trades stand it in for a player's photo, framed and sized as one is: an oval head
  * floating over a person's shoulders, no neck, as the narrowest of Sleeper's player photos stand — the head about as
  * wide as a player's face, the shoulders about three quarters of the photo's width, as tall as three quarters of it —
- * solid, in the color it's given, every edge rounded smooth and nothing seen through it.
+ * solid, a dark grey outlined in black, every edge rounded smooth and nothing seen through it.
  */
 export function PickFigure({ className }: { className?: string }) {
   return (
@@ -350,9 +353,9 @@ export function PickFigure({ className }: { className?: string }) {
       viewBox="0 0 100 73"
       preserveAspectRatio="xMidYMax meet"
       className={className}
-      fill="currentColor"
-      stroke="currentColor"
-      strokeWidth={3}
+      style={{ fill: PICK_FIGURE_FILL }}
+      stroke="#000"
+      strokeWidth={2.25}
       strokeLinejoin="round"
       aria-hidden
     >
