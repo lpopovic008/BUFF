@@ -144,7 +144,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
                   <div className="flex flex-col items-center gap-0.5">
                     <span className="block overflow-hidden rounded-full border-2 bg-page" style={{ width: size, height: size, borderColor: ring }}>
                       {pick ? (
-                        <PickFigure fit="slice" className="block h-full w-full text-ink-muted" />
+                        <PickFigure className="block h-full w-full text-ink-muted" />
                       ) : (
                         <PlayerHeadshot playerId={piece.id} size={Math.round(size)} />
                       )}

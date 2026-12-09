@@ -243,7 +243,7 @@ function Side({
                 <PlayerHeadshot playerId={p.id} size={22} />
               ) : (
                 <span className="h-[1.375rem] w-[1.375rem] shrink-0 overflow-hidden rounded-full text-ink-muted">
-                  <PickFigure fit="slice" className="block h-full w-full" />
+                  <PickFigure className="block h-full w-full" />
                 </span>
               )}
               <span className="flex min-w-0 flex-1 flex-col leading-tight">

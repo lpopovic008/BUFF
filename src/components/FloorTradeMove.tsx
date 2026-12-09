@@ -373,8 +373,8 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
   const face = (reflected: boolean) => (
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
       {pick ? (
-        // A pick: a solid figure where a player's photo would be, as wide at the shoulders, no ring round it.
-        <PickFigure className="absolute inset-x-0 bottom-0 h-[96%] w-full text-ink-muted" />
+        // A pick: its outline filled in solid where a player's photo would be, no ring round it.
+        <PickFigure className="absolute inset-x-[12%] bottom-[4%] block aspect-square text-ink-muted" />
       ) : (
         <>
           {/* No logo behind his photo — just standing in for it where there's no photo. */}

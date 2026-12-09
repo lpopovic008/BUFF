@@ -339,16 +339,14 @@ export function PickFaceIcon(props: IconProps) {
 }
 
 /**
- * A draft pick's figure where the trades stand it in for a player's photo: a person's head and shoulders, framed as a
- * player's photo is — the shoulders its whole width at the bottom — solid, in the color it's given, its edges smooth
- * and nothing seen through it. `fit`: "meet" shows it all (standing in for a whole photo); "slice" fills a round frame,
- * as a headshot does.
+ * A draft pick's figure where the trades stand it in for a player's photo: the pick's outline (see PickFaceIcon) filled
+ * in solid, in the color it's given, every edge rounded smooth and nothing seen through it.
  */
-export function PickFigure({ className, fit = "meet" }: { className?: string; fit?: "meet" | "slice" }) {
+export function PickFigure({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 100 73" preserveAspectRatio={`xMidYMax ${fit}`} className={className} fill="currentColor" aria-hidden>
-      <ellipse cx="50" cy="25" rx="16.5" ry="20.5" />
-      <path d="M0 73V63C0 57 5 53 14 51L36 47Q42 46 42 42V38H58V42Q58 46 64 47L86 51C95 53 100 57 100 63V73Z" />
+    <svg viewBox="0 0 20 20" className={className} fill="currentColor" stroke="currentColor" strokeWidth={1.25} strokeLinejoin="round" aria-hidden>
+      <circle cx="10" cy="7.5" r="3.5" />
+      <path d="M3 19.5c.9-4.2 3.6-6.5 7-6.5s6.1 2.3 7 6.5z" />
     </svg>
   );
 }
