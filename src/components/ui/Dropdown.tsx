@@ -217,6 +217,8 @@ export interface SelectOption<T extends string | number> {
   group?: string;
   /** Shown, but not to be picked. */
   disabled?: boolean;
+  /** Its label's own look in the list (your own team's, lit). */
+  className?: string;
 }
 
 /**
@@ -283,7 +285,7 @@ export function Select<T extends string | number>({
                 if (o.value !== value) onChange(o.value);
               }}
             >
-              {o.label}
+              {o.className ? <span className={o.className}>{o.label}</span> : o.label}
             </FloatingOption>
           </Fragment>
         ))}

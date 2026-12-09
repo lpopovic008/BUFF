@@ -1,5 +1,6 @@
 "use client";
 
+import { useProMember } from "@/lib/billing";
 import { CalculatorIcon, StandingsIcon, SwapIcon } from "@/components/ui/Icon";
 import { PageView, usePublishPageViews } from "@/lib/page-views";
 import { useEffect, useMemo, useState } from "react";
@@ -27,6 +28,8 @@ const games = (n: number) => `${n % 1 ? n.toFixed(1) : n} game${n === 1 ? "" : "
 /** Every team against the playoff line, a line each — its name, record and points — and where it stands at the right; the line drawn where it falls. */
 function PlayoffPicture({ monitor, row }: { monitor: TradeMonitor; row: number }) {
   const byId = new Map(monitor.teams.map((t) => [t.rosterId, t]));
+  // Your own team's name lit — the theme's cyan, or the neon for a Commish Pro member — rather than "you" by it.
+  const mineInk = useProMember() ? "pro-ink" : "text-accent";
   return (
     <ol className="flex flex-col">
       {monitor.picture.map((s, i) => {
@@ -43,10 +46,7 @@ function PlayoffPicture({ monitor, row }: { monitor: TradeMonitor; row: number }
             style={{ height: row }}
           >
             <span className="text-right font-bold tabular-nums text-ink-muted">{t.rank}</span>
-            <span className="min-w-0 truncate font-bold text-ink-primary">
-              {t.name}
-              {t.mine ? <span className="ml-1.5 text-[0.625rem] font-bold uppercase text-ink-muted">You</span> : null}
-            </span>
+            <span className={`min-w-0 truncate font-bold ${t.mine ? mineInk : "text-ink-primary"}`}>{t.name}</span>
             <span className="whitespace-nowrap text-right tabular-nums text-ink-secondary">{formatRecord(t.wins, t.losses, t.ties)}</span>
             <span className="hidden w-14 text-right tabular-nums text-ink-secondary lg:inline">{Math.round(t.pointsFor)} PF</span>
             <span className="justify-self-end">
@@ -62,7 +62,9 @@ function PlayoffPicture({ monitor, row }: { monitor: TradeMonitor; row: number }
 /** Each team's rank at each position, colored: red among the league's weakest third (a need), green its strongest (a surplus). */
 function Positions({ monitor, row }: { monitor: TradeMonitor; row: number }) {
   const byId = new Map(monitor.teams.map((t) => [t.rosterId, t]));
-  const sorted = [...monitor.needs].sort((a, b) => (byId.get(a.rosterId)!.mine ? -1 : byId.get(b.rosterId)!.mine ? 1 : byId.get(a.rosterId)!.rank - byId.get(b.rosterId)!.rank));
+  // In the league's order, as the playoff picture has them — yours where it stands, lit, not first.
+  const sorted = [...monitor.needs].sort((a, b) => byId.get(a.rosterId)!.rank - byId.get(b.rosterId)!.rank);
+  const mineInk = useProMember() ? "pro-ink" : "text-accent";
   const n = monitor.teams.length;
   // (Each position's column narrower on a tablet, where the column's narrow, leaving the names room.)
   const cols = "grid grid-cols-[minmax(0,1fr)_repeat(4,2rem)] items-center gap-x-1 text-xs lg:grid-cols-[minmax(0,1fr)_repeat(4,2.75rem)]";
@@ -83,10 +85,7 @@ function Positions({ monitor, row }: { monitor: TradeMonitor; row: number }) {
         const t = byId.get(r.rosterId)!;
         return (
           <div key={r.rosterId} className={cols} style={{ height: row }}>
-            <span className="min-w-0 truncate font-bold text-ink-primary">
-              {t.name}
-              {t.mine ? <span className="ml-1.5 text-[0.625rem] font-bold uppercase text-ink-muted">You</span> : null}
-            </span>
+            <span className={`min-w-0 truncate font-bold ${t.mine ? mineInk : "text-ink-primary"}`}>{t.name}</span>
             {MONITOR_POSITIONS.map((p) => {
               const s = r.positions[p];
               const tone = r.needs.includes(p) ? "text-status-critical" : r.surplus.includes(p) ? "text-status-good" : "text-ink-secondary";

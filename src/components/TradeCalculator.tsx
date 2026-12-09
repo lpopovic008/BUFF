@@ -5,6 +5,7 @@ import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { TradeCalcFloorContext } from "@/components/FloorTradeCalc";
 import { FloatingList, FloatingOption, Select, type SelectOption } from "@/components/ui/Dropdown";
 import { playSound } from "@/lib/sound";
+import { useProMember } from "@/lib/billing";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { TradeMonitor } from "@/hooks/useTradeMonitor";
 import { ordinal } from "@/lib/format";
@@ -124,15 +125,20 @@ function TeamCircle({
   onPick,
   options,
   blank,
+  blankClass,
+  mineClass = "text-ink-primary",
   onRemove,
 }: {
   label: string;
-  shown: { name: string; logo: string | null } | null;
+  shown: { name: string; logo: string | null; mine?: boolean } | null;
   value: number | null;
   onPick: (rosterId: number | null) => void;
   options: SelectOption<number>[];
-  /** What "no team picked" reads as in the list. */
+  /** What "no team picked" reads as in the list — and its look there (your own team's, lit). */
   blank: string;
+  blankClass?: string;
+  /** Your own team's name's look (lit, in place of a "you" by it). */
+  mineClass?: string;
   /** Taking the side out of the trade (with three sides or more). */
   onRemove?: () => void;
 }) {
@@ -162,7 +168,7 @@ function TeamCircle({
         <Select<number | "">
           aria-label={label}
           value={value ?? ""}
-          options={[{ value: "", label: blank }, ...options]}
+          options={[{ value: "", label: blank, className: blankClass }, ...options]}
           onChange={(v) => onPick(v === "" ? null : v)}
           align="center"
           chevron={false}
@@ -179,7 +185,9 @@ function TeamCircle({
           </button>
         ) : null}
       </div>
-      {shown ? <span className="max-w-full truncate text-[0.625rem] font-bold uppercase tracking-wide text-ink-primary">{shown.name}</span> : null}
+      {shown ? (
+        <span className={`max-w-full truncate text-[0.625rem] font-bold uppercase tracking-wide ${shown.mine ? mineClass : "text-ink-primary"}`}>{shown.name}</span>
+      ) : null}
     </div>
   );
 }
@@ -316,6 +324,9 @@ export function TradeCalculator({
   stacked?: boolean;
 }) {
   const mine = monitor.teams.find((t) => t.mine);
+  // Your own team's name lit wherever it's named — the theme's cyan, or the neon for a Commish Pro member.
+  const member = useProMember();
+  const mineInk = member ? "pro-ink" : "text-accent";
   const nextKey = useRef(2);
   const [sides, setSides] = useState<SideState[]>([
     { key: 0, team: null, gives: [] },
@@ -389,10 +400,12 @@ export function TradeCalculator({
     ]);
   };
 
-  const sideName = (i: number) => (owners[i] === null ? `Side ${"ABCD"[i]}` : owners[i] === mine?.rosterId ? "You" : teamName(owners[i]!));
+  // Each side by its team's name — yours too, lit (see mineInk) rather than called "you".
+  const sideName = (i: number) => (owners[i] === null ? `Side ${"ABCD"[i]}` : teamName(owners[i]!));
+  const yours = (i: number) => !!mine && owners[i] === mine.rosterId;
   const names = sides.map((_, i) => sideName(i));
   const nameOfKey = (key: number) => names[sides.findIndex((s) => s.key === key)];
-  const gives = (name: string) => `${name} ${name === "You" ? "give" : "gives"}`;
+  const gives = (name: string) => `${name} gives`;
   const any = chosen.size > 0;
   const fresh = !any && sides.length === 2 && sides.every((s) => s.team === null);
 
@@ -454,8 +467,7 @@ export function TradeCalculator({
   const winner = verdict.margin > 0 ? leftName : rightName;
   const pickedElsewhere = (i: number) => new Set(sides.filter((_, j) => j !== i).map((s) => s.team));
   const teamOptions = (i: number) =>
-    monitor.teams.map((t) => ({ value: t.rosterId, label: t.mine ? `${t.name} (you)` : t.name, disabled: pickedElsewhere(i).has(t.rosterId) }));
-  const youWord = (name: string, verb: string) => (name === "You" ? verb : `${verb}s`);
+    monitor.teams.map((t) => ({ value: t.rosterId, label: t.name, className: t.mine ? mineInk : undefined, disabled: pickedElsewhere(i).has(t.rosterId) }));
 
   return (
     <div className="@container flex flex-col gap-2">
@@ -473,11 +485,13 @@ export function TradeCalculator({
             team={
               <TeamCircle
                 label={`Side ${"ABCD"[i]}'s team`}
-                shown={owners[i] === null ? null : { name: owners[i] === mine?.rosterId ? `${teamName(owners[i]!)} (you)` : teamName(owners[i]!), logo: monitor.teams.find((t) => t.rosterId === owners[i])?.logo ?? null }}
+                shown={owners[i] === null ? null : { name: teamName(owners[i]!), logo: monitor.teams.find((t) => t.rosterId === owners[i])?.logo ?? null, mine: yours(i) }}
+                mineClass={mineInk}
                 value={side.team}
                 onPick={(rosterId) => pickTeam(i, rosterId)}
                 options={teamOptions(i)}
-                blank={i === 0 && owners[0] !== null && side.team === null && mine ? `${mine.name} (you)` : "Any team"}
+                blank={i === 0 && owners[0] !== null && side.team === null && mine ? mine.name : "Any team"}
+                blankClass={i === 0 && owners[0] !== null && side.team === null && mine ? mineInk : undefined}
                 onRemove={many ? () => removeSide(i) : undefined}
               />
             }
@@ -521,10 +535,10 @@ export function TradeCalculator({
           </div>
           <span
             className={`text-center text-xs font-extrabold uppercase tracking-wide ${
-              verdict.fair ? "text-ink-primary" : winner === "You" ? "text-status-good" : leftName === "You" || rightName === "You" ? "text-status-critical" : "text-ink-primary"
+              verdict.fair ? "text-ink-primary" : yours(verdict.margin > 0 ? 0 : 1) ? "text-status-good" : yours(0) || yours(1) ? "text-status-critical" : "text-ink-primary"
             }`}
           >
-            {verdict.fair ? "Fair" : `${winner} ${youWord(winner, "win")} by ${Math.abs(verdict.shownMargin)}`}
+            {verdict.fair ? "Fair" : `${winner} wins by ${Math.abs(verdict.shownMargin)}`}
           </span>
 
           {/* What would even it out: ahead, pieces of the first side's to add; behind, pieces of the second's to ask for. */}
@@ -556,12 +570,12 @@ export function TradeCalculator({
           {sides.map((side, i) => {
             const t = tallies[i];
             const name = names[i];
-            const you = name === "You";
+            const you = yours(i);
             return (
               <li key={side.key} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 text-xs">
-                <span className="truncate font-bold uppercase text-ink-primary">{name}</span>
+                <span className={`truncate font-bold uppercase ${you ? mineInk : "text-ink-primary"}`}>{name}</span>
                 <span className="tabular-nums text-ink-muted">
-                  {youWord(name, "give")} <span className="font-extrabold text-ink-primary">{grade(t.gives)}</span> · {youWord(name, "get")}{" "}
+                  gives <span className="font-extrabold text-ink-primary">{grade(t.gives)}</span> · gets{" "}
                   <span className="font-extrabold text-ink-primary">{grade(t.gets)}</span>
                 </span>
                 <span
