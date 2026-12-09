@@ -288,34 +288,13 @@ function LeagueMonitor({
             </>
           );
         }
-        // On a phone, one column: the trades, the calculator or the standings, picked over it.
-        const tabs = (
-          <div role="tablist" aria-label="Show" className="flex gap-1">
-            {PHONE_VIEWS.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                role="tab"
-                aria-selected={view === v.id}
-                onClick={() => setView(v.id)}
-                className={`flex-1 px-2 py-1 text-[0.6875rem] font-bold uppercase tracking-wide transition-colors ${
-                  view === v.id ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : "text-ink-secondary"
-                }`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-        );
+        // On a phone, one column: the trades, the calculator or the standings — picked in the tab bar, where they flow out
+        // of the Trades' own icon (see usePublishPageViews above).
         return (
           <RoomColumn
             label="Trades"
             className="flex-1"
             stage
-            head={
-              // (On a phone, the trades alone: no filters over them.)
-              <div className="flex flex-col gap-2">{tabs}</div>
-            }
           >
             {view === "trades" ? cards : view === "calc" ? (calc ?? standings) : standings}
           </RoomColumn>

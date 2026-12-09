@@ -127,7 +127,7 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
 
 /**
  * A trade drawn on the room's floor, across `slot` of the screen: each of the trading teams' lineups — as the trade
- * left them — a column along one of the floor's grid lines, from the front of the floor (`depths.front`) to the back
+ * left them, down to the least valuable piece that changed hands — a column along one of the floor's grid lines, from the front of the floor (`depths.front`) to the back
  * (`depths.back`), in the order the trade's card has them (no names on the floor), each piece a dot in its position's
  * color, as far back as how much less it's worth than the trade's most valuable piece (one scale for every column, see
  * VALUE_GAP). Each that changed hands has his photo standing up out of the floor beside his dot, out toward the
@@ -155,11 +155,20 @@ function TradeDiagram({
   const { back, front } = depths;
   const { rosters, moved, people, order } = trade;
   const n = Math.max(1, rosters.length);
-  const before = rosters.map((r) => [...r.before].sort(order));
-  const after = rosters.map((r) => [...r.after].sort(order));
   const all = [...new Set(rosters.flatMap((r) => [...r.before, ...r.after]))];
   const valueOf = trade.valueOf ?? ((id: string) => people.get(id)?.value ?? null);
   const values = new Map(all.map((id) => [id, valueOf(id)]));
+  const gradeOf = (id: string) => {
+    const v = values.get(id);
+    return v != null ? valueGrade(v) : 0;
+  };
+  // Each team's pieces down to the least valuable one that changed hands (any team's), none smaller — most trades never
+  // reach the bottom of a roster, so the floor's depth goes to what the trade's about. (Its front still the most
+  // valuable piece of all, traded or not.)
+  const least = Math.min(...all.filter((id) => moved.has(id)).map(gradeOf), Infinity);
+  const kept = (ids: string[]) => ids.filter((id) => moved.has(id) || !(gradeOf(id) < least)).sort(order);
+  const before = rosters.map((r) => kept(r.before));
+  const after = rosters.map((r) => kept(r.after));
   const teamColor = (rosterId: number) => trade.colors?.get(rosterId) ?? "var(--ink-primary)";
   const neonId = `floor-line-${useId().replace(/:/g, "")}`;
   // A line in a team's color coming in from nothing: see-through at its start (`x1`, `y1`), the color whole at its end —
@@ -186,10 +195,6 @@ function TradeDiagram({
   // says — every column on that one scale (see VALUE_GAP), so where a piece stands says the same in either, the most
   // valuable of them all at the front and the furthest back of any at the floor's back — and in its column's order, at
   // least a little behind the one in front of it.
-  const gradeOf = (id: string) => {
-    const v = values.get(id);
-    return v != null ? valueGrade(v) : 0;
-  };
   const top = Math.max(0, ...all.map(gradeOf));
   const offsetsOf = (list: string[]) => {
     const out = new Map<string, number>();
