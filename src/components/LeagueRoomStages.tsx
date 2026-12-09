@@ -280,12 +280,15 @@ const DOSSIER_BACK = 0.25;
 const DOSSIER_LIFT = 0.07;
 
 /** How tall who a player is stands on the floor (px, as shown), where its foot is (screen y), how far back it's been
- * moved and how far it's lifted over the floor there (px) — see PlayerDossier. */
-function dossierPlace(floor: StagePlaces["floor"]): { tall: number; foot: number; back: number; lift: number } {
+ * moved and how far it's lifted over the floor there (px) — see PlayerDossier. As tall as the floor's strip lets it
+ * stand with its reflection under it — or, where there's floor showing under the strip (`below` px, a phone's under
+ * its tab bar), its reflection let fall on into that, and it standing the strip's whole height. */
+function dossierPlace(floor: StagePlaces["floor"], below = 0): { tall: number; foot: number; back: number; lift: number } {
   const floorTall = floor.bottom - floor.top;
-  const tall = Math.max(24, Math.min(160, (floorTall - 8) / (1 + REFLECTION_SHARE)));
+  const tall = Math.max(24, Math.min(160, floorTall - 8, (floorTall - 8 + Math.max(0, below)) / (1 + REFLECTION_SHARE)));
   const back = tall * DOSSIER_BACK;
-  return { tall, foot: floor.top + (floorTall - tall * (1 + REFLECTION_SHARE)) / 2 + tall - back, back, lift: Math.max(3, tall * DOSSIER_LIFT) };
+  const over = Math.max(4, (floorTall - tall * (1 + REFLECTION_SHARE)) / 2);
+  return { tall, foot: floor.top + over + tall - back, back, lift: Math.max(3, tall * DOSSIER_LIFT) };
 }
 /** A photo's edges faded out, so it stands free of its own background. */
 const PHOTO_FADE = "radial-gradient(ellipse 72% 78% at 50% 46%, #000 62%, transparent 100%)";
@@ -296,7 +299,8 @@ const OVER_FLOOR: React.CSSProperties = { textShadow: "0 0 3px var(--page), 0 0 
  * Who a player is, standing up off the room's floor in a strip, risen out of it one piece after another — free of any
  * box, each piece standing on the floor and square to it, seen as the floor is (the room's own perspective, see
  * grid-room.ts, its horizon `share` of the way down): on its left his photo over his team's logo, turned to face the
- * middle; in the middle his name on a line, his position (his jersey number just after it), height and weight under it
+ * middle; in the middle his name on a line (or his first name over the rest, where that's bigger), his position (his
+ * jersey number just after it), height and weight under it
  * smaller; and on its right, turned to face the middle too, his college, age and years in the league, and his
  * trade-value and season ranks. All of it as big as the floor's strip lets it stand. A soft shadow on the floor at each
  * one's foot.
@@ -333,21 +337,32 @@ function PlayerDossier({
   const horizon = room.height * share;
   // How tall it stands, and where: a little back from the middle of the floor, it and its reflection under it (see
   // dossierPlace) — how far back that is on the floor, and how much nearer than the wall it shows things there.
-  const { tall, foot, lift } = dossierPlace(floor);
+  const { tall, foot, lift } = dossierPlace(floor, room.height - floor.bottom);
   const depth = floorDepth(foot, room.height, share);
   const scale = floorScale(depth);
-  const side = floor.width * 0.24;
+  // Each side a share of the floor's width — wider where that would leave his photo narrower than he stands tall (a
+  // phone's), so it's drawn as big as the floor lets it be.
+  const cramped = floor.width * 0.24 * 0.8 < tall * 1.2;
+  const side = floor.width * (cramped ? 0.3 : 0.24);
   const middle = floor.width - 2 * side;
   const number = bio?.number ? `#${bio.number}` : null;
-  // The name on a line, as big as fits across the middle and up the strip over what's under it.
+  // The name on a line, as big as fits across the middle and up the strip over what's under it — or, where that's
+  // bigger, his first name over the rest of it.
   const subSize = Math.max(9, Math.min(15, tall * 0.18));
   const name = player.name.toUpperCase();
-  const size = Math.max(11, Math.min(48, (middle - 8) / (name.length * 0.64), (tall - subSize * 1.4 - 4) / 1.05));
+  const nameRoom = tall - subSize * 1.4 - 4;
+  const oneLine = Math.min(48, (middle - 8) / (name.length * 0.64), nameRoom / 1.05);
+  const [firstName, ...restName] = name.split(" ");
+  const lines = restName.length > 0 ? [firstName, restName.join(" ")] : [name];
+  const twoLines = lines.length > 1 ? Math.min(48, (middle - 8) / (Math.max(...lines.map((l) => l.length)) * 0.64), nameRoom / 2.1) : 0;
+  const nameLines = twoLines > oneLine ? lines : [name];
+  const size = Math.max(11, Math.max(oneLine, twoLines));
   const sub = [player.position, bio?.height ? feet(bio.height) : null, bio?.weight ? `${bio.weight} lb` : null].filter(Boolean);
-  const photo = Math.min(side * 0.8, tall);
+  const sideWide = side * (cramped ? 0.95 : 0.8);
+  const photo = Math.min(sideWide, tall);
   const years = bio?.yearsExp != null ? (bio.yearsExp === 0 ? "Rookie" : `${ordinal(bio.yearsExp + 1)} yr`) : null;
   // His facts, in short lines: college; age; years; his ranks.
-  const factSize = Math.max(8, Math.min(13, tall / 4.6));
+  const factSize = Math.max(8, Math.min(cramped ? 16 : 13, tall / 4.6));
   const ranks = [
     numbers?.valueRank != null ? { label: numbers.dynasty ? "Dynasty" : "Redraft", value: `${player.position}${numbers.valueRank}`, className: "text-accent" } : null,
     numbers?.seasonRank != null ? { label: "Season", value: `${player.position}${numbers.seasonRank}`, className: "text-accent-2" } : null,
@@ -382,7 +397,6 @@ function PlayerDossier({
   );
   // The sides a little in from the floor's edges: turned, their outer edges come toward you, and grow.
   const [leftX, middleX, rightX] = [floor.left + side * 0.55, floor.left + floor.width / 2, floor.left + floor.width - side * 0.55];
-  const sideWide = side * 0.8;
   return (
     <div
       className="pointer-events-none fixed inset-0 z-[7]"
@@ -423,11 +437,19 @@ function PlayerDossier({
           <Upright up={up} order={1}>
             {reflected ? (
               <span aria-hidden className="block whitespace-nowrap font-extrabold uppercase leading-[1.05] tracking-wide text-ink-primary" style={{ fontSize: size }}>
-                {name}
+                {nameLines.map((line, i) => (
+                  <span key={i} className="block">
+                    {line}
+                  </span>
+                ))}
               </span>
             ) : (
               <h3 className="whitespace-nowrap font-extrabold uppercase leading-[1.05] tracking-wide text-ink-primary" style={{ fontSize: size, ...OVER_FLOOR }}>
-                {name}
+                {nameLines.map((line, i) => (
+                  <span key={i} className="block">
+                    {line}
+                  </span>
+                ))}
               </h3>
             )}
           </Upright>
@@ -864,7 +886,7 @@ export function PlayerStage({
         aria-label={player.name}
         className={`fixed z-[6] flex flex-col gap-2 transition-[opacity,transform] ease-out ${up ? "opacity-100" : "translate-y-2 opacity-0"}`}
         // Ending as much higher as who he is stands back past the horizon and is lifted (see DOSSIER_BACK, DOSSIER_LIFT), clear of it.
-        style={{ ...places.wall, paddingBottom: dossierPlace(floor).back + dossierPlace(floor).lift, transitionDuration: `${STAGE_MS}ms` }}
+        style={{ ...places.wall, paddingBottom: dossierPlace(floor, places.room.height - floor.bottom).back + dossierPlace(floor, places.room.height - floor.bottom).lift, transitionDuration: `${STAGE_MS}ms` }}
       >
         {picker}
         {controls}

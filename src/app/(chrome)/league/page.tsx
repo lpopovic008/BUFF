@@ -473,8 +473,10 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   const toPage = useCallback((next: number) => (next === 0 ? close() : pick(FLOOR_ACTIONS[next - 1].id)), [close, pick]);
   // Its views, for the tab bar to show flowing out of the League's own icon (see TabBar).
   usePublishPageViews("/league", PHONE_PAGE_VIEWS, action ?? "lineups", (id) => (id === "lineups" ? close() : pick(id as FloorAction)));
-  // A player's card keeps the horizon where it is: his charts on the wall, who he is on the floor in front.
-  useShareFor(onShare, lineupShare, (action !== null && !writeups) || floorAway);
+  // A player's card keeps the horizon where it is: his charts on the wall, who he is on the floor in front. So does the
+  // bench (and a card opened from it): the floor as the lineups have it, not raised for it as the other views raise it.
+  const bench = action === "bench";
+  useShareFor(onShare, lineupShare, (action !== null && !writeups && !bench) || floorAway);
   const stagePlaces: StagePlaces | null = room
     ? {
         wall: {
@@ -591,7 +593,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
           {stagePlaces ? (
             <>
               {/* The bench's list, making way for a player's card opened from it (back to it as the card's put away). */}
-              <RoomStagePanel kind="bench" open={action === "bench"} hidden={cardUp} places={stagePlaces} onClose={close} league={rooms[index]} week={week} userId={userId} />
+              <RoomStagePanel kind="bench" open={bench} hidden={cardUp} places={cardPlaces ?? stagePlaces} onClose={close} league={rooms[index]} week={week} userId={userId} />
               <RoomStagePanel kind="graph" open={action === "graph"} places={stagePlaces} onClose={close} league={rooms[index]} week={week} userId={userId} />
             </>
           ) : null}
