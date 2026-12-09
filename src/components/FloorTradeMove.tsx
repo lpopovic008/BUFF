@@ -69,10 +69,13 @@ const FACE_PX = 210;
  * width — a pick's (from laptop width up) a step further out again, a share of its photo's width, to tell it apart. */
 const FACE_OUT_PX = 10;
 const PICK_OUT_SHARE = 0.55;
-/** How a column's pieces are spaced front to back, by how much value there is between each and the next (as the
- * timeline spaces trades by the time between them, see trackOffsets): at least so far apart, and so much more for each
- * doubling of the grade points between them. */
-const VALUE_GAP = { min: 0.35, perDoubling: 1 };
+/**
+ * How far back a piece stands, by how much less it's worth than the trade's most valuable piece (any team's): so much
+ * further for each doubling of the grade points between them (as the timeline spaces trades by the time between them,
+ * see trackOffsets) — every column on that one scale — and at least `min` behind the one in front of it in its own
+ * column, so two of about the same value don't sit on each other.
+ */
+const VALUE_GAP = { min: 0.12, perDoubling: 1 };
 /** The timeline of trades across the floor's back — taken off for now, the whole floor the trade's. */
 const TIMELINE_SHOWN = false;
 /** How wide a diagram has to be for the photos to be drawn full size (px); narrower, they're drawn that much smaller,
@@ -180,21 +183,23 @@ function TradeDiagram({
     const [x, y] = floorPoint(laneX(lane), d, width, height, share);
     return { x, y, d, s: floorScale(d) / nearest };
   };
-  // Each piece's place down its column: in its order (the most valuable nearest you), each as far on from the one before
-  // as the value between them says — by its grade, at least VALUE_GAP.min apart and VALUE_GAP.perDoubling further for
-  // each doubling of the points between them (as the timeline spaces trades by time) — all the columns on one scale,
-  // the longest the floor's whole depth, so a gap means as much in one as in another.
+  // Each piece's place down its column: as far back as how much less it's worth than the trade's most valuable piece
+  // says — every column on that one scale (see VALUE_GAP), so where a piece stands says the same in either, the most
+  // valuable of them all at the front and the furthest back of any at the floor's back — and in its column's order, at
+  // least a little behind the one in front of it.
   const gradeOf = (id: string) => {
     const v = values.get(id);
     return v != null ? valueGrade(v) : 0;
   };
+  const top = Math.max(0, ...all.map(gradeOf));
   const offsetsOf = (list: string[]) => {
     const out = new Map<string, number>();
-    let at = 0;
-    list.forEach((id, i) => {
-      if (i > 0) at += VALUE_GAP.min + VALUE_GAP.perDoubling * Math.log2(1 + Math.max(0, gradeOf(list[i - 1]) - gradeOf(id)));
+    let last = -Infinity;
+    for (const id of list) {
+      const at = Math.max(VALUE_GAP.perDoubling * Math.log2(1 + Math.max(0, top - gradeOf(id))), last + VALUE_GAP.min);
       out.set(id, at);
-    });
+      last = at;
+    }
     return out;
   };
   const offsets = [...before, ...after].map(offsetsOf);
