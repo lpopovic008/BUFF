@@ -68,13 +68,10 @@ const FACE_PX = 210;
  * width — a pick's (from laptop width up) a step further out again, a share of its photo's width, to tell it apart. */
 const FACE_OUT_PX = 10;
 const PICK_OUT_SHARE = 0.55;
-/**
- * How far back a piece stands, by how much less it's worth than the trade's most valuable piece (any team's): so much
- * further for each doubling of the grade points between them (as the timeline spaces trades by the time between them,
- * see trackOffsets). By its value alone — every column on that one scale, so a piece stands just as far back in one as
- * in another, and one that changed hands crosses straight over from where it was to where it went.
- */
-const VALUE_GAP = { perDoubling: 1 };
+/** How a column's pieces are spaced front to back, by how much value there is between each and the next (as the
+ * timeline spaces trades by the time between them, see trackOffsets): at least so far apart, and so much more for each
+ * doubling of the grade points between them. */
+const VALUE_GAP = { min: 0.35, perDoubling: 1 };
 /** The least a piece is worth (its value, as the values are kept) to be on the floor — less, left off, unless it changed hands. */
 const LEAST_VALUE = 2000;
 /** The timeline of trades across the floor's back — taken off for now, the whole floor the trade's. */
@@ -131,10 +128,9 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
  * A trade drawn on the room's floor, across `slot` of the screen: each of the trading teams' lineups — as the trade
  * left them, those worth LEAST_VALUE or more (and what changed hands) — a column along one of the floor's grid lines,
  * from the front of the floor (`depths.front`) to the back (`depths.back`), in the order the trade's card has them (no
- * names on the floor), each piece a dot in its position's
- * color, as far back as how much less it's worth than the trade's most valuable piece (one scale for every column, see
- * VALUE_GAP). Each that changed hands has his photo standing up out of the floor beside his dot, out toward the
- * diagram's edge (see PieceFace), reflected in the floor; a wire-thin empty ring keeps the place he left, and a line
+ * names on the floor), each piece a dot in its position's color, spaced down its column by the value between it and the
+ * one before (see VALUE_GAP), its team's best at the front. Each that changed hands has his photo standing up out of the
+ * floor beside his dot, out toward the diagram's edge (see PieceFace), reflected in the floor; a wire-thin empty ring keeps the place he left, and a line
  * along the floor, in the color of the team that got him, comes in from nothing there to whole where he landed. Drawn
  * as it is, nothing moving. `faint`: one beside the trade shown.
  */
@@ -192,12 +188,19 @@ function TradeDiagram({
     const [x, y] = floorPoint(laneX(lane), d, width, height, share);
     return { x, y, d, s: floorScale(d) / nearest };
   };
-  // Each piece's place down its column: as far back as how much less it's worth than the trade's most valuable piece
-  // says, by its value alone — every column on that one scale (see VALUE_GAP), so a piece stands just as far back in
-  // either — the most valuable of those shown at the front and the least valuable at the floor's back.
-  const shown = [...new Set([...before, ...after].flat())];
-  const top = Math.max(0, ...shown.map(gradeOf));
-  const offsetsOf = (list: string[]) => new Map(list.map((id) => [id, VALUE_GAP.perDoubling * Math.log2(1 + Math.max(0, top - gradeOf(id)))]));
+  // Each piece's place down its column: in its order (its team's most valuable nearest you), each as far on from the one
+  // before as the value between them says — at least VALUE_GAP.min apart and VALUE_GAP.perDoubling further for each
+  // doubling of the grade points between them (as the timeline spaces trades by time) — the longest column the floor's
+  // whole depth and the others as long as theirs come to against it.
+  const offsetsOf = (list: string[]) => {
+    const out = new Map<string, number>();
+    let at = 0;
+    list.forEach((id, i) => {
+      if (i > 0) at += VALUE_GAP.min + VALUE_GAP.perDoubling * Math.log2(1 + Math.max(0, gradeOf(list[i - 1]) - gradeOf(id)));
+      out.set(id, at);
+    });
+    return out;
+  };
   const offsets = [...before, ...after].map(offsetsOf);
   const longest = Math.max(1e-9, ...offsets.flatMap((o) => [...o.values()]));
   const offsetIn = new Map<string[], Map<string, number>>([...before, ...after].map((list, i) => [list, offsets[i]]));
