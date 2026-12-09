@@ -326,13 +326,29 @@ export function ExpandVerticalIcon({ inward = false, ...props }: IconProps & { i
 
 /**
  * A draft pick's face — nobody yet: a person in a plain outline, filling its frame (shoulders to its foot), its lines as
- * thin however big it's drawn. Wherever a pick stands in for a player (a card, a row, the trade calculator, the floor).
+ * thin however big it's drawn. Wherever a pick stands in for a player (a card, a row) — but the trades', which stand
+ * a solid figure in for his photo (see PickFigure).
  */
 export function PickFaceIcon(props: IconProps) {
   return (
     <svg {...base({ width: "100%", height: "100%", strokeWidth: 1.25, ...props })}>
       <circle cx="10" cy="7.5" r="3.5" vectorEffect="non-scaling-stroke" />
       <path d="M3 19.5c.9-4.2 3.6-6.5 7-6.5s6.1 2.3 7 6.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/**
+ * A draft pick's figure where the trades stand it in for a player's photo: a person's head and shoulders, framed as a
+ * player's photo is — the shoulders its whole width at the bottom — solid, in the color it's given, its edges smooth
+ * and nothing seen through it. `fit`: "meet" shows it all (standing in for a whole photo); "slice" fills a round frame,
+ * as a headshot does.
+ */
+export function PickFigure({ className, fit = "meet" }: { className?: string; fit?: "meet" | "slice" }) {
+  return (
+    <svg viewBox="0 0 100 73" preserveAspectRatio={`xMidYMax ${fit}`} className={className} fill="currentColor" aria-hidden>
+      <ellipse cx="50" cy="25" rx="16.5" ry="20.5" />
+      <path d="M0 73V63C0 57 5 53 14 51L36 47Q42 46 42 42V38H58V42Q58 46 64 47L86 51C95 53 100 57 100 63V73Z" />
     </svg>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { PickFaceIcon } from "@/components/ui/Icon";
+import { PickFigure } from "@/components/ui/Icon";
 import { createContext, useEffect, useState } from "react";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
@@ -144,9 +144,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
                   <div className="flex flex-col items-center gap-0.5">
                     <span className="block overflow-hidden rounded-full border-2 bg-page" style={{ width: size, height: size, borderColor: ring }}>
                       {pick ? (
-                        <span className="block h-full w-full text-ink-secondary">
-                          <PickFaceIcon />
-                        </span>
+                        <PickFigure fit="slice" className="block h-full w-full text-ink-muted" />
                       ) : (
                         <PlayerHeadshot playerId={piece.id} size={Math.round(size)} />
                       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { PickFaceIcon } from "@/components/ui/Icon";
+import { PickFigure } from "@/components/ui/Icon";
 import { createContext, useId, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
 import { floorDepth, floorPoint, floorScale, floorY, GRID_PX } from "@/lib/grid-room";
@@ -336,9 +336,8 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
   const face = (reflected: boolean) => (
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
       {pick ? (
-        <span className="absolute inset-x-[12%] bottom-[4%] block aspect-square overflow-hidden rounded-full border-2 border-ink-muted text-ink-secondary">
-          <PickFaceIcon />
-        </span>
+        // A pick: a solid figure where a player's photo would be, as wide at the shoulders, no ring round it.
+        <PickFigure className="absolute inset-x-0 bottom-0 h-[96%] w-full text-ink-muted" />
       ) : (
         <>
           {/* No logo behind his photo — just standing in for it where there's no photo. */}
