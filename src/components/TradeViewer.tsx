@@ -97,7 +97,12 @@ export function TradeViewer({
     const t = trades.find((x) => x.id === c.tradeId);
     return {
       key: c.tradeId,
-      rosters: tradeRosters(c),
+      // Its teams in the order the trade's card above has them, left to right.
+      rosters: (() => {
+        const order = (t?.sides ?? []).map((side) => side.rosterId);
+        const at = (rosterId: number) => (order.includes(rosterId) ? order.indexOf(rosterId) : order.length);
+        return [...tradeRosters(c)].sort((a, b) => at(a.rosterId) - at(b.rosterId));
+      })(),
       moved: new Set(c.move.adds.map(([id]) => id)),
       people,
       order: byValue(people),

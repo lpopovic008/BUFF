@@ -3,14 +3,14 @@
 import { PickFaceIcon } from "@/components/ui/Icon";
 import { createContext, useId, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
-import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
+import { floorDepth, floorPoint, floorScale, GRID_PX } from "@/lib/grid-room";
 import type { TradeRoster } from "@/lib/trade-viewer";
 import { nflLogoUrl } from "@/lib/nfl-logos";
 import { playerPhotoUrl } from "@/lib/sleeper";
 import { POSITION_COLOR_VAR } from "@/lib/position-colors";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { NEON_SIDE } from "@/lib/trades";
-import { inkClass, inkColor, NEON_STOPS } from "@/lib/neon";
+import { inkClass, inkColor } from "@/lib/neon";
 import { playSound } from "@/lib/sound";
 
 /** A trade drawn on the room's floor (see FloorTradeMove): the rosters it changed, and what moved. */
@@ -57,9 +57,13 @@ export interface FloorMove extends FloorTrade {
 export const TradeFloorContext = createContext<((move: FloorMove | null) => void) | null>(null);
 
 /** A piece that stays put: a dot this big (px, nearest you); one that moved, a dot this big, its photo this wide beside
- * it — as big as a player's photo on his card. */
-const DOT_PX = 6;
-const MOVED_DOT_PX = 8;
+ * it — as big as a player's photo on his card. However far back, a dot's never drawn smaller than DOT_LEAST_PX, so the
+ * back of the floor's are seen. */
+const DOT_PX = 12;
+const MOVED_DOT_PX = 15;
+const DOT_LEAST_PX = 6;
+/** A dot's size, `px` nearest you, drawn at scale `s`. */
+const dotSize = (px: number, s: number) => Math.max(DOT_LEAST_PX * (px / DOT_PX), px * s);
 const FACE_PX = 210;
 /** How far out from its dot a moved piece's photo stands, toward its diagram's edge (px, nearest you), past half its
  * width — a pick's (from laptop width up) a step further out again, a share of its photo's width, to tell it apart. */
@@ -75,10 +79,7 @@ const TIMELINE_SHOWN = false;
  * down to so much of it. */
 const FACE_FULL_WIDTH_PX = 1000;
 const FACE_LEAST_SHARE = 0.6;
-/** How much of its diagram's width the trading teams' columns spread across, nearest you — a little more from laptop
- * width up, where there's the room. */
-const COLUMNS_SHARE = 0.4;
-const WIDE_COLUMNS_SHARE = 0.5;
+
 /** A photo's reflection in the floor: strongest at its foot, gone a little way down. */
 const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
 /** A photo's edges faded away, so the player stands free of its picture's own background (as on his card, see PlayerDossier). */
@@ -158,16 +159,9 @@ function TradeDiagram({
   const valueOf = trade.valueOf ?? ((id: string) => people.get(id)?.value ?? null);
   const values = new Map(all.map((id) => [id, valueOf(id)]));
   const teamColor = (rosterId: number) => trade.colors?.get(rosterId) ?? "var(--ink-primary)";
-  // A line in a team's color — the neon's run along the line itself, from its one end to its other.
-  const neonId = `floor-neon-${useId().replace(/:/g, "")}`;
-  const neonLines: { id: string; x1: number; y1: number; x2: number; y2: number }[] = [];
-  const strokeOf = (color: string, key: string, x1: number, y1: number, x2: number, y2: number) => {
-    if (color !== NEON_SIDE) return color;
-    const id = `${neonId}-${key}`;
-    neonLines.push({ id, x1, y1, x2, y2 });
-    return `url(#${id})`;
-  };
-  // A line in a team's color coming in from nothing: see-through at its start (`x1`, `y1`), the color whole at its end.
+  const neonId = `floor-line-${useId().replace(/:/g, "")}`;
+  // A line in a team's color coming in from nothing: see-through at its start (`x1`, `y1`), the color whole at its end —
+  // one color along it (a member's own team's, the neon's cyan: not the neon's whole run).
   const fadeLines: { id: string; color: string; x1: number; y1: number; x2: number; y2: number }[] = [];
   const fadeIn = (color: string, key: string, x1: number, y1: number, x2: number, y2: number) => {
     const id = `${neonId}-fade-${key}`;
@@ -176,11 +170,10 @@ function TradeDiagram({
   };
 
   const nearest = floorScale(front);
-  // Its middle across the floor, and each team's column as far apart as its slot lets the nearest pieces be
-  // (close together, leaving room out past them for the photos of what changed hands, and their names).
+  // Its middle across the floor, and each team's column on one of the floor's own grid lines running back: two teams on
+  // the middle two, either side of the middle; more, on each next one out.
   const mid = (slot.left + slot.width / 2 - width / 2) / nearest;
-  const span = (slot.width * (wide ? WIDE_COLUMNS_SHARE : COLUMNS_SHARE)) / nearest;
-  const laneX = (lane: number) => mid + (-0.5 + (lane + 0.5) / n) * span;
+  const laneX = (lane: number) => mid + (lane - Math.floor(n / 2) + 0.5) * GRID_PX;
   // `t` of the way from the front of a column to its back, on the floor.
   const pointAt = (lane: number, t: number) => {
     const d = front - t * (front - back);
@@ -250,7 +243,7 @@ function TradeDiagram({
             y1={lane.from[1]}
             x2={lane.to[0]}
             y2={lane.to[1]}
-            stroke={strokeOf(teamColor(lane.rosterId), `lane${lane.rosterId}`, lane.from[0], lane.from[1], lane.to[0], lane.to[1])}
+            stroke={teamColor(lane.rosterId) === NEON_SIDE ? "var(--pro-cyan)" : teamColor(lane.rosterId)}
             strokeOpacity={0.35}
             strokeWidth={1}
           />
@@ -264,7 +257,7 @@ function TradeDiagram({
             const to = toLane >= 0 ? place(toLane, after[toLane], id) : null;
             // In the color of the team that got it: none at all where it left, full where it landed.
             const lineColor = toLane >= 0 ? teamColor(rosters[toLane].rosterId) : colorOf(id);
-            const dot = MOVED_DOT_PX * from.s;
+            const dot = dotSize(MOVED_DOT_PX, from.s);
             return (
               <g key={`open-${id}`}>
                 {/* Its place kept, but nothing in it: a wire-thin outline of its dot (no dot left behind to read as a
@@ -277,20 +270,12 @@ function TradeDiagram({
             );
           })
         )}
-        {/* The neon's gradients, one along each of its lines (gathered as their strokes were worked out, above); and each
-            moved piece's line, from none of its color where it left to all of it where it landed. */}
-        {neonLines.length > 0 || fadeLines.length > 0 ? (
+        {/* Each moved piece's line, from none of its color where it left to all of it where it landed. */}
+        {fadeLines.length > 0 ? (
           <defs>
-            {neonLines.map((g) => (
-              <linearGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
-                {NEON_STOPS.map((s) => (
-                  <stop key={s.offset} offset={s.offset} stopColor={s.color} />
-                ))}
-              </linearGradient>
-            ))}
             {fadeLines.map((g) => (
               <linearGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
-                {(g.color === NEON_SIDE ? NEON_STOPS : [{ offset: 0, color: g.color }, { offset: 1, color: g.color }]).map((s) => (
+                {[0, 1].map((offset) => ({ offset, color: g.color === NEON_SIDE ? "var(--pro-cyan)" : g.color })).map((s) => (
                   <stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.offset} />
                 ))}
               </linearGradient>
@@ -312,7 +297,7 @@ function TradeDiagram({
       {drawOrder.map((id) => {
         const at = spots.get(id)!;
         const person = people.get(id);
-        const dot = (moved.has(id) ? MOVED_DOT_PX : DOT_PX) * at.s;
+        const dot = dotSize(moved.has(id) ? MOVED_DOT_PX : DOT_PX, at.s);
         return (
           <div
             key={id}
