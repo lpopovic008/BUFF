@@ -89,8 +89,9 @@ const FACE_LEAST_SHARE = 0.52;
 /** How much of a photo's box (as tall as it's wide) the player in it fills, from its foot up: what's told apart from
  * the photos around it — two closer than that overlap. */
 const FACE_SEEN_HEIGHT = 0.75;
-/** The most a photo's moved in from the one in front of it, where photos overlap: so much of its width. */
-const FACE_SPREAD = 0.7;
+/** How far apart across two photos at the same height are set, where they'd overlap, so each one's head shows: so
+ * much of a photo's width (less the higher up the floor the one behind stands, none once it's clear above). */
+const FACE_HEAD_SHARE = 0.4;
 
 /** A photo's reflection in the floor: strongest at its foot, gone a little way down. */
 const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
@@ -187,13 +188,13 @@ function TradeDiagram({
 
   const nearest = floorScale(front);
   // Its middle across the floor, and each team's column on one of the floor's own grid lines running back: two teams on
-  // the middle two, either side of the middle; more, on each next one out — unless that leaves no room at the front
-  // for a photo out beside the outermost column (a phone's), then the columns drawn closer together, as far apart as
-  // leaves it room.
+  // the middle two, either side of the middle; more, on each next one out — unless that leaves too little room at the
+  // front, between the outermost column and the screen's edge, for a photo and another's head beside it (a phone's),
+  // then the columns drawn closer together, as far apart as leaves that room.
   const mid = (slot.left + slot.width / 2 - width / 2) / nearest;
   const faceScale = Math.min(1, Math.max(FACE_LEAST_SHARE, slot.width / FACE_FULL_WIDTH_PX));
   const outermost = Math.max(Math.floor(n / 2) - 0.5, n - 1 - Math.floor(n / 2) + 0.5);
-  const roomOut = slot.width / 2 - FACE_PX * faceScale - FACE_OUT_PX * faceScale - MOVED_DOT_PX / 2 - EDGE_PX;
+  const roomOut = slot.width / 2 - FACE_PX * faceScale * (1 + FACE_HEAD_SHARE) - FACE_OUT_PX * faceScale - MOVED_DOT_PX / 2 - EDGE_PX;
   const step = Math.max(LEAST_STEP_PX / nearest, Math.min(GRID_PX, roomOut / (outermost * nearest)));
   const laneX = (lane: number) => mid + (lane - Math.floor(n / 2) + 0.5) * step;
   // `t` of the way from the front of a column to its back, as it's seen: so much of the way up the screen from the
@@ -240,46 +241,49 @@ function TradeDiagram({
   // Which way is out, for each column: toward its diagram's nearer edge (the middle one, if there's one, to the right).
   const outward = (lane: number) => (laneX(lane) < mid ? -1 : 1);
   // Each moved piece's photo out beside its column, level with its dot (as big as its diagram's width lets it be —
-  // smaller on a phone), toward the diagram's nearer edge — a pick's the same as a player's — and kept on the screen.
-  // Where photos in a column would overlap, they're spread out across: the front one out at the screen's edge, each one
-  // behind it the same step further in (no further in than the middle of the diagram, its step shared out evenly
-  // across the room there is, up to FACE_SPREAD of a photo's width) — none moved that overlaps nothing.
+  // smaller on a phone), toward the diagram's nearer edge — a pick's the same as a player's — never in over the dots
+  // and never off the screen. Where photos in a column would overlap, each behind the one in front is set out from it
+  // just far enough for its head to show (see FACE_HEAD_SHARE), the front one beside its dot — unless that would take
+  // one off the screen's edge: then the front one at the edge and each behind it as far in from the one in front
+  // (closer together, evenly, if that would reach the dots). One that overlaps nothing stays beside its dot.
   const faces = new Map<string, { x: number; y: number; s: number }>();
   after.forEach((list, lane) => {
     const out = outward(lane);
+    // Across in `out`'s direction (bigger, further out): from beside its dot (`inner`) to the screen's edge (`edge`).
     const placed = list
       .filter((id) => moved.has(id) && spots.has(id))
       .map((id) => {
         const at = spots.get(id)!;
         const size = FACE_PX * faceScale * at.s;
-        const keep = (x: number) => Math.min(slot.left + slot.width - size / 2, Math.max(slot.left + size / 2, x));
-        return { id, at, size, x: keep(at.x + out * (size * 0.5 + FACE_OUT_PX * faceScale * at.s)), edge: keep(out * Infinity) };
+        const inner = out * at.x + size / 2 + FACE_OUT_PX * faceScale * at.s + dotSize(MOVED_DOT_PX, at.s) / 2;
+        const edge = out > 0 ? slot.left + slot.width - size / 2 : -(slot.left + size / 2);
+        return { id, at, size, inner, edge };
       })
       // Nearest first.
       .sort((a, b) => b.at.y - a.at.y);
-    const overlap = (a: (typeof placed)[number], b: (typeof placed)[number]) =>
-      Math.abs(a.x - b.x) < (a.size + b.size) / 2 && Math.abs(a.at.y - b.at.y) < FACE_SEEN_HEIGHT * Math.max(a.size, b.size);
-    // Runs of photos each overlapping one before it in the run, front to back.
-    const runs: (typeof placed)[] = [];
-    for (const face of placed) {
-      const run = runs[runs.length - 1];
-      if (run && run.some((other) => overlap(face, other))) run.push(face);
-      else runs.push([face]);
-    }
-    const middle = slot.left + slot.width / 2;
+    // How far out from the one in front each has to be for its head to show: a photo's FACE_HEAD_SHARE at the same
+    // height, less the higher up it stands, none once it's clear above it.
+    const need = placed.map((face, i) => {
+      if (i === 0) return 0;
+      const ahead = placed[i - 1];
+      const size = Math.max(face.size, ahead.size);
+      return FACE_HEAD_SHARE * size * Math.max(0, 1 - (ahead.at.y - face.at.y) / (FACE_SEEN_HEIGHT * size));
+    });
+    // Runs of photos each overlapping the one in front of it.
+    const runs: number[][] = [];
+    placed.forEach((_, i) => (i > 0 && need[i] > 0 ? runs[runs.length - 1].push(i) : runs.push([i])));
     for (const run of runs) {
-      if (run.length === 1) {
-        faces.set(run[0].id, { x: run[0].x, y: run[0].at.y, s: run[0].at.s });
-        continue;
+      const at = new Map<number, number>();
+      run.forEach((i, k) => at.set(i, Math.max(placed[i].inner, k === 0 ? -Infinity : at.get(run[k - 1])! + need[i])));
+      if (run.some((i) => at.get(i)! > placed[i].edge)) {
+        // Off the edge: the front one at it, the rest in from it — closer together where that would reach the dots.
+        const front = placed[run[0]].edge;
+        let gone = 0;
+        const cum = run.map((i, k) => (gone += k === 0 ? 0 : need[i]));
+        const fit = Math.min(1, ...run.slice(1).map((i, k) => (cum[k + 1] > 0 ? Math.max(0, front - placed[i].inner) / cum[k + 1] : 1)));
+        run.forEach((i, k) => at.set(i, Math.min(placed[i].edge, Math.max(placed[i].inner, front - cum[k] * fit))));
       }
-      const widest = Math.max(...run.map((f) => f.size));
-      const edge = run[0].edge;
-      const room = Math.max(0, Math.abs(edge - (middle + (out * widest) / 2)));
-      const step = Math.min(widest * FACE_SPREAD, room / (run.length - 1));
-      run.forEach((face, i) => {
-        const x = Math.min(slot.left + slot.width - face.size / 2, Math.max(slot.left + face.size / 2, edge - out * step * i));
-        faces.set(face.id, { x, y: face.at.y, s: face.at.s });
-      });
+      for (const i of run) faces.set(placed[i].id, { x: out * Math.min(at.get(i)!, placed[i].edge), y: placed[i].at.y, s: placed[i].at.s });
     }
   });
 
