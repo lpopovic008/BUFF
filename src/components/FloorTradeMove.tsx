@@ -56,58 +56,38 @@ export interface FloorMove extends FloorTrade {
  */
 export const TradeFloorContext = createContext<((move: FloorMove | null) => void) | null>(null);
 
-/** A piece that stays put: a dot this big (px, nearest you); one that moved, a dot this big, its photo this wide beside it. */
+/** A piece that stays put: a dot this big (px, nearest you); one that moved, a dot this big, its photo this wide beside
+ * it — as big as a player's photo on his card. */
 const DOT_PX = 6;
 const MOVED_DOT_PX = 8;
-const FACE_PX = 124;
-/** How far out from its dot a moved piece's photo stands, toward its diagram's edge (px, nearest you), past half its width. */
-const FACE_OUT_PX = 30;
+const FACE_PX = 210;
+/** How far out from its dot a moved piece's photo stands, toward its diagram's edge (px, nearest you), past half its
+ * width — a pick's (from laptop width up) a step further out again, a share of its photo's width, to tell it apart. */
+const FACE_OUT_PX = 10;
+const PICK_OUT_SHARE = 0.55;
+/** How a column's pieces are spaced front to back, by how much value there is between each and the next (as the
+ * timeline spaces trades by the time between them, see trackOffsets): at least so far apart, and so much more for each
+ * doubling of the grade points between them. */
+const VALUE_GAP = { min: 0.35, perDoubling: 1 };
+/** The timeline of trades across the floor's back — taken off for now, the whole floor the trade's. */
+const TIMELINE_SHOWN = false;
 /** How wide a diagram has to be for the photos to be drawn full size (px); narrower, they're drawn that much smaller,
  * down to so much of it. */
 const FACE_FULL_WIDTH_PX = 1000;
 const FACE_LEAST_SHARE = 0.6;
-/** How much of its diagram's width the trading teams' columns spread across, nearest you. */
+/** How much of its diagram's width the trading teams' columns spread across, nearest you — a little more from laptop
+ * width up, where there's the room. */
 const COLUMNS_SHARE = 0.4;
-/** About how far out from the middle of a photo its name starts (photos' widths): just past the head (see PieceFace). */
-const NAME_AT = 0.24;
-/** How far out from the middle of a player's photo the edge of his head comes, as a share of the picture's width. */
-const HEAD_SHARE = 0.2;
-/** How big a photo's name is drawn for the photo's scale: a little smaller far back, a little bigger near, never much. */
-const nameScale = (scale: number) => Math.max(0.9, Math.min(1.15, scale));
-/** How wide each letter of a photo's name is (px, at its usual size): 0.6em of its 11px monospaced type. */
-const NAME_LETTER_PX = 6.6;
-/** How tall a photo's name's line is (px, at its usual size): its 11px type, 1.25 high. */
-const NAME_LINE_PX = 13.75;
-/** How far clear of the head (a pick's ring) a name starts (px). */
-const NAME_GAP_PX = 4;
-/** How wide a pick's ring is, in shares of its photo's width (see PieceFace). */
-const PICK_RING_SHARE = 0.76;
-/**
- * How far out from a pick's middle its ring comes at the foot of its name's line (px), the name set level with the
- * ring's top — so the name, all the way down, starts clear of the ring's curve. `w`: the photo's width; `zoom`: its
- * name's scale (see nameScale).
- */
-const pickNameOut = (w: number, zoom: number) => {
-  const r = (w * PICK_RING_SHARE) / 2;
-  const foot = Math.min(r, NAME_LINE_PX * zoom);
-  return Math.sqrt(r * r - (r - foot) * (r - foot));
-};
-/** The least of a pick's name that's shown before the rest is cut off with "…" (px). */
-const PICK_NAME_LEAST_PX = 64;
-/** Photos spread down a column (crowded at their dots): each this much further back than the one before (shares of
- * the column), the last no further back than so much of the way. */
-const SPREAD_STEP = 0.45;
-const SPREAD_MOST = 0.75;
+const WIDE_COLUMNS_SHARE = 0.5;
 /** A photo's reflection in the floor: strongest at its foot, gone a little way down. */
 const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
 /** A photo's edges faded away, so the player stands free of its picture's own background (as on his card, see PlayerDossier). */
 const PHOTO_FADE = "radial-gradient(ellipse 72% 78% at 50% 46%, #000 62%, transparent 100%)";
 /** How wide a screen has to be for the trades either side of the one shown to be drawn beside it (px): a laptop's. */
 const SIDES_FROM_PX = 1024;
-/** Where the diagrams are drawn across a wide floor: the one shown in the middle, so much of the screen's width; the
- * trades before and after it either side, the rest split between them. */
-const MIDDLE_SHARE = 0.4;
-/** How faint the trades either side are, beside the one shown. */
+/** Where the trade's drawn across a wide floor: in the middle, so much of the screen's width. */
+const MIDDLE_SHARE = 0.6;
+/** How faint a trade drawn beside the one shown would be. */
 const SIDE_OPACITY = 0.45;
 
 type FloorRoom = { width: number; height: number; share: number; bottom: number };
@@ -115,37 +95,29 @@ type FloorRoom = { width: number; height: number; share: number; bottom: number 
 type Slot = { left: number; width: number };
 
 /**
- * The trade shown on the room's floor (see TradeDiagram) — from laptop width up, with the trade before it and the one
- * after either side of it, fainter — and, across the floor's back, the league's trades on a line by when (see
- * FloorTimeline), the one shown marked. A swipe across the floor steps to the next trade or the last (as does a tap on
- * the one either side). `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at
- * screen y `bottom`.
+ * The trade shown on the room's floor (see TradeDiagram), its columns the floor's whole depth, front to back — the trades
+ * either side of it, and the league's trades on a line across the floor's back (see FloorTimeline), taken off for now
+ * (TIMELINE_SHOWN). A swipe across the floor steps to the next trade or the last. `room`: the screen it's on, its
+ * horizon `share` of the way down, the floor's front edge at screen y `bottom`.
  */
 export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoom }) {
   const { width, height, share, bottom } = room;
   const horizon = height * share;
   const floor = bottom - horizon;
-  // The timeline at the floor's back, just in front of the back wall; the diagrams from a little in front of it to
-  // near the front of the floor, their teams' names under their front ends.
+  // The timeline at the floor's back, just in front of the back wall (while it's shown); the diagram from there — or,
+  // without it, from just in front of the back wall — to near the front of the floor, its teams' names under their
+  // columns' front ends.
   const timelineDepth = floorDepth(horizon + floor * 0.08, height, share);
-  const depths = { back: floorDepth(horizon + floor * 0.24, height, share), front: floorDepth(bottom - Math.max(34, floor * 0.1), height, share) };
-  const sides = width >= SIDES_FROM_PX;
-  const middle: Slot = sides ? { left: (width * (1 - MIDDLE_SHARE)) / 2, width: width * MIDDLE_SHARE } : { left: 0, width };
-  const sideWidth = (width - middle.width) / 2;
+  const depths = {
+    back: floorDepth(horizon + floor * (TIMELINE_SHOWN ? 0.24 : 0.05), height, share),
+    front: floorDepth(bottom - Math.max(34, floor * 0.1), height, share),
+  };
+  const wide = width >= SIDES_FROM_PX;
+  const middle: Slot = wide ? { left: (width * (1 - MIDDLE_SHARE)) / 2, width: width * MIDDLE_SHARE } : { left: 0, width };
   return (
     <div className="pointer-events-none fixed inset-0">
-      {move.timeline ? (
-        <FloorTimeline
-          timeline={move.timeline}
-          depth={timelineDepth}
-          room={room}
-          // A tap on the trade either side: on to it.
-          onTapAt={sides ? (x) => (x < middle.left && move.before ? move.timeline!.onStep(-1) : x > middle.left + middle.width && move.after ? move.timeline!.onStep(1) : undefined) : undefined}
-        />
-      ) : null}
-      {sides && move.before ? <TradeDiagram trade={move.before} room={room} depths={depths} slot={{ left: 0, width: sideWidth }} faint /> : null}
-      <TradeDiagram trade={move} room={room} depths={depths} slot={middle} />
-      {sides && move.after ? <TradeDiagram trade={move.after} room={room} depths={depths} slot={{ left: middle.left + middle.width, width: sideWidth }} faint /> : null}
+      {move.timeline ? <FloorTimeline timeline={move.timeline} depth={timelineDepth} room={room} rail={TIMELINE_SHOWN} /> : null}
+      <TradeDiagram trade={move} room={room} depths={depths} slot={middle} wide={wide} />
     </div>
   );
 }
@@ -160,7 +132,22 @@ export function FloorTradeMove({ move, room }: { move: FloorMove; room: FloorRoo
  * in the floor; a dashed ring marks the place he left, and a line along the floor, in the color of the team that got
  * him, runs from it to where he landed. Drawn as it is, nothing moving. `faint`: one beside the trade shown.
  */
-function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: FloorTrade; room: FloorRoom; depths: { back: number; front: number }; slot: Slot; faint?: boolean }) {
+function TradeDiagram({
+  trade,
+  room,
+  depths,
+  slot,
+  faint = false,
+  wide = false,
+}: {
+  trade: FloorTrade;
+  room: FloorRoom;
+  depths: { back: number; front: number };
+  slot: Slot;
+  faint?: boolean;
+  /** From laptop width up: its columns a little further apart, and a pick's photo a step further out. */
+  wide?: boolean;
+}) {
   const { width, height, share } = room;
   const { back, front } = depths;
   const { rosters, moved, people, order, teamName } = trade;
@@ -180,26 +167,47 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
     neonLines.push({ id, x1, y1, x2, y2 });
     return `url(#${id})`;
   };
+  // A line in a team's color coming in from nothing: see-through at its start (`x1`, `y1`), the color whole at its end.
+  const fadeLines: { id: string; color: string; x1: number; y1: number; x2: number; y2: number }[] = [];
+  const fadeIn = (color: string, key: string, x1: number, y1: number, x2: number, y2: number) => {
+    const id = `${neonId}-fade-${key}`;
+    fadeLines.push({ id, color, x1, y1, x2, y2 });
+    return `url(#${id})`;
+  };
 
   const nearest = floorScale(front);
   // Its middle across the floor, and each team's column as far apart as its slot lets the nearest pieces be
   // (close together, leaving room out past them for the photos of what changed hands, and their names).
   const mid = (slot.left + slot.width / 2 - width / 2) / nearest;
-  const span = (slot.width * COLUMNS_SHARE) / nearest;
+  const span = (slot.width * (wide ? WIDE_COLUMNS_SHARE : COLUMNS_SHARE)) / nearest;
   const laneX = (lane: number) => mid + (-0.5 + (lane + 0.5) / n) * span;
-  const [leftEdge, rightEdge] = [slot.left + 4, slot.left + slot.width - 4];
   // `t` of the way from the front of a column to its back, on the floor.
   const pointAt = (lane: number, t: number) => {
     const d = front - t * (front - back);
     const [x, y] = floorPoint(laneX(lane), d, width, height, share);
     return { x, y, d, s: floorScale(d) / nearest };
   };
-  // Each piece's place down its column: in its order (the most valuable nearest you), each the same way on from the
-  // one before, the column's first at its front and its last at its back.
-  const place = (lane: number, list: string[], id: string) => {
-    const row = list.indexOf(id);
-    return pointAt(lane, list.length > 1 ? row / (list.length - 1) : 0);
+  // Each piece's place down its column: in its order (the most valuable nearest you), each as far on from the one before
+  // as the value between them says — by its grade, at least VALUE_GAP.min apart and VALUE_GAP.perDoubling further for
+  // each doubling of the points between them (as the timeline spaces trades by time) — all the columns on one scale,
+  // the longest the floor's whole depth, so a gap means as much in one as in another.
+  const gradeOf = (id: string) => {
+    const v = values.get(id);
+    return v != null ? valueGrade(v) : 0;
   };
+  const offsetsOf = (list: string[]) => {
+    const out = new Map<string, number>();
+    let at = 0;
+    list.forEach((id, i) => {
+      if (i > 0) at += VALUE_GAP.min + VALUE_GAP.perDoubling * Math.log2(1 + Math.max(0, gradeOf(list[i - 1]) - gradeOf(id)));
+      out.set(id, at);
+    });
+    return out;
+  };
+  const offsets = [...before, ...after].map(offsetsOf);
+  const longest = Math.max(1e-9, ...offsets.flatMap((o) => [...o.values()]));
+  const offsetIn = new Map<string[], Map<string, number>>([...before, ...after].map((list, i) => [list, offsets[i]]));
+  const place = (lane: number, list: string[], id: string) => pointAt(lane, (offsetIn.get(list)?.get(id) ?? 0) / longest);
   const spots = new Map<string, ReturnType<typeof place>>();
   after.forEach((list, lane) => list.forEach((id) => spots.set(id, place(lane, list, id))));
   const colorOf = (id: string) => (people.get(id)?.position === PICK ? "var(--ink-muted)" : (POSITION_COLOR_VAR[people.get(id)?.position ?? ""] ?? "var(--ink-muted)"));
@@ -215,40 +223,20 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
   const drawOrder = [...spots.keys()].sort((a, b) => spots.get(a)!.d - spots.get(b)!.d);
   // Which way is out, for each column: toward its diagram's nearer edge (the middle one, if there's one, to the right).
   const outward = (lane: number) => (laneX(lane) < mid ? -1 : 1);
-  // Each moved piece's photo out beside its column, as big as its diagram's width lets it be (smaller on a phone):
-  // level with its dot where they all have room; where they'd crowd each other, spread evenly down the column from
-  // its front instead (no further back than SPREAD_MOST of the way, where they'd be drawn too small), in the same
-  // order — the floor's perspective spacing them across as they go back. Never so far out its name runs past its
-  // diagram's edge.
+  // Each moved piece's photo out beside its column, level with its dot (as big as its diagram's width lets it be —
+  // smaller on a phone), toward the diagram's nearer edge — a pick's, from laptop width up, a step further out — and
+  // kept on the screen.
   const faceScale = Math.min(1, Math.max(FACE_LEAST_SHARE, slot.width / FACE_FULL_WIDTH_PX));
-  const faces = new Map<string, { x: number; y: number; s: number; side: -1 | 1; nameShift: number; nameRoom?: number }>();
+  const faces = new Map<string, { x: number; y: number; s: number }>();
   after.forEach((list, lane) => {
-    const going = list.filter((id) => moved.has(id) && spots.has(id));
-    const level = going.map((id) => spots.get(id)!);
-    // Crowded: one near enough the one behind it that, standing, it'd reach up over that one's name.
-    const crowded = level.some((at, i) => i > 0 && at.y - level[i - 1].y < FACE_PX * faceScale * at.s * 1.15 + 14);
-    going.forEach((id, i) => {
-      const at = crowded ? pointAt(lane, i * Math.min(SPREAD_STEP, SPREAD_MOST / Math.max(1, going.length - 1))) : level[i];
+    for (const id of list) {
+      const at = spots.get(id);
+      if (!moved.has(id) || !at) continue;
       const size = FACE_PX * faceScale * at.s;
-      const x = at.x + outward(lane) * (size * 0.5 + FACE_OUT_PX * faceScale * at.s);
-      // The photo kept in its diagram; its name, running outward from just off his head, moved back in just as far as
-      // it'd run past the edge (it's set in a monospaced face: as wide as its letters). A pick's, left where it starts
-      // and cut off with "…" at the edge instead — moved back in only as far as it takes to show some of it.
-      const side = outward(lane);
-      const placed = Math.min(rightEdge - size / 2, Math.max(leftEdge + size / 2, x));
-      const zoom = nameScale(at.s * faceScale);
-      if (people.get(id)?.position === PICK) {
-        const start = placed + side * (pickNameOut(size, zoom) + NAME_GAP_PX);
-        const roomLeft = side > 0 ? rightEdge - start : start - leftEdge;
-        const shift = Math.max(0, PICK_NAME_LEAST_PX - roomLeft);
-        faces.set(id, { x: placed, y: at.y, s: at.s, side, nameShift: -side * shift, nameRoom: (roomLeft + shift) / zoom });
-        return;
-      }
-      const letters = (people.get(id)?.name ?? id).length;
-      const nameEnd = placed + side * (size * NAME_AT + NAME_GAP_PX + letters * NAME_LETTER_PX * zoom);
-      const overflow = side > 0 ? nameEnd - rightEdge : leftEdge - nameEnd;
-      faces.set(id, { x: placed, y: at.y, s: at.s, side, nameShift: overflow > 0 ? -side * overflow : 0 });
-    });
+      const pickOut = wide && people.get(id)?.position === PICK ? size * PICK_OUT_SHARE : 0;
+      const x = at.x + outward(lane) * (size * 0.5 + FACE_OUT_PX * faceScale * at.s + pickOut);
+      faces.set(id, { x: Math.min(slot.left + slot.width - size / 2, Math.max(slot.left + size / 2, x)), y: at.y, s: at.s });
+    }
   });
 
   return (
@@ -274,23 +262,36 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
             const from = place(lane, list, id);
             const toLane = after.findIndex((l) => l.includes(id));
             const to = toLane >= 0 ? place(toLane, after[toLane], id) : null;
-            // In the color of the team that got it.
+            // In the color of the team that got it: none at all where it left, full where it landed.
             const lineColor = toLane >= 0 ? teamColor(rosters[toLane].rosterId) : colorOf(id);
+            const dot = MOVED_DOT_PX * from.s;
             return (
               <g key={`open-${id}`}>
-                <ellipse cx={from.x} cy={from.y} rx={(MOVED_DOT_PX + 4) * from.s} ry={(MOVED_DOT_PX + 4) * from.s * 0.45} fill="none" stroke="var(--ink-muted)" strokeWidth={1.25} strokeDasharray="3 3" />
-                {to ? <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={strokeOf(lineColor, `moved${id}`, from.x, from.y, to.x, to.y)} strokeWidth={1.5} strokeOpacity={0.9} /> : null}
+                {/* Its place kept, but nothing in it: a wire-thin outline of its dot (no dot left behind to read as a
+                    second of it). */}
+                <ellipse cx={from.x} cy={from.y} rx={dot / 2} ry={(dot * 0.55) / 2} fill="none" stroke="var(--ink-muted)" strokeWidth={0.6} />
+                {to ? (
+                  <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={fadeIn(lineColor, `moved${id}`, from.x, from.y, to.x, to.y)} strokeWidth={1.75} />
+                ) : null}
               </g>
             );
           })
         )}
-        {/* The neon's gradients, one along each of its lines (gathered as their strokes were worked out, above). */}
-        {neonLines.length > 0 ? (
+        {/* The neon's gradients, one along each of its lines (gathered as their strokes were worked out, above); and each
+            moved piece's line, from none of its color where it left to all of it where it landed. */}
+        {neonLines.length > 0 || fadeLines.length > 0 ? (
           <defs>
             {neonLines.map((g) => (
               <linearGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
                 {NEON_STOPS.map((s) => (
                   <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+                ))}
+              </linearGradient>
+            ))}
+            {fadeLines.map((g) => (
+              <linearGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
+                {(g.color === NEON_SIDE ? NEON_STOPS : [{ offset: 0, color: g.color }, { offset: 1, color: g.color }]).map((s) => (
+                  <stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.offset} />
                 ))}
               </linearGradient>
             ))}
@@ -324,18 +325,10 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
           </div>
         );
       })}
-      {/* Each moved piece's photo out beside its column, nearer ones in front — a faint line along the floor to its dot
-          where it doesn't stand level with it. */}
-      <svg className="absolute inset-0 h-full w-full overflow-visible">
-        {[...faces].map(([id, face]) => {
-          const at = spots.get(id);
-          if (!at || Math.abs(face.y - at.y) < 2) return null;
-          return <line key={`to-${id}`} x1={at.x} y1={at.y} x2={face.x} y2={face.y} stroke={colorOf(id)} strokeOpacity={0.45} strokeWidth={1} strokeDasharray="2 3" />;
-        })}
-      </svg>
+      {/* Each moved piece's photo out beside its dot, nearer ones in front. */}
       {[...faces].sort(([, a], [, b]) => a.y - b.y).map(([id, face]) => (
         <div key={`face-${id}`} className="absolute left-0 top-0" style={{ transform: `translate(${face.x}px, ${face.y}px)` }}>
-          <PieceFace id={id} person={people.get(id)} scale={face.s * faceScale} side={face.side} nameShift={face.nameShift} nameRoom={face.nameRoom} />
+          <PieceFace id={id} person={people.get(id)} scale={face.s * faceScale} />
         </div>
       ))}
     </div>
@@ -343,46 +336,15 @@ function TradeDiagram({ trade, room, depths, slot, faint = false }: { trade: Flo
 }
 
 /**
- * A piece that changes hands, standing up out of the floor beside its dot as he stands on his player card: his photo,
- * no frame round it, its edges faded away (his team's logo where there's no photo; a pick's, a ring) — his name just
- * off the edge of his head (a pick's ring) on the `side` it stands out to — reflected in the floor under it, faint
- * and fading away from its foot.
+ * A piece that changes hands, standing up out of the floor beside its dot as he stands on his player card, as big: his
+ * photo, no frame round it, its edges faded away (his team's logo where there's no photo; a pick's, a ring) — no name,
+ * just him — reflected in the floor under it, faint and fading away from its foot.
  */
-function PieceFace({
-  id,
-  person,
-  scale,
-  side,
-  nameShift = 0,
-  nameRoom,
-}: {
-  id: string;
-  person: TimelinePlayer | undefined;
-  scale: number;
-  side: -1 | 1;
-  /** How far its name's moved back from where it'd start (px): kept on the screen. */
-  nameShift?: number;
-  /** How wide its name may run before it's cut off with "…" (px, before it's scaled) — a pick's, to the screen's edge. */
-  nameRoom?: number;
-}) {
+function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer | undefined; scale: number }) {
   const [photoFailed, setPhotoFailed] = useState(false);
-  // The photo's own shape (its width over its height), once it's in: how much of its box it fills.
-  const [ratio, setRatio] = useState<number | null>(null);
   const w = FACE_PX * scale;
   const h = w * 1.15;
   const pick = person?.position === PICK;
-  // Where his name goes: level with the top of his head (a pick's ring, its top), just off its edge on the outer side
-  // — how far down from the top of the box (px), and out from its middle (px).
-  const nameAt = (() => {
-    if (pick) {
-      return { down: h * 0.96 - w * PICK_RING_SHARE, out: pickNameOut(w, nameScale(scale)) };
-    }
-    if (photoFailed) return { down: h * 0.2, out: w * 0.3 };
-    const box = h * 0.96;
-    const drawnW = ratio ? Math.min(w, box * ratio) : w;
-    const drawnH = ratio ? drawnW / ratio : box;
-    return { down: h - drawnH + drawnH * 0.06, out: drawnW * HEAD_SHARE };
-  })();
   const face = (reflected: boolean) => (
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
       {pick ? (
@@ -402,7 +364,6 @@ function PieceFace({
               src={playerPhotoUrl(id)}
               alt=""
               onError={() => setPhotoFailed(true)}
-              onLoad={(e) => e.currentTarget.naturalHeight > 0 && setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
               className="absolute inset-x-0 bottom-0 h-[96%] w-full object-contain object-bottom"
               style={{ maskImage: PHOTO_FADE, WebkitMaskImage: PHOTO_FADE }}
             />
@@ -423,24 +384,6 @@ function PieceFace({
           {face(true)}
         </div>
       </div>
-      {/* His name just off the outer edge of his head (a pick's ring) and running outward — plain, kept clear of the
-          floor's lines behind it. */}
-      <span
-        className="absolute top-0 overflow-hidden text-ellipsis whitespace-nowrap text-[0.6875rem] font-bold leading-tight text-ink-primary"
-        style={{
-          maxWidth: nameRoom,
-          left: side * (nameAt.out + NAME_GAP_PX) + nameShift,
-          marginTop: -h + nameAt.down,
-          transform: side > 0 ? "none" : "translateX(-100%)",
-          scale: nameScale(scale),
-          // Scaled about the corner it starts from, the head's side: on the left, that's its right end — where it is
-          // once it's been moved its own width back (that move's made before the scale, about the same point).
-          transformOrigin: "left top",
-          textShadow: "0 0 3px var(--page), 0 0 6px var(--page)",
-        }}
-      >
-        {person?.name ?? id}
-      </span>
     </>
   );
 }
@@ -461,18 +404,21 @@ const RAIL_HIGH_PX = 2;
  * screen: each a pin standing up off it, spaced by when (as the timeline spaces them, see trackOffsets), the one shown
  * taller and filled in, its date beside its head — reflected in the floor as everything standing on it is — and the
  * season named under the rail's left end. Each picked by a tap, and the next or the last by a swipe across the floor;
- * any other tap on the floor told to `onTapAt` (its screen x).
+ * any other tap on the floor told to `onTapAt` (its screen x). Without its `rail` (taken off the floor for now), just
+ * the swipe.
  */
 function FloorTimeline({
   timeline,
   depth,
   room,
   onTapAt,
+  rail = true,
 }: {
   timeline: NonNullable<FloorMove["timeline"]>;
   depth: number;
   room: FloorRoom;
   onTapAt?: (x: number) => void;
+  rail?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
   const { width, height, share, bottom } = room;
@@ -533,6 +479,8 @@ function FloorTimeline({
         }}
         onPointerCancel={() => (swipe.current = null)}
       />
+      {rail ? (
+      <>
       <svg className="absolute inset-0 h-full w-full overflow-visible">
         <defs>
           <linearGradient id={`${id}-fade`} gradientUnits="userSpaceOnUse" x1="0" y1={railY} x2="0" y2={railY + PIN_SHOWN_PX + 6}>
@@ -579,6 +527,8 @@ function FloorTimeline({
         >
           {shownPin.label}
         </span>
+      ) : null}
+      </>
       ) : null}
     </>
   );
