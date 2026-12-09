@@ -9,7 +9,7 @@ import { inkClass, inkColor, NEON_STOPS, paintBg } from "@/lib/neon";
 import { useProMember } from "@/lib/billing";
 import { TradeViewer } from "@/components/TradeViewer";
 import { useProAccess } from "@/lib/billing";
-import { fullGrade } from "@/lib/player-values";
+import { shownGrade, valueGrade } from "@/lib/player-values";
 import { canvasFile, drawTradeGraphic } from "@/lib/trade-graphic";
 import { getHomeView } from "@/lib/localStore";
 import { CheckIcon, ImageIcon } from "@/components/ui/Icon";
@@ -47,18 +47,17 @@ function Crown({ neon }: { neon: boolean }) {
   );
 }
 
-/** A value as its grade, in full — "41.23", not just 41. */
-function grade(value: number): string {
-  return fullGrade(value);
+function grade(value: number): number {
+  return shownGrade(valueGrade(value));
 }
 
-/** "+6.25" green, "−4.10" red, "0.00" grey — a change in grades, in full. */
+/** "+6" green, "−4" red, "0" grey — a change in whole grades. */
 function Change({ from, to }: { from: number; to: number }) {
-  const delta = to - from;
+  const delta = grade(to) - grade(from);
   return (
     <span className={`tabular-nums ${delta > 0 ? "text-status-good" : delta < 0 ? "text-status-critical" : "text-ink-muted"}`}>
       {delta > 0 ? "+" : delta < 0 ? "−" : ""}
-      {fullGrade(Math.abs(delta))}
+      {Math.abs(delta)}
     </span>
   );
 }
@@ -400,66 +399,46 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
         ))}
       </div>
       <TradeChart trade={trade} colorOf={colorOf} />
-      {/* Each side's totals, in its color: what it got at its grades in full, added up — any added value over the then,
-          a crown over the now of whoever's ahead now — any FAAB under them (or, given nothing at all, "Nothing"); and
-          after the last side's, at the right, its export. On one line from laptop width up (room above it for the added
-          value and the crown); on a phone, too narrow for that, "Total" (and any added value) over then → now, over the
-          change (and the crown), the export in the corner. */}
+      {/* Each side's totals, in its color, on one line: what it got at its whole grades, added up — any added value over
+          the then, a crown over the now of whoever's ahead now — any FAAB under them (or, given nothing at all,
+          "Nothing"); and after the last side's, at the right, its export. (Room above them for the added value and the
+          crown.) */}
       <div className="grid gap-x-4 border-t border-border pt-4" style={columns}>
-        {trade.sides.map((side, i) => {
-          const ahead = side === leader && side.now > 0;
-          const crown = (
-            <span title={`${side.team} — worth the most now`}>
-              <Crown neon={member} />
-            </span>
-          );
-          const added = (
-            <>
-              <span className="italic">added</span> <span className="tabular-nums">{grade(side.added)}</span>
-            </>
-          );
-          return (
-            <div key={side.rosterId} className="relative flex min-w-0 items-start justify-between gap-x-2">
-              <div className="flex min-w-0 flex-col gap-y-1">
-                <div className="flex flex-wrap items-baseline gap-x-1 lg:flex-nowrap lg:gap-x-2 lg:whitespace-nowrap">
-                  <span className={`basis-full text-xs lg:basis-auto ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
-                    Total
-                    {side.added > 0 ? (
-                      <span className="ml-1.5 whitespace-nowrap text-[0.625rem] leading-none text-ink-secondary lg:hidden" title={ADDED}>
-                        {added}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="relative text-sm tabular-nums text-ink-muted lg:text-lg">
-                    {grade(side.then + side.added)}
-                    {side.added > 0 ? (
-                      <span className="absolute bottom-full left-0 hidden whitespace-nowrap text-[0.625rem] leading-none text-ink-secondary lg:block" title={ADDED}>
-                        {added}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="text-ink-muted">→</span>
-                  <span className={`relative text-lg font-bold tabular-nums lg:text-2xl ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
-                    {grade(side.now + side.added)}
-                    {/* Ahead now: its crown. */}
-                    {ahead ? <span className="absolute bottom-full left-1/2 hidden -translate-x-1/2 lg:block">{crown}</span> : null}
-                  </span>
-                  <span className="flex basis-full items-center gap-x-1.5 text-sm lg:basis-auto lg:text-lg">
-                    <Change from={side.then + side.added} to={side.now + side.added} />
-                    {ahead ? <span className="lg:hidden">{crown}</span> : null}
-                  </span>
-                </div>
-                {side.faab > 0 ? <span className="text-xs text-ink-muted">${side.faab} FAAB</span> : null}
-                {side.got.length === 0 && side.faab === 0 ? <span className="text-xs text-ink-muted">Nothing</span> : null}
+        {trade.sides.map((side, i) => (
+          <div key={side.rosterId} className="flex min-w-0 items-start justify-between gap-x-2">
+            <div className="flex min-w-0 flex-col gap-y-1">
+              <div className="flex items-baseline gap-x-1 whitespace-nowrap lg:gap-x-2">
+                <span className={`text-xs ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
+                  Total
+                </span>
+                <span className="relative text-base tabular-nums text-ink-muted lg:text-lg">
+                  {grade(side.then + side.added)}
+                  {side.added > 0 ? (
+                    <span className="absolute bottom-full left-0 whitespace-nowrap text-[0.625rem] leading-none text-ink-secondary" title={ADDED}>
+                      <span className="italic">added</span> <span className="tabular-nums">{grade(side.added)}</span>
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-ink-muted">→</span>
+                <span className={`relative text-xl font-bold tabular-nums lg:text-2xl ${inkClass(colorOf(side))}`} style={{ color: inkColor(colorOf(side)) }}>
+                  {grade(side.now + side.added)}
+                  {/* Ahead now: its crown. */}
+                  {side === leader && side.now > 0 ? (
+                    <span className="absolute bottom-full left-1/2 -translate-x-1/2" title={`${side.team} — worth the most now`}>
+                      <Crown neon={member} />
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-base lg:text-lg">
+                  <Change from={side.then + side.added} to={side.now + side.added} />
+                </span>
               </div>
-              {i === n - 1 ? (
-                <div className="absolute bottom-0 right-0 lg:static">
-                  <TradeExport trade={trade} leagueName={leagueName} />
-                </div>
-              ) : null}
+              {side.faab > 0 ? <span className="text-xs text-ink-muted">${side.faab} FAAB</span> : null}
+              {side.got.length === 0 && side.faab === 0 ? <span className="text-xs text-ink-muted">Nothing</span> : null}
             </div>
-          );
-        })}
+            {i === n - 1 ? <TradeExport trade={trade} leagueName={leagueName} /> : null}
+          </div>
+        ))}
       </div>
     </li>
   );
