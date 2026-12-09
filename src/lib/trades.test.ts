@@ -66,6 +66,9 @@ test("analyzeTrades adds up each side's fantasy points since the trade's week, a
 test("analyzeTrades weighs each side's haul when traded and now, a pick as whoever it became", () => {
   const [t] = analyzeTrades(seasons, drafts, history, bySleeperId, players, true, 1021 * DAY_MS);
   const [alpha, beta] = t.sides;
+  // Each piece known by its id among the league's players: a pick by its season, round and original team.
+  assert.deepEqual(alpha.got.map((a) => a.id), ["pick:2025-1-2"]);
+  assert.deepEqual(beta.got.map((a) => a.id), ["s1"]);
   assert.equal(alpha.team, "Alpha");
   assert.equal(alpha.mine, true);
   assert.equal(alpha.faab, 15);

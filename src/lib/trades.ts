@@ -3,6 +3,7 @@
 // worth now, and each side's haul week by week since — for the values page's
 // trade analyzer. Pure: the fetching lives in hooks/useLeagueTrades.ts.
 
+import { pickId } from "./roster-timeline";
 import { SleeperMatchup, SleeperTransaction } from "./sleeper";
 import { DAY_MS, dayOf, gridDay, ValueHistory, ValueSeries, valueOn } from "./value-history";
 
@@ -92,6 +93,8 @@ export function tradeSideColors(sides: Pick<TradeSide, "mine">[], member: boolea
 }
 
 export interface TradeAsset {
+  /** Who or what it is among the league's players: the player's Sleeper id, or the pick's (see pickId). */
+  id?: string;
   /** The player's name, or the pick's: "2027 1st". */
   label: string;
   position: string | null;
@@ -515,7 +518,7 @@ export function analyzeTrades(
         const info = players.get(playerId);
         add(
           rosterId,
-          { label: info?.name ?? series?.n ?? `Player ${playerId}`, position: info?.position ?? series?.p ?? null, then: on(series, day), thenEstimated: false, now: on(series, today), nowEstimated: false, path: [] },
+          { id: playerId, label: info?.name ?? series?.n ?? `Player ${playerId}`, position: info?.position ?? series?.p ?? null, then: on(series, day), thenEstimated: false, now: on(series, today), nowEstimated: false, path: [] },
           (d) => on(series, d)
         );
       }
@@ -577,6 +580,7 @@ export function analyzeTrades(
         add(
           pick.owner_id,
           {
+            id: pickId(pick.season, pick.round, pick.roster_id),
             label: `${pick.season} ${placed ? `${placed} ` : ""}${ordinal(pick.round)}`,
             position: "PICK",
             pickOf: pick.roster_id !== pick.previous_owner_id ? teamNames.get(pick.roster_id) : undefined,

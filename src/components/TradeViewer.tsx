@@ -107,7 +107,12 @@ export function TradeViewer({
       people,
       order: byValue(people),
       teamName: (rosterId) => teams.find((x) => x.rosterId === rosterId)?.name ?? `Team ${rosterId}`,
-      valueOf: (id) => (valueAt ? valueAt(id, c.at) : (people.get(id)?.value ?? null)),
+      // What changed hands at what the trade's card has it worth then (a pick by where in its round it was thought to
+      // fall, as its chart reads it), the rest at what it was worth that day (a pick at its round's middle).
+      valueOf: (() => {
+        const then = new Map((t?.sides ?? []).flatMap((side) => side.got.flatMap((a) => (a.id && a.then != null ? [[a.id, a.then] as const] : []))));
+        return (id: string) => then.get(id) ?? (valueAt ? valueAt(id, c.at) : (people.get(id)?.value ?? null));
+      })(),
       colors: (() => {
         const sides = t?.sides ?? [];
         const colors = tradeSideColors(sides, member);
