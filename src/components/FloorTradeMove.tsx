@@ -67,6 +67,10 @@ const FACE_PX = 210;
 /** How far out from its dot a moved piece's photo stands, toward its diagram's edge (px, nearest you), past half its
  * width — a pick's the same as a player's, the photos in one line. */
 const FACE_OUT_PX = 10;
+/** The least room kept between a photo and the screen's edge (px), and the least the columns are drawn apart however
+ * narrow the screen (px, nearest you). */
+const EDGE_PX = 6;
+const LEAST_STEP_PX = 24;
 /** How the trade's pieces are spaced front to back, all its teams' on one scale, most valuable nearest you: each next
  * one `perDoubling` further back for each doubling of the grade points between it and the one before — gap =
  * perDoubling × log2(1 + grade points between), so a big gap's drawn a good deal shorter than it is — and never less
@@ -177,9 +181,15 @@ function TradeDiagram({
 
   const nearest = floorScale(front);
   // Its middle across the floor, and each team's column on one of the floor's own grid lines running back: two teams on
-  // the middle two, either side of the middle; more, on each next one out.
+  // the middle two, either side of the middle; more, on each next one out — unless that leaves no room at the front
+  // for a photo out beside the outermost column (a phone's), then the columns drawn closer together, as far apart as
+  // leaves it room.
   const mid = (slot.left + slot.width / 2 - width / 2) / nearest;
-  const laneX = (lane: number) => mid + (lane - Math.floor(n / 2) + 0.5) * GRID_PX;
+  const faceScale = Math.min(1, Math.max(FACE_LEAST_SHARE, slot.width / FACE_FULL_WIDTH_PX));
+  const outermost = Math.max(Math.floor(n / 2) - 0.5, n - 1 - Math.floor(n / 2) + 0.5);
+  const roomOut = slot.width / 2 - FACE_PX * faceScale - FACE_OUT_PX * faceScale - MOVED_DOT_PX / 2 - EDGE_PX;
+  const step = Math.max(LEAST_STEP_PX / nearest, Math.min(GRID_PX, roomOut / (outermost * nearest)));
+  const laneX = (lane: number) => mid + (lane - Math.floor(n / 2) + 0.5) * step;
   // `t` of the way from the front of a column to its back, as it's seen: so much of the way up the screen from the
   // front's line to the back's (not so far back along the floor, which would crowd the back half up against the wall).
   const [frontY, backY] = [floorY(front, height, share), floorY(back, height, share)];
@@ -225,7 +235,6 @@ function TradeDiagram({
   const outward = (lane: number) => (laneX(lane) < mid ? -1 : 1);
   // Each moved piece's photo out beside its column, level with its dot (as big as its diagram's width lets it be —
   // smaller on a phone), toward the diagram's nearer edge — a pick's the same as a player's — and kept on the screen.
-  const faceScale = Math.min(1, Math.max(FACE_LEAST_SHARE, slot.width / FACE_FULL_WIDTH_PX));
   const faces = new Map<string, { x: number; y: number; s: number }>();
   after.forEach((list, lane) => {
     for (const id of list) {
