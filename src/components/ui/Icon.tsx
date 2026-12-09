@@ -339,14 +339,25 @@ export function PickFaceIcon(props: IconProps) {
 }
 
 /**
- * A draft pick's figure where the trades stand it in for a player's photo: the pick's outline (see PickFaceIcon) filled
- * in solid, in the color it's given, every edge rounded smooth and nothing seen through it.
+ * A draft pick's figure where the trades stand it in for a player's photo, framed and sized as one is: a person's head
+ * and shoulders as the narrowest of Sleeper's player photos stand — the head about as wide as a player's face, the
+ * shoulders about three quarters of the photo's width, as tall as three quarters of it — solid, in the color it's
+ * given, every edge rounded smooth and nothing seen through it.
  */
 export function PickFigure({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 20 20" className={className} fill="currentColor" stroke="currentColor" strokeWidth={1.25} strokeLinejoin="round" aria-hidden>
-      <circle cx="10" cy="7.5" r="3.5" />
-      <path d="M3 19.5c.9-4.2 3.6-6.5 7-6.5s6.1 2.3 7 6.5z" />
+    <svg
+      viewBox="0 0 100 73"
+      preserveAspectRatio="xMidYMax meet"
+      className={className}
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth={3}
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <ellipse cx="50" cy="24" rx="14.5" ry="18.5" />
+      <path d="M13 71.5V66C13 59.5 17 56 25 54L39 51Q42 50 42 46.5V40H58V46.5Q58 50 61 51L75 54C83 56 87 59.5 87 66V71.5Z" />
     </svg>
   );
 }
