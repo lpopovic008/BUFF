@@ -89,7 +89,7 @@ export default function SettingsPage() {
     </>
   );
   // Commish Pro's: the subscription itself (only once there's a way to pay for it set up — until then nothing's locked
-  // behind it), and the app's theme, its looks past its own Pro's; then, last, getting in touch.
+  // behind it), and the exported graphics' theme, its looks past the app's own Pro's; then, last, getting in touch.
   const premium = (
     <>
       {paymentsOn() ? (
@@ -100,7 +100,7 @@ export default function SettingsPage() {
         </div>
       ) : null}
 
-      <Section title="Theme">
+      <Section title="Export theme">
         <ThemeSection />
       </Section>
 

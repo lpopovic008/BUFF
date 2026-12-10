@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { RECAP_THEMES, RecapTheme } from "@/lib/recap-graphic";
-import { DEFAULT_PALETTE, getShownPalette, setPalette, subscribeThemePreference } from "@/lib/theme";
+import { DEFAULT_RECAP_THEME, RECAP_THEMES, RecapTheme } from "@/lib/recap-graphic";
+import { getExportTheme, setExportTheme, subscribeExportTheme } from "@/lib/export-theme";
 import { useProAccess } from "@/lib/billing";
 
 /** A theme's look in small: its background, its three accents, and its lit color. */
@@ -24,25 +24,27 @@ function Swatch({ theme }: { theme: RecapTheme }) {
 }
 
 /**
- * The app's look, and its exported graphics' (see RECAP_THEMES and theme.ts's PALETTES): its own (the default), the
- * original neon, and more — those past the default Commish Pro's (see pro.ts), marked so and taking you to subscribe
- * without it. Applies at once, remembered on this device and with the account.
+ * How the exported graphics look (see RECAP_THEMES) — only they: the app's own (the default), the original neon, and
+ * more — those past the default Commish Pro's (see pro.ts), marked so and taking you to subscribe without it. Applies
+ * to the next graphic made, and is remembered on this device and with the account.
  */
 export function ThemeSection() {
-  const shown = useSyncExternalStore(subscribeThemePreference, getShownPalette, () => null);
+  const picked = useSyncExternalStore(subscribeExportTheme, getExportTheme, () => null);
   const { pro } = useProAccess();
+  // Without Pro, the default's the one in use, whatever was picked before.
+  const shown = pro ? picked : DEFAULT_RECAP_THEME;
   const pick = (id: string) => {
-    if (!pro && id !== DEFAULT_PALETTE) {
+    if (!pro && id !== DEFAULT_RECAP_THEME) {
       document.getElementById("pro")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    setPalette(id);
+    setExportTheme(id);
   };
   return (
-    <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
+    <div role="radiogroup" aria-label="Export theme" className="grid grid-cols-3 gap-2">
       {RECAP_THEMES.map((theme) => {
         const on = shown === theme.id;
-        const locked = !pro && theme.id !== DEFAULT_PALETTE;
+        const locked = !pro && theme.id !== DEFAULT_RECAP_THEME;
         return (
           <button
             key={theme.id}

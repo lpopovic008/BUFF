@@ -42,21 +42,22 @@ import { sameJson } from "./merge-keep";
 import { flushPendingSaves } from "./pending-saves";
 import { getLogins, onLoginsChange, replaceLogins, SiteLogins } from "./sites/logins";
 import { supabase } from "./supabase";
-import { DEFAULT_PALETTE, getPalette, getThemePreference, setPalette, setThemePreference, subscribeThemePreference, ThemePreference } from "./theme";
+import { getThemePreference, setThemePreference, subscribeThemePreference, ThemePreference } from "./theme";
+import { DEFAULT_EXPORT_THEME, getExportTheme, setExportTheme, subscribeExportTheme } from "./export-theme";
 
 /** What the account keeps: everything a backup has (see exportAllData), the look, and the other sites' logins. */
-type AccountData = Record<string, unknown> & { theme?: ThemePreference; palette?: string; siteLogins?: SiteLogins };
+type AccountData = Record<string, unknown> & { theme?: ThemePreference; exportTheme?: string; siteLogins?: SiteLogins };
 
 function accountData(): AccountData {
-  return { ...JSON.parse(exportAllData()), theme: getThemePreference(), palette: getPalette(), siteLogins: getLogins() };
+  return { ...JSON.parse(exportAllData()), theme: getThemePreference(), exportTheme: getExportTheme(), siteLogins: getLogins() };
 }
 
 /** The account's copy taken in here: what a backup has (but what's typed, merged apart), then the look and the logins. */
 function importAccountData(remote: AccountData): void {
-  const { theme, palette, siteLogins, ...rest } = remote;
+  const { theme, exportTheme, siteLogins, ...rest } = remote;
   importAllData(JSON.stringify({ ...rest, recaps: undefined, bowlPicks: undefined }));
   if (theme) setThemePreference(theme);
-  if (palette) setPalette(palette);
+  if (exportTheme) setExportTheme(exportTheme);
   // The account's logins, exactly (one removed on another device is gone here too) — once it keeps any at all.
   if (siteLogins) replaceLogins(siteLogins);
 }
@@ -84,7 +85,7 @@ export function mergeFirstSync(remote: AccountData, local: AccountData): Account
     recapLayouts: both("recapLayouts"),
     playerMarks: both("playerMarks"),
     theme: remote.theme && remote.theme !== "system" ? remote.theme : local.theme,
-    palette: remote.palette && remote.palette !== DEFAULT_PALETTE ? remote.palette : local.palette,
+    exportTheme: remote.exportTheme && remote.exportTheme !== DEFAULT_EXPORT_THEME ? remote.exportTheme : local.exportTheme,
     // The account's logins, and any this device had for a site the account had none for.
     siteLogins: { ...(local.siteLogins ?? {}), ...(remote.siteLogins ?? {}) },
   };
@@ -204,6 +205,7 @@ export function startAutoSync(userId: string): () => void {
   // Any write, and the look and the logins, which are kept apart from the rest (see accountData).
   const stopWrites = onLocalWrite(changed);
   const stopTheme = subscribeThemePreference(changed);
+  const stopExportTheme = subscribeExportTheme(changed);
   const stopLogins = onLoginsChange(changed);
   // The page going away (closed, reloaded, sent to the background): anything not yet saved, saved, and anything not
   // yet pushed, pushed now rather than after the wait.
@@ -219,6 +221,7 @@ export function startAutoSync(userId: string): () => void {
   stopListening = () => {
     stopWrites();
     stopTheme();
+    stopExportTheme();
     stopLogins();
     window.removeEventListener("pagehide", leaving);
     document.removeEventListener("visibilitychange", hidden);

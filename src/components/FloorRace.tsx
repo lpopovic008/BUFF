@@ -76,7 +76,7 @@ function useFloorColor(): string {
     // Told whenever the theme's put on the page (see applyTheme), however it changed.
     (changed) => {
       const watch = new MutationObserver(changed);
-      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
+      watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       return () => watch.disconnect();
     },
     () => getComputedStyle(document.documentElement).getPropertyValue("--page").trim(),

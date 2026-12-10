@@ -1,37 +1,27 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import {
-  DEFAULT_PALETTE,
-  ThemePreference,
-  getShownPalette,
-  getThemePreference,
-  setThemePreference,
-  subscribeThemePreference,
-} from "@/lib/theme";
+import { ThemePreference, getThemePreference, setThemePreference, subscribeThemePreference } from "@/lib/theme";
 import { playSound, setSoundOn, setSoundVolume, soundOn, soundVolume, subscribeSound, unlockSound } from "@/lib/sound";
 import { CycleSetting } from "./CycleSetting";
 
-/** Light / dark / match-the-OS — for the app's own look (the others are light or dark of their own, see Theme), and the
- * app's sounds (see sound.ts): on or off, and how loud. Each applies instantly and is remembered on this device. */
+/** Light / dark / match-the-OS switch, and the app's sounds (see sound.ts): on or off, and how loud. Each applies
+ * instantly and is remembered on this device. */
 export function AppearanceSection() {
   // null during the static prerender, where there's no localStorage to read.
   const preference = useSyncExternalStore(subscribeThemePreference, getThemePreference, () => null);
-  const palette = useSyncExternalStore(subscribeThemePreference, getShownPalette, () => DEFAULT_PALETTE);
   return (
     <div className="flex flex-col gap-3">
-      {palette === DEFAULT_PALETTE ? (
-        <CycleSetting<ThemePreference>
-          name="Appearance"
-          options={[
-            { value: "system", label: "System" },
-            { value: "light", label: "Light" },
-            { value: "dark", label: "Dark" },
-          ]}
-          value={preference}
-          onChange={setThemePreference}
-        />
-      ) : null}
+      <CycleSetting<ThemePreference>
+        name="Appearance"
+        options={[
+          { value: "system", label: "System" },
+          { value: "light", label: "Light" },
+          { value: "dark", label: "Dark" },
+        ]}
+        value={preference}
+        onChange={setThemePreference}
+      />
       <SoundControls />
     </div>
   );
