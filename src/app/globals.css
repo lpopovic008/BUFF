@@ -230,10 +230,15 @@ body {
 
 /* A page's views growing out of its icon in the phone's tab bar (see TabBar): the pill widening from the page's own
    button, each view's icon coming out of it. */
-@keyframes tab-rise {
+@keyframes tab-group {
+  from {
+    flex-grow: 1;
+  }
+}
+@keyframes tab-sprout {
   from {
     opacity: 0;
-    transform: translateY(80%) scale(0.4);
+    transform: translateX(-70%) scale(0.4);
   }
 }
 @keyframes fade-in {

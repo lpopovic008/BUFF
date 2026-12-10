@@ -550,12 +550,12 @@ export function FloorPager({
   }, [hidden, trackpad, pages]);
   if (typeof document === "undefined") return null;
   return createPortal(
-    // Along the screen's foot, under the tab bar's buttons: on a phone with a home indicator, under that too (its
-    // bottom's 8px up the 34px safe area, the buttons' icons sitting just over its top), or along the bar's own foot.
+    // In the strip under the tab bar's buttons: over the home indicator, on a phone with one (its top 13px up the 34px
+    // safe area, the buttons' row 21px up), or along the bar's own foot.
     <div
       aria-hidden
       className={`pointer-events-none fixed inset-x-0 z-[51] flex justify-center gap-1.5 transition-opacity duration-300 md:hidden ${hidden ? "opacity-0" : ""}`}
-      style={{ bottom: "max(2px, calc(env(safe-area-inset-bottom) - 32px))" }}
+      style={{ bottom: "max(3px, calc(env(safe-area-inset-bottom) - 20px))" }}
     >
       {Array.from({ length: pages }, (_, i) => (
         <span key={i} className={`h-1.5 w-1.5 rounded-full ${i === page ? "bg-ink-primary" : "bg-[color-mix(in_srgb,var(--ink-primary)_25%,transparent)]"}`} />

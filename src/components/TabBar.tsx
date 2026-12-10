@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon, LeagueRoomIcon, SwapIcon, TrendIcon, UserIcon } from "@/components/ui/Icon";
 import { useProMember } from "@/lib/billing";
 import { NEON_STOPS } from "@/lib/neon";
-import { PageViews, usePageViews } from "@/lib/page-views";
+import { usePageViews } from "@/lib/page-views";
 
 /**
  * The app's pages, in order, and whether each is the one at `pathname` — the phone's tab bar and the header's tabs
@@ -43,9 +43,9 @@ const NEON_ID = "tabbar-neon";
  * On a phone, the app's pages along the bottom of the screen: Profile & settings,
  * League, Home, Values and Trades — wider, the header has them (see NavBar), Home
  * there the logo. On a page with views of its own (the League's, the Trades', see
- * PageViews), the page's own icon stands for the view it opens on, and the others rise
- * out of it into a pill floating just above the bar, centered over it (kept on the
- * screen) — the one that's up grown as a page is.
+ * PageViews), each of them flows out of the page's icon to its right, the page's own
+ * icon standing for the view it opens on — all of them in one pill, joined to it — the
+ * one that's up grown as a page is.
  * It publishes its height as --tabbar-h, so the page leaves room for it under its end.
  */
 export function TabBar() {
@@ -74,12 +74,11 @@ export function TabBar() {
     <nav
       ref={ref}
       aria-label="Pages"
-      // Its background down to the screen's bottom edge, its row of buttons sitting down on the phone's home indicator:
-      // only the room the indicator takes left under them — its top's 13px up an iPhone's 34px safe area, and the
-      // icons' bottoms (centered in their 44px row) 7px above that, so the row's bottom is 9px up: the safe area less
-      // 25px (none on a phone without one). No line along its top; on the pages standing in the room (ROOM_PAGES),
-      // nothing behind it at all — the room's floor right under its buttons.
-      className={`fixed inset-x-0 bottom-0 z-50 pb-[max(0px,calc(env(safe-area-inset-bottom)-25px))] [transform:translateZ(0)] md:hidden ${
+      // Its background down to the screen's bottom edge, its row of buttons sitting above the phone's home indicator,
+      // as far above it as it is above the screen's bottom, 8px: the indicator's top is 13px up an iPhone's 34px safe
+      // area, so the row's bottom is 21px up — the safe area less 13px (none on a phone without one). No line along its
+      // top; on the pages standing in the room (ROOM_PAGES), nothing behind it at all — the room's floor right under its buttons.
+      className={`fixed inset-x-0 bottom-0 z-50 pb-[max(0px,calc(env(safe-area-inset-bottom)-13px))] [transform:translateZ(0)] md:hidden ${
         ROOM_PAGES.has(pathname) ? "" : "bg-page/95 backdrop-blur"
       }`}
     >
@@ -94,9 +93,9 @@ export function TabBar() {
           </defs>
         </svg>
       ) : null}
-      {/* The buttons spread evenly across the screen. */}
-      <div className="flex h-11">
-        {tabs.map(({ href, label, icon: Icon, active }) => {
+      {/* The buttons spread evenly across the screen, a page's views each as wide as a page's button. */}
+      <div className="flex h-16">
+        {tabs.map(({ href, label, icon: Icon, active }, i) => {
           const sub = active && pageViews?.parent === href ? pageViews : null;
           if (!sub) {
             return (
@@ -107,11 +106,25 @@ export function TabBar() {
               </Link>
             );
           }
-          const own = sub.views[0];
+          const [own, ...rest] = sub.views;
           const ownUp = sub.active === own.id;
           return (
-            // The page's own button, its other views floating over it.
-            <div key={href} role="group" aria-label={`${label}: views`} className="relative flex h-full min-w-0 flex-1">
+            // The page and its views, growing out to the right of it as they come.
+            <div
+              key={href}
+              role="group"
+              aria-label={`${label}: views`}
+              className="relative flex h-full min-w-0 animate-[tab-group_0.35s_ease-out] motion-reduce:animate-none"
+              style={{ flex: `${sub.views.length} 1 0%` }}
+            >
+              {/* The pill joining them: the page's icon at its left end, its views along it. The whole width of their
+                  columns, and as tall as an end's round has to be to take in the icon at that end grown (its column's
+                  middle near the round's own, the grown icon well inside it) — but a hair in from the screen's edge, where
+                  the group meets it, so the round shows whole. */}
+              <span
+                aria-hidden
+                className={`pointer-events-none absolute ${i === 0 ? "left-1" : "left-0"} ${i === tabs.length - 1 ? "right-1" : "right-0"} top-1/2 h-12 -translate-y-1/2 rounded-full border border-ink-primary/25 bg-ink-primary/[0.06]`}
+              />
               <Link
                 href={href}
                 aria-label={`${label}: ${own.label}`}
@@ -121,75 +134,36 @@ export function TabBar() {
                   e.preventDefault();
                   sub.pick(own.id);
                 }}
-                // (In full ink while one of its views is up, though it's not grown: it's still the page you're on.)
-                className={`${tabClass(ownUp)} ${ownUp ? "" : "!text-ink-primary"}`}
+                className={tabClass(ownUp)}
               >
                 <span className={iconClass(ownUp)}>
                   <Icon width={22} height={22} {...neon(ownUp)} />
                 </span>
               </Link>
-              <ViewsAbove sub={sub} neon={neon} />
+              {rest.map((v, k) => {
+                const up = sub.active === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-label={v.label}
+                    title={v.label}
+                    aria-current={up ? "page" : undefined}
+                    onClick={() => sub.pick(v.id)}
+                    className={`${tabClass(up)} animate-[tab-sprout_0.35s_ease-out_both] motion-reduce:animate-none`}
+                    // (Each a moment after the one before, flowing out of the page's icon.)
+                    style={{ animationDelay: `${k * 45}ms` }}
+                  >
+                    <span className={iconClass(up)}>
+                      <v.icon width={19} height={19} {...neon(up)} />
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           );
         })}
       </div>
     </nav>
-  );
-}
-
-/** Room kept between the floating views and the screen's sides (px). */
-const SIDE_GAP = 8;
-
-/**
- * A page's other views (all but its own, which its button in the bar stands for), in a pill floating just above the
- * bar, centered over that button — slid in from a side of the screen as far as it has to be to stay on it — each
- * rising out of the button in turn.
- */
-function ViewsAbove({ sub, neon }: { sub: PageViews; neon: (on: boolean) => { stroke?: string } }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shift, setShift] = useState(0);
-  const count = sub.views.length;
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const anchor = el?.parentElement;
-    if (!el || !anchor) return;
-    const place = () => {
-      const at = anchor.getBoundingClientRect();
-      const width = el.offsetWidth;
-      const left = at.left + at.width / 2 - width / 2;
-      const fit = Math.min(Math.max(left, SIDE_GAP), window.innerWidth - SIDE_GAP - width);
-      setShift(fit - left);
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [count]);
-  return (
-    <div
-      ref={ref}
-      className="absolute bottom-full left-1/2 mb-1.5 flex h-11 rounded-full border border-ink-primary/25 bg-page/70 px-1 backdrop-blur-[3px]"
-      style={{ transform: `translateX(calc(-50% + ${shift}px))` }}
-    >
-      {sub.views.slice(1).map((v, k) => {
-        const up = sub.active === v.id;
-        return (
-          <button
-            key={v.id}
-            type="button"
-            aria-label={v.label}
-            title={v.label}
-            aria-current={up ? "page" : undefined}
-            onClick={() => sub.pick(v.id)}
-            className={`${tabClass(up)} w-11 flex-none animate-[tab-rise_0.35s_ease-out_both] motion-reduce:animate-none`}
-            // (Each a moment after the one before, rising out of the page's button.)
-            style={{ animationDelay: `${k * 45}ms` }}
-          >
-            <span className={iconClass(up)}>
-              <v.icon width={19} height={19} {...neon(up)} />
-            </span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
