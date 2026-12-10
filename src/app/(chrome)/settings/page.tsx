@@ -9,7 +9,7 @@ import { LeaguesSection } from "./LeaguesSection";
 import { GoogleDocsSection } from "./GoogleDocsSection";
 import { AccountSection } from "./AccountSection";
 import { AppearanceSection } from "./AppearanceSection";
-import { ExportSection } from "./ExportSection";
+import { ThemeSection } from "./ThemeSection";
 import { RedZoneSection } from "./RedZoneSection";
 import { ScoresSection } from "./ScoresSection";
 import { SupportSection } from "./SupportSection";
@@ -55,15 +55,12 @@ export default function SettingsPage() {
     );
   }
 
-  // What every user has: you, your leagues and where they're saved to, and how the app looks, scores and alerts.
+  // What every user has: you, where your write-ups are saved to and your leagues, then how the app looks, scores and
+  // alerts — each of those a name and one button to change it.
   const everyone = (
     <>
       <Section title="Account">
         <AccountSection />
-      </Section>
-
-      <Section title="Leagues">
-        <LeaguesSection config={config} onChange={refresh} />
       </Section>
 
       {/* (Google's sign-in for Docs only works in a web browser, not in the app.) */}
@@ -73,13 +70,15 @@ export default function SettingsPage() {
         </Section>
       )}
 
-      <Section title="Appearance">
-        <AppearanceSection />
+      <Section title="Leagues">
+        <LeaguesSection config={config} onChange={refresh} />
       </Section>
 
-      <Section title="Scores">
+      <div className="flex flex-col gap-3">
+        <AppearanceSection />
         <ScoresSection />
-      </Section>
+        <RedZoneSection />
+      </div>
 
       {/* (Push notifications are the app's: a web browser here has none.) */}
       {native ? (
@@ -87,14 +86,10 @@ export default function SettingsPage() {
           <NotificationsSection />
         </Section>
       ) : null}
-
-      <Section title="Red Zone">
-        <RedZoneSection />
-      </Section>
     </>
   );
   // Commish Pro's: the subscription itself (only once there's a way to pay for it set up — until then nothing's locked
-  // behind it), and the write-up's exported graphic, its looks past the default Pro's; then, last, getting in touch.
+  // behind it), and the app's theme, its looks past its own Pro's; then, last, getting in touch.
   const premium = (
     <>
       {paymentsOn() ? (
@@ -105,14 +100,12 @@ export default function SettingsPage() {
         </div>
       ) : null}
 
-      <Section title="Export">
-        <ExportSection />
+      <Section title="Theme">
+        <ThemeSection />
       </Section>
 
-      {/* Anything for the app's developer — a bug, an idea, a comment — at the very bottom. */}
-      <Section title="Contact & feedback">
-        <SupportSection />
-      </Section>
+      {/* Anything for the app's developer — a bug, an idea, a question — at the very bottom. */}
+      <SupportSection />
     </>
   );
 
@@ -142,11 +135,11 @@ export default function SettingsPage() {
   );
 }
 
-/** A section, see-through as the room's columns are: its name over what it sets, a line under the name. */
+/** A section, see-through as the room's columns are: its name over what it sets. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="border-b border-ink-primary/60 pb-1 text-xs font-bold uppercase tracking-wide text-ink-primary">{title}</h2>
+      <h2 className="text-xs font-bold uppercase tracking-wide text-ink-primary">{title}</h2>
       <div>{children}</div>
     </section>
   );

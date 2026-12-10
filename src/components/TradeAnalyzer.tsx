@@ -11,7 +11,7 @@ import { TradeViewer } from "@/components/TradeViewer";
 import { useProAccess } from "@/lib/billing";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { canvasFile, drawTradeGraphic } from "@/lib/trade-graphic";
-import { getHomeView } from "@/lib/localStore";
+import { getShownPalette } from "@/lib/theme";
 import { CheckIcon, ImageIcon } from "@/components/ui/Icon";
 import { FloatingList, FloatingOption, Select } from "@/components/ui/Dropdown";
 
@@ -370,7 +370,7 @@ function TradeExport({ trade, leagueName }: { trade: AnalyzedTrade; leagueName: 
     let file: File;
     try {
       const canvas = document.createElement("canvas");
-      drawTradeGraphic(canvas, trade, leagueName, pro ? getHomeView().exportTheme : undefined);
+      drawTradeGraphic(canvas, trade, leagueName, pro ? getShownPalette() : undefined);
       const day = new Date(trade.at).toISOString().slice(0, 10);
       file = canvasFile(canvas, `trade-${day}.png`);
     } catch {

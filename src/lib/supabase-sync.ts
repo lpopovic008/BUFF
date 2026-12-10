@@ -42,20 +42,21 @@ import { sameJson } from "./merge-keep";
 import { flushPendingSaves } from "./pending-saves";
 import { getLogins, onLoginsChange, replaceLogins, SiteLogins } from "./sites/logins";
 import { supabase } from "./supabase";
-import { getThemePreference, setThemePreference, subscribeThemePreference, ThemePreference } from "./theme";
+import { DEFAULT_PALETTE, getPalette, getThemePreference, setPalette, setThemePreference, subscribeThemePreference, ThemePreference } from "./theme";
 
 /** What the account keeps: everything a backup has (see exportAllData), the look, and the other sites' logins. */
-type AccountData = Record<string, unknown> & { theme?: ThemePreference; siteLogins?: SiteLogins };
+type AccountData = Record<string, unknown> & { theme?: ThemePreference; palette?: string; siteLogins?: SiteLogins };
 
 function accountData(): AccountData {
-  return { ...JSON.parse(exportAllData()), theme: getThemePreference(), siteLogins: getLogins() };
+  return { ...JSON.parse(exportAllData()), theme: getThemePreference(), palette: getPalette(), siteLogins: getLogins() };
 }
 
 /** The account's copy taken in here: what a backup has (but what's typed, merged apart), then the look and the logins. */
 function importAccountData(remote: AccountData): void {
-  const { theme, siteLogins, ...rest } = remote;
+  const { theme, palette, siteLogins, ...rest } = remote;
   importAllData(JSON.stringify({ ...rest, recaps: undefined, bowlPicks: undefined }));
   if (theme) setThemePreference(theme);
+  if (palette) setPalette(palette);
   // The account's logins, exactly (one removed on another device is gone here too) — once it keeps any at all.
   if (siteLogins) replaceLogins(siteLogins);
 }
@@ -83,6 +84,7 @@ export function mergeFirstSync(remote: AccountData, local: AccountData): Account
     recapLayouts: both("recapLayouts"),
     playerMarks: both("playerMarks"),
     theme: remote.theme && remote.theme !== "system" ? remote.theme : local.theme,
+    palette: remote.palette && remote.palette !== DEFAULT_PALETTE ? remote.palette : local.palette,
     // The account's logins, and any this device had for a site the account had none for.
     siteLogins: { ...(local.siteLogins ?? {}), ...(remote.siteLogins ?? {}) },
   };

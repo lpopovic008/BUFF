@@ -88,8 +88,6 @@ const MID_TONE = "#fab219";
 export interface RecapTheme {
   id: string;
   name: string;
-  /** What it looks like, in a few words, for picking it in Settings. */
-  blurb: string;
   neon: typeof NEON;
   color: typeof COLOR;
   avatarTile: string;
@@ -104,7 +102,6 @@ export interface RecapTheme {
 const NEON_THEME: RecapTheme = {
   id: "neon",
   name: "Neon",
-  blurb: "The original: pink, cyan and green glowing on a warm black.",
   neon: { ...NEON },
   color: { ...COLOR },
   avatarTile: "#2c261c",
@@ -118,7 +115,6 @@ export const RECAP_THEMES: RecapTheme[] = [
   {
     id: "app",
     name: "Commi$h",
-    blurb: "The app's own: black and white, set in its type.",
     neon: { pink: "#ffffff", blue: "#b8b8b8", green: "#6e6e6e" },
     color: {
       bgTop: "#141414",
@@ -143,7 +139,6 @@ export const RECAP_THEMES: RecapTheme[] = [
   {
     id: "gridiron",
     name: "Gridiron",
-    blurb: "Field green, chalk white and goal-post yellow.",
     neon: { pink: "#ffd21f", blue: "#ffffff", green: "#7fdc8f" },
     color: {
       bgTop: "#123a20",
@@ -167,7 +162,6 @@ export const RECAP_THEMES: RecapTheme[] = [
   {
     id: "midnight",
     name: "Midnight",
-    blurb: "Deep navy with gold and sky blue.",
     neon: { pink: "#f5c542", blue: "#5ab0ff", green: "#b9d4ff" },
     color: {
       bgTop: "#121c3d",
@@ -191,7 +185,6 @@ export const RECAP_THEMES: RecapTheme[] = [
   {
     id: "sunset",
     name: "Sunset",
-    blurb: "Plum dusk with orange, coral and gold.",
     neon: { pink: "#ff6a3d", blue: "#ff3d7f", green: "#ffc24b" },
     color: {
       bgTop: "#2b1233",
@@ -215,7 +208,6 @@ export const RECAP_THEMES: RecapTheme[] = [
   {
     id: "paper",
     name: "Paper",
-    blurb: "Light: ink on warm paper, with navy and red.",
     neon: { pink: "#1d3f8f", blue: "#c8102e", green: "#1d3f8f" },
     color: {
       bgTop: "#faf7ef",

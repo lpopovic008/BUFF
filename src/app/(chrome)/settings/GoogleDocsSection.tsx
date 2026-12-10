@@ -130,6 +130,7 @@ function GoogleDocsSetup({ config, onChange }: { config: AppConfig; onChange: ()
             label={status === "connecting" ? "Connecting…" : status === "connected" ? "Connected" : "Connect"}
             onClick={handleConnect}
             disabled={status === "connecting" || !draftClientId.trim()}
+            variant="bare"
           />
         </div>
       </form>

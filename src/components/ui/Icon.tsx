@@ -286,6 +286,15 @@ export function PlusCircleIcon(props: IconProps) {
   );
 }
 
+export function PlusIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <line x1="10" y1="4.5" x2="10" y2="15.5" />
+      <line x1="4.5" y1="10" x2="15.5" y2="10" />
+    </svg>
+  );
+}
+
 export function ExternalLinkIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

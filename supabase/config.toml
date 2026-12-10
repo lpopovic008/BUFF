@@ -10,6 +10,10 @@ verify_jwt = false
 [functions.notify]
 verify_jwt = false
 
+# Called by anyone, signed in or not (Settings → Contact us).
+[functions.contact]
+verify_jwt = false
+
 # Called by a signed-in user, with their token.
 [functions.delete-account]
 verify_jwt = true

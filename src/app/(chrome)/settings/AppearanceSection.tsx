@@ -1,48 +1,41 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { ThemePreference, getThemePreference, setThemePreference, subscribeThemePreference } from "@/lib/theme";
+import {
+  DEFAULT_PALETTE,
+  ThemePreference,
+  getShownPalette,
+  getThemePreference,
+  setThemePreference,
+  subscribeThemePreference,
+} from "@/lib/theme";
 import { playSound, setSoundOn, setSoundVolume, soundOn, soundVolume, subscribeSound, unlockSound } from "@/lib/sound";
+import { CycleSetting } from "./CycleSetting";
 
-const OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-
-/** Light / dark / match-the-OS switch, and the app's sounds (see sound.ts): on or off, and how loud. Each applies
- * instantly and is remembered on this device. */
+/** Light / dark / match-the-OS — for the app's own look (the others are light or dark of their own, see Theme), and the
+ * app's sounds (see sound.ts): on or off, and how loud. Each applies instantly and is remembered on this device. */
 export function AppearanceSection() {
   // null during the static prerender, where there's no localStorage to read.
   const preference = useSyncExternalStore(subscribeThemePreference, getThemePreference, () => null);
-
+  const palette = useSyncExternalStore(subscribeThemePreference, getShownPalette, () => DEFAULT_PALETTE);
   return (
-    <div className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label="Theme" className="flex w-fit">
-        {OPTIONS.map(({ value, label }) => {
-          const active = preference === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => setThemePreference(value)}
-              className={`${SEGMENT} ${active ? SEGMENT_ON : SEGMENT_OFF}`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+    <div className="flex flex-col gap-3">
+      {palette === DEFAULT_PALETTE ? (
+        <CycleSetting<ThemePreference>
+          name="Appearance"
+          options={[
+            { value: "system", label: "System" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+          value={preference}
+          onChange={setThemePreference}
+        />
+      ) : null}
       <SoundControls />
     </div>
   );
 }
-
-const SEGMENT = "-ml-px border px-4 py-1.5 text-sm font-medium transition-colors first:ml-0";
-const SEGMENT_ON = "relative border-[var(--map-tag)] bg-[var(--map-tag)] text-[var(--map-tag-ink)]";
-const SEGMENT_OFF = "border-border text-ink-secondary hover:bg-page hover:text-ink-primary";
 
 /** The app's sounds: on or off, and how loud — a slider ticking as it moves, higher the louder. */
 function SoundControls() {
@@ -50,32 +43,24 @@ function SoundControls() {
   const volume = useSyncExternalStore(subscribeSound, soundVolume, () => null);
   if (on === null || volume === null) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div role="radiogroup" aria-label="Sounds" className="flex w-fit">
-        {[
-          { value: true, label: "Sounds on" },
+    <>
+      <CycleSetting
+        name="Sounds"
+        options={[
+          { value: true, label: "On" },
           { value: false, label: "Off" },
-        ].map(({ value, label }) => (
-          <button
-            key={label}
-            type="button"
-            role="radio"
-            aria-checked={on === value}
-            // (Turning them on is heard: the sound it makes once it's on.)
-            data-sound="none"
-            onClick={() => {
-              unlockSound();
-              setSoundOn(value);
-              if (value) playSound("confirm");
-            }}
-            className={`${SEGMENT} ${on === value ? SEGMENT_ON : SEGMENT_OFF}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        ]}
+        value={on}
+        // (Turning them on is heard: the sound it makes once it's on.)
+        sound="none"
+        onChange={(value) => {
+          unlockSound();
+          setSoundOn(value);
+          if (value) playSound("confirm");
+        }}
+      />
       {on ? (
-        <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-ink-secondary">
+        <label className="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-wide text-ink-primary">
           Volume
           <input
             type="range"
@@ -94,6 +79,6 @@ function SoundControls() {
           />
         </label>
       ) : null}
-    </div>
+    </>
   );
 }

@@ -40,7 +40,7 @@ export function AccountSection() {
         <button
           type="button"
           onClick={() => setSigningIn(true)}
-          className="shrink-0 border border-[var(--map-tag)] bg-[var(--map-tag)] px-3 py-1.5 text-sm font-medium text-[var(--map-tag-ink)]"
+          className="shrink-0 bg-[var(--map-tag)] px-3 py-1.5 text-sm font-medium text-[var(--map-tag-ink)]"
         >
           Sign in
         </button>
@@ -67,7 +67,7 @@ function AccountRow({ email, picture }: { email: string; picture: string | null 
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-primary" title={email}>
         {email}
       </span>
-      <IconButton icon={<SignOutIcon />} label="Sign out" onClick={() => signOut()} />
+      <IconButton icon={<SignOutIcon />} label="Sign out" onClick={() => signOut()} variant="bare" />
     </div>
   );
 }
@@ -77,7 +77,7 @@ const PROVIDERS: { id: OAuthProvider; label: string; className: string; logo?: (
   ...(APPLE_SIGN_IN
     ? [{ id: "apple" as const, label: "Sign in with Apple", className: "flex items-center gap-2 bg-ink-primary px-4 py-2 text-sm font-semibold text-page", logo: AppleLogo }]
     : []),
-  { id: "google", label: "Sign in with Google", className: "border border-border bg-transparent px-4 py-2 text-sm font-medium text-ink-primary transition-colors hover:bg-border/20" },
+  { id: "google", label: "Sign in with Google", className: "bg-[var(--map-tag)] px-4 py-2 text-sm font-medium text-[var(--map-tag-ink)] transition-opacity hover:opacity-90" },
 ];
 
 function SignedOutView() {

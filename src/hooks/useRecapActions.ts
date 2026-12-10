@@ -9,7 +9,8 @@
 // else in the tree entirely.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getHomeView, getRecap, onLocalWrite, saveRecap, SavedRecap } from "@/lib/localStore";
+import { getRecap, onLocalWrite, saveRecap, SavedRecap } from "@/lib/localStore";
+import { getShownPalette } from "@/lib/theme";
 import { mergeKeep, sameJson } from "@/lib/merge-keep";
 import { useProAccess } from "@/lib/billing";
 import { onFlush } from "@/lib/pending-saves";
@@ -184,7 +185,7 @@ export function useRecapActions(args: RecapActionsArgs) {
       displayFontFamily: recapDisplayFont.style.fontFamily,
       include: args.model?.include,
       // Its look, as picked in Settings — the default, without Commish Pro.
-      theme: pro ? getHomeView().exportTheme : undefined,
+      theme: pro ? getShownPalette() : undefined,
     };
   }
 

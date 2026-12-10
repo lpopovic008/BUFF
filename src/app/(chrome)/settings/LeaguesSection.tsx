@@ -3,8 +3,8 @@
 import { useIsNativeApp } from "@/lib/native";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { IconButton } from "@/components/ui/IconButton";
-import { ChevronUpIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, TrashIcon, WalkieTalkieIcon, ExternalLinkIcon, PlusCircleIcon } from "@/components/ui/Icon";
-import { AppConfig, TrackedLeague, addSiteLeague, moveLeague, nameLeague, removeLeague, setMyTeam, toggleLeagueHidden } from "@/lib/localStore";
+import { ChevronUpIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, WalkieTalkieIcon, ExternalLinkIcon, PlusCircleIcon, PlusIcon } from "@/components/ui/Icon";
+import { AppConfig, TrackedLeague, addSiteLeague, moveLeague, nameLeague, setMyTeam, toggleLeagueHidden } from "@/lib/localStore";
 import { getCurrentSeason, getLeague, getLeagueRosters, getLeagueUsers } from "@/lib/sleeper";
 import { Site, SITE_LABEL, siteOf } from "@/lib/sites/ids";
 import { Popup } from "@/components/ui/Popup";
@@ -19,7 +19,7 @@ import { Select } from "@/components/ui/Dropdown";
 
 const FIELD = "w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary";
 const LINK_BUTTON =
-  "flex h-9 w-9 shrink-0 items-center justify-center border border-border text-ink-secondary transition-all duration-150 hover:bg-page hover:text-ink-primary active:scale-90";
+  "flex h-9 w-9 shrink-0 items-center justify-center text-ink-secondary transition-all duration-150 hover:bg-page hover:text-ink-primary active:scale-90";
 
 /** The site logins kept in this browser (see sites/logins), as they change. */
 function useLogins() {
@@ -42,13 +42,14 @@ const LINK_EXAMPLE: Partial<Record<Site, string>> = {
 /**
  * Every league you've added, from every site, in one list — each marked with its site (by name: their logos are
  * theirs), in your order. One that can't be read here yet is marked link only: it opens on its site, and isn't on the
- * rest of the app's pages. Under the list, each site on one line — green where you're connected to it (Sleeper by your
- * username, ESPN and Yahoo by their logins, MyFantasyLeague and Fleaflicker once you've a league there) — each opening
- * a small window to connect to it and add your leagues there.
+ * rest of the app's pages. Under the list, the sites you're connected to (Sleeper by your username, ESPN and Yahoo by
+ * their logins, MyFantasyLeague and Fleaflicker once you've a league there), in green, and at the line's end a + for the
+ * others — each opening a small window to connect to it and add your leagues there.
  */
 export function LeaguesSection({ config, onChange }: { config: AppConfig; onChange: () => void }) {
   const logins = JSON.parse(useLogins()) as ReturnType<typeof getLogins>;
   const [open, setOpen] = useState<Site | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const has = (site: Site) => config.leagues.some((l) => siteOf(l.leagueId) === site);
   const connected: Record<Site, boolean> = {
     sleeper: Boolean(config.sleeperUsername),
@@ -74,19 +75,42 @@ export function LeaguesSection({ config, onChange }: { config: AppConfig; onChan
         <p className="text-sm text-ink-secondary">No leagues yet — pick the site yours are on.</p>
       )}
 
-      <div className="flex flex-nowrap items-center gap-x-4 overflow-x-auto border-t border-grid pt-3 [scrollbar-width:none]">
-        {SITES.map((site) => (
-          <button
-            key={site}
-            type="button"
-            onClick={() => setOpen(site)}
-            className={`shrink-0 text-sm font-bold transition-colors hover:underline ${connected[site] ? "text-status-good" : "text-ink-primary"}`}
-            title={connected[site] ? `Connected to ${SITE_LABEL[site]}` : `Add leagues from ${SITE_LABEL[site]}`}
-          >
-            {SITE_LABEL[site]}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-3 border-t border-grid pt-2">
+        <div className="flex min-w-0 flex-nowrap items-center gap-x-4 overflow-x-auto [scrollbar-width:none]">
+          {SITES.filter((site) => connected[site]).map((site) => (
+            <button
+              key={site}
+              type="button"
+              onClick={() => setOpen(site)}
+              className="shrink-0 text-sm font-bold text-status-good transition-colors hover:underline"
+              title={`Connected to ${SITE_LABEL[site]}`}
+            >
+              {SITE_LABEL[site]}
+            </button>
+          ))}
+        </div>
+        {SITES.some((site) => !connected[site]) ? (
+          <IconButton icon={<PlusIcon />} label="Add leagues from another site" variant="bare" onClick={() => setChoosing(true)} />
+        ) : null}
       </div>
+
+      <Popup title="Add leagues" open={choosing} onClose={() => setChoosing(false)}>
+        <div className="flex flex-col">
+          {SITES.filter((site) => !connected[site]).map((site) => (
+            <button
+              key={site}
+              type="button"
+              onClick={() => {
+                setChoosing(false);
+                setOpen(site);
+              }}
+              className="py-2 text-left text-sm font-bold text-ink-primary transition-colors hover:underline"
+            >
+              {SITE_LABEL[site]}
+            </button>
+          ))}
+        </div>
+      </Popup>
 
       {SITES.map((site) => (
         <Popup key={site} title={SITE_LABEL[site]} open={open === site} onClose={() => setOpen(null)}>
@@ -175,7 +199,7 @@ function YahooSignIn({ signedIn }: { signedIn: boolean }) {
       ) : (
         <button
           type="button"
-          className="border border-[var(--map-tag)] bg-[var(--map-tag)] px-3 py-1.5 font-medium text-[var(--map-tag-ink)]"
+          className="bg-[var(--map-tag)] px-3 py-1.5 font-medium text-[var(--map-tag-ink)]"
           onClick={async () => {
             const id = await yahooClientId();
             if (!id) {
@@ -215,7 +239,7 @@ function EspnLogin({ saved }: { saved: boolean }) {
       <input value={s2} onChange={(e) => setS2(e.target.value)} placeholder="espn_s2" aria-label="espn_s2" className={FIELD} />
       <input value={swid} onChange={(e) => setSwid(e.target.value)} placeholder="SWID" aria-label="SWID" className={FIELD} />
       <div className="flex gap-3">
-        <button type="submit" className="border border-border px-3 py-1.5 font-bold text-ink-primary hover:bg-page">
+        <button type="submit" className="bg-[var(--map-tag)] px-3 py-1.5 font-medium text-[var(--map-tag-ink)] hover:opacity-90">
           Save
         </button>
         {saved ? (
@@ -269,13 +293,12 @@ function LeagueRow({ league, first, last, onChange }: { league: TrackedLeague; f
       <div className="flex flex-nowrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex shrink-0 flex-col">
-            <IconButton icon={<ChevronUpIcon className="h-4 w-4" />} label={`Move ${name} up`} onClick={act(() => moveLeague(league.leagueId, "up"))} disabled={first} size="sm" />
-            <IconButton icon={<ChevronDownIcon className="h-4 w-4" />} label={`Move ${name} down`} onClick={act(() => moveLeague(league.leagueId, "down"))} disabled={last} size="sm" />
+            <IconButton icon={<ChevronUpIcon className="h-4 w-4" />} label={`Move ${name} up`} onClick={act(() => moveLeague(league.leagueId, "up"))} disabled={first} size="sm" variant="bare" />
+            <IconButton icon={<ChevronDownIcon className="h-4 w-4" />} label={`Move ${name} down`} onClick={act(() => moveLeague(league.leagueId, "down"))} disabled={last} size="sm" variant="bare" />
           </div>
           <div className={`flex min-w-0 items-center gap-1.5 font-medium transition-opacity ${league.hidden ? "text-ink-muted opacity-50" : "text-ink-primary"}`}>
             <span className="shrink-0 text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">{SITE_LABEL[site]}</span>
             <span className="truncate">{name}</span>
-            {league.isCommish ? <WalkieTalkieIcon className="h-[1.3em] w-[1.3em] shrink-0 text-status-good" role="img" aria-label="Commissioner" /> : null}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -284,10 +307,20 @@ function LeagueRow({ league, first, last, onChange }: { league: TrackedLeague; f
               <ExternalLinkIcon />
             </a>
           ) : null}
+          {/* The commissioner's mark in a place of its own just before the eye, kept for every league so the marks line up. */}
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+            {league.isCommish ? <WalkieTalkieIcon className="h-5 w-5 text-status-good" role="img" aria-label="Commissioner" /> : null}
+          </span>
           {readable ? (
-            <IconButton icon={league.hidden ? <EyeOffIcon /> : <EyeIcon />} label={league.hidden ? "Show in the app" : "Hide from the app"} onClick={act(() => toggleLeagueHidden(league.leagueId))} />
-          ) : null}
-          <IconButton icon={<TrashIcon />} label="Remove league" onClick={act(() => removeLeague(league.leagueId))} variant="danger" />
+            <IconButton
+              icon={league.hidden ? <EyeOffIcon /> : <EyeIcon />}
+              label={league.hidden ? "Show in the app" : "Hide from the app"}
+              onClick={act(() => toggleLeagueHidden(league.leagueId))}
+              variant="bare"
+            />
+          ) : (
+            <span className="h-9 w-9 shrink-0" />
+          )}
         </div>
       </div>
       {site !== "sleeper" ? (
@@ -322,7 +355,7 @@ function TeamPicker({ league, onChange }: { league: TrackedLeague; onChange: () 
   }, [league.leagueId, league.myTeam]);
 
   if (teams === null) return <span>Reading the league…</span>;
-  if (teams.length === 0) return <span>Couldn&rsquo;t read this league{siteOf(league.leagueId) === "espn" ? " — if it's private, add your ESPN login (ESPN, below)" : ""}.</span>;
+  if (teams.length === 0) return <span>Couldn&rsquo;t read this league{siteOf(league.leagueId) === "espn" ? " — if it's private, add your ESPN login (+, below)" : ""}.</span>;
   const value = league.myTeam ?? teams.find((t) => t.mine)?.id ?? "";
   return (
     <label className="flex min-w-0 items-center gap-2">
@@ -335,7 +368,7 @@ function TeamPicker({ league, onChange }: { league: TrackedLeague; onChange: () 
           onChange();
         }}
         options={[{ value: "", label: "Pick yours…" }, ...teams.map((t) => ({ value: t.id, label: t.name }))]}
-        className="min-w-0 truncate border border-border bg-transparent px-2 py-1 text-xs font-bold text-ink-primary outline-none focus:border-ink-primary"
+        className="min-w-0 truncate bg-transparent px-2 py-1 text-xs font-bold text-ink-primary outline-none focus:border-ink-primary"
       />
     </label>
   );

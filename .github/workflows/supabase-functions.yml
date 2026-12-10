@@ -27,6 +27,7 @@ jobs:
           # Called with the app's publishable key, or by the schedule with its own secret: no user's token to verify.
           supabase functions deploy league-sites --project-ref "$PROJECT" --no-verify-jwt --yes
           supabase functions deploy notify --project-ref "$PROJECT" --no-verify-jwt --yes
+          supabase functions deploy contact --project-ref "$PROJECT" --no-verify-jwt --yes
           # Called by Stripe and PayPal, which send no user's token: each event's checked as theirs in it instead.
           supabase functions deploy billing-webhook --project-ref "$PROJECT" --no-verify-jwt --yes
           # Called by a signed-in user, with their token.

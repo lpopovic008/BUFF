@@ -3,6 +3,7 @@ import { Inconsolata } from "next/font/google";
 import { AutoSync } from "@/components/AutoSync";
 import { AutoSupabaseSync } from "@/components/AutoSupabaseSync";
 import { NativeBridge } from "@/components/NativeBridge";
+import { ThemeGate } from "@/components/ThemeGate";
 import { STORAGE_MIGRATION_SCRIPT } from "@/lib/storage-migration";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AutoSync />
         <AutoSupabaseSync />
         <NativeBridge />
+        <ThemeGate />
         {children}
       </body>
     </html>

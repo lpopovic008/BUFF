@@ -15,7 +15,7 @@ import { openExternal, useIsNativeApp } from "@/lib/native";
 import { SITE_URL } from "@/lib/site";
 import { playSound } from "@/lib/sound";
 
-const BUTTON = "border border-ink-primary px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-ink-primary transition-colors hover:bg-[var(--map-tag)] hover:text-[var(--map-tag-ink)] disabled:opacity-40";
+const BUTTON = "bg-[var(--map-tag)] px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[var(--map-tag-ink)] transition-opacity hover:opacity-90 disabled:opacity-40";
 const QUIET = "text-xs font-bold uppercase tracking-wide text-ink-muted underline decoration-dotted hover:text-ink-primary disabled:opacity-40";
 
 /** What Pro unlocks, as the section lists it. */

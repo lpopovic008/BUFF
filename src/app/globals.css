@@ -138,6 +138,90 @@
   --kickoff-6: #ffa726;
 }
 
+/* The app's other looks (see PALETTES in lib/theme.ts — the export's themes, the whole app in their colors): set on
+   <html> as data-palette, over the dark palette above for the dark ones (data-theme's set to match) and the light one
+   for Paper. Only what makes the look its own — the page, its ink and lines, the map, the plate that lights things. */
+:root[data-palette="neon"] {
+  --page: #0e0c09;
+  --surface: #1a1713;
+  --surface-raised: #221e19;
+  --ink-primary: #ffffff;
+  --ink-secondary: #c9c7bc;
+  --ink-muted: #87857c;
+  --grid-hairline: #2b2620;
+  --baseline: #3b352c;
+  --map-land: #3a332a;
+  --map-land-quiet: #2a251e;
+  --map-wall: #1f1b16;
+  --map-tag: #22d3ee;
+  --map-tag-ink: #04161a;
+  --on-tag-accent: #9d174d;
+}
+:root[data-palette="gridiron"] {
+  --page: #0a1d10;
+  --surface: #10291a;
+  --surface-raised: #153222;
+  --ink-primary: #ffffff;
+  --ink-secondary: #d4e6d6;
+  --ink-muted: #8fb397;
+  --grid-hairline: #1d3a27;
+  --baseline: #2a4d35;
+  --map-land: #24502f;
+  --map-land-quiet: #1a3d24;
+  --map-wall: #0f2717;
+  --map-tag: #ffd21f;
+  --map-tag-ink: #132a05;
+}
+:root[data-palette="midnight"] {
+  --page: #080d1c;
+  --surface: #0f1730;
+  --surface-raised: #141e3c;
+  --ink-primary: #ffffff;
+  --ink-secondary: #c3cde6;
+  --ink-muted: #7f8bab;
+  --grid-hairline: #1a2547;
+  --baseline: #27335a;
+  --map-land: #2a3760;
+  --map-land-quiet: #1e2a4d;
+  --map-wall: #121a33;
+  --map-tag: #f5c542;
+  --map-tag-ink: #1a1405;
+}
+:root[data-palette="sunset"] {
+  --page: #150918;
+  --surface: #211027;
+  --surface-raised: #2a1531;
+  --ink-primary: #ffffff;
+  --ink-secondary: #e7cfe0;
+  --ink-muted: #a2869a;
+  --grid-hairline: #2f1835;
+  --baseline: #42244a;
+  --map-land: #46264e;
+  --map-land-quiet: #351c3c;
+  --map-wall: #24112a;
+  --map-tag: #ff6a3d;
+  --map-tag-ink: #1f0802;
+}
+:root[data-palette="paper"] {
+  --page: #f7f3e8;
+  --surface: #f1ecdf;
+  --surface-raised: #fbf8f0;
+  --ink-primary: #141414;
+  --ink-secondary: #3d3d3d;
+  --ink-muted: #777064;
+  --grid-hairline: #e0d9c6;
+  --baseline: #c9c0a8;
+  --border: rgba(20, 20, 20, 0.12);
+  --map-land: #e2dac5;
+  --map-land-quiet: #ece5d3;
+  --map-wall: #b3a88c;
+  --map-edge: #141414;
+  --map-tag: #1d3f8f;
+  --map-tag-ink: #f7f3e8;
+  --accent: #c8102e;
+  --on-tag-accent: #ff8a9a;
+}
+
 /* "md" — the full layout, a header across the top instead of a tab bar along the bottom — from 744px: every iPad
    (the mini, the narrowest, is 744 across held upright) as well as every computer. Only a phone has the phone's.
    (See also TABLET_UP in src/lib/layout.ts, the same width for script.) */
