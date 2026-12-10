@@ -1,6 +1,5 @@
 "use client";
 
-import { quietError } from "@/lib/quiet-error";
 import { useEffect, useState } from "react";
 import { consumeRedirectSignIn, JUST_SIGNED_IN_SCOPE_KEY } from "@/lib/google-auth";
 
@@ -23,7 +22,7 @@ export default function AuthCallbackPage() {
         return;
       }
       if (!result.ok) {
-        setError(quietError(result.error, "Google sign-in didn’t finish. Go back and try again from Settings."));
+        setError(`Google sign-in didn't complete: ${result.error}`);
         return;
       }
       try {

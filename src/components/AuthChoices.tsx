@@ -129,7 +129,7 @@ export function SignInChoices({ returnPath = "/" }: { returnPath?: string }) {
           </>
         )}
       </button>
-      {error ? <p className="text-center text-xs font-bold text-ink-secondary">{error}</p> : null}
+      {error ? <p className="text-center text-xs font-bold text-status-critical">{error}</p> : null}
       {checkEmail ? <p className="text-center text-xs font-bold text-status-good">Check your email to confirm, then sign in.</p> : null}
     </div>
   );

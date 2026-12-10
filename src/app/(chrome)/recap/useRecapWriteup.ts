@@ -1,6 +1,5 @@
 "use client";
 
-import { LEAGUE_UNREACHABLE } from "@/lib/quiet-error";
 import { useEffect, useMemo, useState } from "react";
 import { computeWeekRecap, MatchupGame, StandingsRow, WeekRecapData } from "@/lib/league-data";
 import {
@@ -400,7 +399,7 @@ export function useRecapWriteup(leagueId: string | null, week: number | null) {
         setSavedAt(saved ? saved.savedAt : null);
         setLoadedFor(`${leagueId}:${week}`);
       } catch {
-        if (!cancelled) setError(LEAGUE_UNREACHABLE);
+        if (!cancelled) setError("Couldn't reach Sleeper's API. Check your connection and try again.");
       }
     })();
     return () => {

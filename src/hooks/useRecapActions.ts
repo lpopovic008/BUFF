@@ -8,7 +8,6 @@
 // RecapEditor itself; pulled out once the buttons needed to render somewhere
 // else in the tree entirely.
 
-import { quietError } from "@/lib/quiet-error";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getHomeView, getRecap, onLocalWrite, saveRecap, SavedRecap } from "@/lib/localStore";
 import { mergeKeep, sameJson } from "@/lib/merge-keep";
@@ -215,7 +214,7 @@ export function useRecapActions(args: RecapActionsArgs) {
       setTimeout(() => setGraphicStatus("idle"), 2000);
     } catch (err) {
       setGraphicStatus("error");
-      setGraphicError(quietError(err, "Couldn’t copy the graphic just now. Try again in a moment."));
+      setGraphicError(err instanceof Error ? err.message : "Couldn't copy the graphic.");
     }
   }
 
@@ -249,7 +248,7 @@ export function useRecapActions(args: RecapActionsArgs) {
       }
     } catch (err) {
       setSplitStatus("error");
-      setSplitError(quietError(err, "Couldn’t make the graphics just now. Try again in a moment."));
+      setSplitError(err instanceof Error ? err.message : "Couldn't render the split graphic.");
     }
   }
 
@@ -262,7 +261,7 @@ export function useRecapActions(args: RecapActionsArgs) {
       setPartCopied((prev) => prev.map((v, i) => (i === index ? true : v)));
     } catch (err) {
       setSplitStatus("error");
-      setSplitError(quietError(err, "Couldn’t copy that part just now. Try again in a moment."));
+      setSplitError(err instanceof Error ? err.message : "Couldn't copy that part.");
     }
   }
 
@@ -360,7 +359,7 @@ export function useRecapActions(args: RecapActionsArgs) {
       setTimeout(() => setDocStatus("idle"), 2500);
     } catch (err) {
       setDocStatus("error");
-      setDocError(quietError(err, "Couldn’t save it to Google Docs just now. Try again in a moment."));
+      setDocError(err instanceof Error ? err.message : "Something went wrong.");
     }
   }
 

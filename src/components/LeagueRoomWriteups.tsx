@@ -104,9 +104,9 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
   const toDoc = !!money?.profile.writeupDocId && !!googleClientId && !native;
   const exportError =
     actions.graphicStatus === "error" && actions.graphicError
-      ? actions.graphicError
+      ? `Copy graphic failed: ${actions.graphicError}`
       : actions.docStatus === "error" && actions.docError
-        ? actions.docError
+        ? `Google Doc save failed: ${actions.docError}`
         : null;
   const [list, setList] = useState<HTMLDivElement | null>(null);
   // Scrolled as an iPhone scrolls (see useListScroll).
@@ -316,7 +316,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
               <CloseButton onClose={onClose} label="Close the write-ups" />
             </span>
           </div>
-          {exportError ? <p className="shrink-0 pb-1 text-[0.625rem] text-ink-secondary">{exportError}</p> : null}
+          {exportError ? <p className="shrink-0 pb-1 text-[0.625rem] text-status-critical">{exportError}</p> : null}
           {/* A live use of the graphic's display font, so it's loaded before the graphic's drawn with it (see
               recap-graphic.ts). */}
           <span aria-hidden className={`${recapDisplayFont.className} absolute h-0 w-0 overflow-hidden`}>
@@ -326,7 +326,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
             <div ref={setList} data-scroll-list className="h-full touch-none overflow-y-auto overscroll-none pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div>
                 {error ? (
-                  <p className="text-sm text-ink-secondary">{error}</p>
+                  <p className="text-sm text-status-critical">{error}</p>
                 ) : !ready ? (
                   <p className="text-sm text-ink-secondary">Loading the write-up…</p>
                 ) : (

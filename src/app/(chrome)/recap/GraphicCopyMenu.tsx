@@ -142,8 +142,8 @@ export function GraphicCopyMenu({
             ))}
           </>
         )}
-        {graphicStatus === "error" && graphicError ? <FloatingHeading className="normal-case text-ink-secondary">{graphicError}</FloatingHeading> : null}
-        {splitStatus === "error" && splitError ? <FloatingHeading className="normal-case text-ink-secondary">{splitError}</FloatingHeading> : null}
+        {graphicStatus === "error" && graphicError ? <FloatingHeading className="normal-case text-status-critical">{graphicError}</FloatingHeading> : null}
+        {splitStatus === "error" && splitError ? <FloatingHeading className="normal-case text-status-critical">{splitError}</FloatingHeading> : null}
       </FloatingList>
     </div>
   );

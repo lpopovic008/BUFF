@@ -1,6 +1,5 @@
 "use client";
 
-import { LEAGUE_UNREACHABLE } from "@/lib/quiet-error";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -68,7 +67,7 @@ function TeamContent() {
         if (cancelled) return;
         setPlayers(rankPlayersByValue(resolved, {}, snapshot, metric));
       } catch {
-        if (!cancelled) setError(LEAGUE_UNREACHABLE);
+        if (!cancelled) setError("Couldn't reach Sleeper's API. Check your connection and try again.");
       }
     })();
     return () => {
@@ -80,7 +79,7 @@ function TeamContent() {
     return <Card className="p-12 text-center text-sm text-ink-secondary">No team selected.</Card>;
   }
   if (error) {
-    return <Card className="p-12 text-center text-sm text-ink-secondary">{error}</Card>;
+    return <Card className="p-12 text-center text-sm text-status-critical">{error}</Card>;
   }
   if (!league || !roster || !players) {
     return <Card className="p-12 text-center text-sm text-ink-secondary">Loading team…</Card>;

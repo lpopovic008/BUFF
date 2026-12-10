@@ -1,6 +1,5 @@
 "use client";
 
-import { quietError } from "@/lib/quiet-error";
 import { useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { CheckIcon, UploadIcon } from "@/components/ui/Icon";
@@ -57,7 +56,7 @@ function SignedInView({ email, userId }: { email: string; userId: string }) {
       }
     } catch (err) {
       setStatus("error");
-      setError(quietError(err, "Couldn’t sync just now. Try again in a moment."));
+      setError(err instanceof Error ? err.message : "Sync failed.");
     }
   }
 
@@ -83,7 +82,7 @@ function SignedInView({ email, userId }: { email: string; userId: string }) {
           <span className="text-xs text-ink-muted">Synced {new Date(lastSyncedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>
         ) : null}
       </div>
-      {error ? <p className="text-xs text-ink-secondary">{error}</p> : null}
+      {error ? <p className="text-xs text-status-critical">{error}</p> : null}
       {status === "synced" && result ? <p className="text-xs text-status-good">{ACTION_MESSAGE[result]}</p> : null}
       <DeleteAccount />
     </div>
@@ -138,7 +137,7 @@ function DeleteAccount() {
           Cancel
         </button>
       </div>
-      {error ? <p className="text-xs text-ink-secondary">{error}</p> : null}
+      {error ? <p className="text-xs text-status-critical">{error}</p> : null}
     </div>
   );
 }
@@ -258,7 +257,7 @@ function SignedOutView() {
         {mode === "signUp" ? "Sign in" : "Create account"}
       </button>
 
-      {error ? <p className="text-xs text-ink-secondary">{error}</p> : null}
+      {error ? <p className="text-xs text-status-critical">{error}</p> : null}
       {signedUp ? (
         <p className="text-xs text-status-good">
           Check your email to confirm, then sign in.

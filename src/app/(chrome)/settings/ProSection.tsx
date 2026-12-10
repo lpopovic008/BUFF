@@ -1,6 +1,5 @@
 "use client";
 
-import { quietError } from "@/lib/quiet-error";
 import { useEffect, useRef, useState } from "react";
 import { PRO_PRICE, payMethods, subscriptionLine } from "@/lib/pro";
 import {
@@ -59,7 +58,7 @@ export function ProSection() {
       await job();
       await refreshSubscription();
     } catch (e) {
-      setError(quietError(e, "Couldn’t do that just now. Try again in a moment."));
+      setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
       setBusy(false);
     }
@@ -163,7 +162,7 @@ export function ProSection() {
           )}
         </div>
       )}
-      {error ? <p className="text-xs font-bold text-ink-secondary">{error}</p> : null}
+      {error ? <p className="text-xs font-bold text-status-critical">{error}</p> : null}
     </div>
   );
 }
@@ -260,14 +259,14 @@ function PayPalSubscribe({
               await activatePayPal(data.subscriptionID);
               onDone();
             } catch (e) {
-              onError(quietError(e, "Couldn’t finish the PayPal subscription. Nothing was charged."));
+              onError(e instanceof Error ? e.message : "Couldn't finish the PayPal subscription.");
             }
           },
           onError: () => onError("PayPal couldn't finish. Nothing was charged."),
         });
         void buttons.render(box.current);
       })
-      .catch((e) => onError(quietError(e, PAYPAL_BLOCKED)));
+      .catch((e) => onError(e instanceof Error ? e.message : PAYPAL_BLOCKED));
     return () => {
       live = false;
       buttons?.close?.();

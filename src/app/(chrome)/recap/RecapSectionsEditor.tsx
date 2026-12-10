@@ -1,6 +1,5 @@
 "use client";
 
-import { quietError } from "@/lib/quiet-error";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import "./recap-neon.css";
 import {
@@ -147,11 +146,11 @@ function DetailAi({ section, facts, leagueName, week, value, onChange }: DetailA
       onChange(value.trim() ? `${value.trimEnd()} ${text}` : text);
       setStatus("idle");
     } catch (e) {
-      setError(quietError(e, "Couldn’t write that just now. Try again in a moment."));
+      setError(e instanceof Error ? e.message : "Something went wrong.");
       setStatus("error");
     }
   };
-  const label = !leagueName || lines.length === 0 ? "AI details: once this week's results are in" : status === "error" && error ? error : "Write details with AI";
+  const label = !leagueName || lines.length === 0 ? "AI details: once this week's results are in" : status === "error" && error ? `AI details: ${error}` : "Write details with AI";
   return (
     <button
       type="button"
@@ -546,7 +545,7 @@ function AiRecapBody({
       onChange(text);
       setStatus("idle");
     } catch (e) {
-      setError(quietError(e, "Couldn’t write that just now. Try again in a moment."));
+      setError(e instanceof Error ? e.message : "Something went wrong.");
       setStatus("error");
     }
   }

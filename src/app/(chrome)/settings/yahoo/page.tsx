@@ -54,7 +54,7 @@ export default function YahooPage() {
       <PlateCard title="Your Yahoo leagues">
         {state === "working" ? <p className="text-sm text-ink-secondary">Signing in to Yahoo…</p> : null}
         {state === "failed" ? (
-          <p className="text-sm text-ink-secondary">
+          <p className="text-sm text-status-critical">
             Couldn&rsquo;t sign in to Yahoo. Try again from <Link href="/settings" className="underline">Settings</Link>.
           </p>
         ) : null}
