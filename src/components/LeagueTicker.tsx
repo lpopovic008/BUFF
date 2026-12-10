@@ -3,8 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { DashboardMatchupView } from "@/hooks/useDashboardMatchups";
-import { formatPoints, formatRecord } from "@/lib/format";
-import { MY_TEAM_NAME_CLASS, StreakBadge, TeamStanding } from "./DashboardMatchupCard";
+import { formatPoints } from "@/lib/format";
+import { MY_TEAM_NAME_CLASS, RecordText, StreakBadge, TeamStanding } from "./DashboardMatchupCard";
 
 export interface TickerLeague {
   leagueId: string;
@@ -248,7 +248,7 @@ function TeamLine({
         </span>
         {record && !bigRank ? (
           <span className={`shrink-0 ${small ? main : minor} tabular-nums ${winning ? "opacity-75" : "text-ink-muted"}`}>
-            ({formatRecord(record.wins, record.losses, record.ties)})
+            <RecordText wins={record.wins} losses={record.losses} ties={record.ties} parens />
           </span>
         ) : null}
         {bigRank ? null : <StreakBadge streak={streak} onTag={winning} sizeClass={small ? main : undefined} />}

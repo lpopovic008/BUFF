@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatRecord, rankTone } from "@/lib/format";
+import { rankTone } from "@/lib/format";
 import { PointsRanks, Streak, TeamStanding } from "@/lib/league-data";
 
 export type { TeamStanding };
@@ -96,7 +96,9 @@ export function TeamNameLabel({
     );
   const rankEl = rank != null ? <span className={`shrink-0 text-xs font-bold tabular-nums ${onTag ? STANDING_CLASS.tag : STANDING_CLASS.page}`}>{rank}</span> : null;
   const recordEl = record ? (
-    <span className={`shrink-0 text-xs tabular-nums ${mutedClass(onTag)}`}>({formatRecord(record.wins, record.losses, record.ties)})</span>
+    <span className={`shrink-0 text-xs tabular-nums ${mutedClass(onTag)}`}>
+      <RecordText wins={record.wins} losses={record.losses} ties={record.ties} parens />
+    </span>
   ) : null;
   const justify = align === "right" ? "justify-end" : "";
 
@@ -124,6 +126,25 @@ export function TeamNameLabel({
   );
 }
 
+/**
+ * A record ("8-5", "10-3", "6-6-1") set so its dash always falls at the same place: the wins right-aligned in room
+ * for two digits, the losses (and any ties) after it, left-aligned in room for two — in the text's own size, so a
+ * column of them lines up at any size. `parens` wraps it ("(8-5)"), the closing one right after the losses.
+ */
+export function RecordText({ wins, losses, ties, parens = false }: { wins: number; losses: number; ties: number; parens?: boolean }) {
+  return (
+    <span className="inline-flex whitespace-nowrap tabular-nums">
+      {parens ? "(" : null}
+      <span className="inline-block min-w-[2ch] text-right">{wins}</span>-
+      <span className={`inline-block text-left ${parens ? "" : "min-w-[2ch]"}`}>
+        {losses}
+        {ties > 0 ? `-${ties}` : null}
+      </span>
+      {parens ? ")" : null}
+    </span>
+  );
+}
+
 // Between a label and its number (PF 6): a hair tighter than a space
 // below desktop width, where a matchup header's score line has no room to spare
 // (on a tablet it shares the row with the matchups list).
@@ -142,6 +163,7 @@ export function PointsRankBadges({
   only,
   sizeClass = "text-[0.625rem] lg:text-[0.6875rem]",
   rankClass,
+  fixed = false,
 }: {
   pointsRanks?: PointsRanks;
   leagueSize: number;
@@ -151,7 +173,10 @@ export function PointsRankBadges({
   sizeClass?: string;
   /** Each rank in this color, in place of its tone. */
   rankClass?: string;
+  /** Each rank in room for two digits, so it's as wide whatever the ranks are (and what's beside it lines up). */
+  fixed?: boolean;
 }) {
+  const width = fixed ? "inline-block min-w-[2ch]" : "";
   if (!pointsRanks) return null;
   const toned = toneClass(onTag);
   const tones = rankClass ? { good: rankClass, bad: rankClass, mid: rankClass } : toned;
@@ -159,11 +184,11 @@ export function PointsRankBadges({
     <span className={`flex items-baseline gap-1 whitespace-nowrap font-normal lg:gap-2 ${sizeClass}`}>
       {only === "against" ? null : <span title="Points for — rank in the league (1st = most)">
         <span className={mutedClass(onTag)}>PF</span>
-        <span className={`${LABEL_GAP} font-bold tabular-nums ${tones[rankTone(pointsRanks.pointsFor, leagueSize)]}`}>{pointsRanks.pointsFor}</span>
+        <span className={`${LABEL_GAP} ${width} font-bold tabular-nums ${tones[rankTone(pointsRanks.pointsFor, leagueSize)]}`}>{pointsRanks.pointsFor}</span>
       </span>}
       {only === "for" ? null : <span title="Points against — rank in the league (1st = most scored against)">
         <span className={mutedClass(onTag)}>PA</span>
-        <span className={`${LABEL_GAP} font-bold tabular-nums ${tones[rankTone(pointsRanks.pointsAgainst, leagueSize, true)]}`}>
+        <span className={`${LABEL_GAP} ${width} font-bold tabular-nums ${tones[rankTone(pointsRanks.pointsAgainst, leagueSize, true)]}`}>
           {pointsRanks.pointsAgainst}
         </span>
       </span>}

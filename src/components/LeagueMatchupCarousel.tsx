@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ResolvedMatchupGame, ResolvedSlot } from "@/hooks/useLeagueMatchupCarousel";
-import { HeadToHeadBadge, PointsRankBadges, StreakBadge, TeamNameLabel } from "@/components/DashboardMatchupCard";
+import { HeadToHeadBadge, PointsRankBadges, RecordText, StreakBadge, TeamNameLabel } from "@/components/DashboardMatchupCard";
 import { AllTimeRecord, headToHeadAsItStands, headToHeadKey, useAllTimeHeadToHead } from "@/hooks/useAllTimeHeadToHead";
 import { PendingMatchups } from "@/hooks/useAsItStands";
 import { TeamStanding } from "@/lib/league-data";
@@ -11,7 +11,7 @@ import { MatchupRows } from "@/components/LeagueTicker";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { startMatchupDrag } from "@/lib/matchup-drag";
 import { nflLogoUrl } from "@/lib/nfl-logos";
-import { abbreviateFirstName, formatPoints, formatRecord } from "@/lib/format";
+import { abbreviateFirstName, formatPoints } from "@/lib/format";
 import { getHomeView, saveHomeView } from "@/lib/localStore";
 import { ResolvedPlayer } from "@/lib/players";
 import { LineupNumbers, PlayerCareer } from "@/components/PlayerCareer";
@@ -601,7 +601,9 @@ function OutlinedMatchupHeader({
     const standing = (
       <span className="flex items-center gap-1.5">
         {record ? (
-          <span className="whitespace-nowrap text-[0.9375rem] font-bold tabular-nums text-ink-primary sm:text-lg">{formatRecord(record.wins, record.losses, record.ties)}</span>
+          <span className="whitespace-nowrap text-[0.9375rem] font-bold tabular-nums text-ink-primary sm:text-lg">
+            <RecordText wins={record.wins} losses={record.losses} ties={record.ties} />
+          </span>
         ) : null}
         <StreakBadge streak={streak} large />
       </span>
@@ -677,7 +679,11 @@ function BriefMatchupHeader({
         <PointsRankBadges pointsRanks={pointsRanks} leagueSize={standings.size} sizeClass={BRIEF_TEXT} />
       </span>,
       <span key="standing" className="flex items-baseline gap-1">
-        {record ? <span className="whitespace-nowrap font-bold tabular-nums text-ink-primary">{formatRecord(record.wins, record.losses, record.ties)}</span> : null}
+        {record ? (
+          <span className="whitespace-nowrap font-bold tabular-nums text-ink-primary">
+            <RecordText wins={record.wins} losses={record.losses} ties={record.ties} />
+          </span>
+        ) : null}
         <StreakBadge streak={streak} sizeClass={BRIEF_TEXT} />
       </span>,
       <span key="projected" className="tabular-nums text-ink-primary opacity-70" title="Projected">
@@ -1237,13 +1243,16 @@ export function MatchupList({
                                 pointsRanks={standing?.pointsRanks}
                                 leagueSize={standings.size}
                                 sizeClass="text-[0.6875rem] leading-none"
+                                fixed
                               />
                             ))}
                           </span>
                           {/* Its record and streak, as big as by its name. */}
                           {standing?.record ? (
                             <span className="flex items-center gap-1.5 whitespace-nowrap text-[0.9375rem] leading-none">
-                              <span className="tabular-nums text-ink-muted">{formatRecord(standing.record.wins, standing.record.losses, standing.record.ties)}</span>
+                              <span className="tabular-nums text-ink-muted">
+                                <RecordText wins={standing.record.wins} losses={standing.record.losses} ties={standing.record.ties} />
+                              </span>
                               <StreakBadge streak={standing.streak} sizeClass="text-[0.9375rem]" />
                             </span>
                           ) : null}
