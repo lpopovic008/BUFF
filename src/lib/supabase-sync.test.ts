@@ -59,3 +59,13 @@ test("a device's first sync keeps the account's Values page filters, or this dev
   assert.deepEqual(mergeFirstSync({ config, valuesView: theirs }, { config, valuesView: mine }).valuesView, theirs);
   assert.deepEqual(mergeFirstSync({ config }, { config, valuesView: mine }).valuesView, mine);
 });
+
+test("a device's first sync keeps the account's logins for other sites, and adds the ones it had for sites the account hadn't", () => {
+  const remote = { config: { leagues: [] }, siteLogins: { espn: { s2: "account-s2", swid: "{A}" } } };
+  const local = {
+    config: { leagues: [] },
+    siteLogins: { espn: { s2: "device-s2", swid: "{D}" }, yahoo: { accessToken: "t", refreshToken: "r", expiresAt: 1 } },
+  };
+  const merged = mergeFirstSync(remote, local);
+  assert.deepEqual(merged.siteLogins, { espn: { s2: "account-s2", swid: "{A}" }, yahoo: { accessToken: "t", refreshToken: "r", expiresAt: 1 } });
+});

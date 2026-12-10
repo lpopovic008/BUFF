@@ -149,7 +149,7 @@ function EspnLogin({ saved }: { saved: boolean }) {
         }}
       >
         <p className="text-xs text-ink-muted">
-          From fantasy.espn.com&rsquo;s cookies, logged in there (your browser&rsquo;s developer tools → Cookies). Kept in this browser only, and sent only to ESPN.
+          From fantasy.espn.com&rsquo;s cookies, logged in there (your browser&rsquo;s developer tools → Cookies). Kept in this browser, and with your account when you&rsquo;re signed in; sent only to ESPN.
         </p>
         <input value={s2} onChange={(e) => setS2(e.target.value)} placeholder="espn_s2" aria-label="espn_s2" className={FIELD} />
         <input value={swid} onChange={(e) => setSwid(e.target.value)} placeholder="SWID" aria-label="SWID" className={FIELD} />

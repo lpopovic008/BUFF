@@ -23,14 +23,16 @@ export default function PrivacyPage() {
         <p>
           Your Sleeper username, the leagues you&rsquo;ve added, your settings, the write-ups you&rsquo;ve written, your
           picks and notes — kept in the app&rsquo;s own storage on your device. Logins for other fantasy sites (ESPN&rsquo;s
-          cookies, a Yahoo sign-in) are kept only on the device they were entered on, and never in your account.
+          cookies, a Yahoo sign-in) are kept there too — and, if you&rsquo;re signed in, in your account as well, so
+          your leagues on those sites work on every device you sign in on. Remove one in Settings and it&rsquo;s gone from
+          your account too. They&rsquo;re sent only to that site, never to anyone else.
         </p>
       </PlateCard>
 
       <PlateCard title="Your account (optional)">
         <p>
           Signing in — with email, Apple or Google — keeps your email address and a copy of what&rsquo;s on your device
-          (leagues, settings, write-ups) with your account, on Supabase, so it syncs between your devices. Only you can read
+          (leagues, settings, write-ups, other sites&rsquo; logins) with your account, on Supabase, so it syncs between your devices. Only you can read
           it. Delete your account in Settings → Account → Delete account, and it and everything kept with it are deleted
           for good.
         </p>

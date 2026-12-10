@@ -20,8 +20,11 @@
 // one device is ever lost to an older or emptier copy from another — and
 // anything typed but not yet saved is saved first (see pending-saves.ts).
 //
-// Settings go with the account: the leagues and Sleeper username (the config) and the look (theme). And a device's
-// first sync with an account adds what it had to the account's rather than losing it (see mergeFirstSync).
+// Settings go with the account: the leagues and Sleeper username (the config), the look (theme), and the logins that
+// read leagues on other sites (your ESPN cookies, your Yahoo sign-in — see sites/logins), so a device you sign in on
+// has every league working without logging in anywhere again, until you remove them. (A backup file never has those.)
+// And a device's first sync with an account adds what it had to the account's rather than losing it (see
+// mergeFirstSync).
 
 import {
   AppConfig,
@@ -37,21 +40,24 @@ import {
 } from "./localStore";
 import { sameJson } from "./merge-keep";
 import { flushPendingSaves } from "./pending-saves";
+import { getLogins, onLoginsChange, replaceLogins, SiteLogins } from "./sites/logins";
 import { supabase } from "./supabase";
 import { getThemePreference, setThemePreference, subscribeThemePreference, ThemePreference } from "./theme";
 
-/** What the account keeps: everything a backup has (see exportAllData), and the look. */
-type AccountData = Record<string, unknown> & { theme?: ThemePreference };
+/** What the account keeps: everything a backup has (see exportAllData), the look, and the other sites' logins. */
+type AccountData = Record<string, unknown> & { theme?: ThemePreference; siteLogins?: SiteLogins };
 
 function accountData(): AccountData {
-  return { ...JSON.parse(exportAllData()), theme: getThemePreference() };
+  return { ...JSON.parse(exportAllData()), theme: getThemePreference(), siteLogins: getLogins() };
 }
 
-/** The account's copy taken in here: what a backup has (but what's typed, merged apart), then the look. */
+/** The account's copy taken in here: what a backup has (but what's typed, merged apart), then the look and the logins. */
 function importAccountData(remote: AccountData): void {
-  const { theme, ...rest } = remote;
+  const { theme, siteLogins, ...rest } = remote;
   importAllData(JSON.stringify({ ...rest, recaps: undefined, bowlPicks: undefined }));
   if (theme) setThemePreference(theme);
+  // The account's logins, exactly (one removed on another device is gone here too) — once it keeps any at all.
+  if (siteLogins) replaceLogins(siteLogins);
 }
 
 /**
@@ -77,6 +83,8 @@ export function mergeFirstSync(remote: AccountData, local: AccountData): Account
     recapLayouts: both("recapLayouts"),
     playerMarks: both("playerMarks"),
     theme: remote.theme && remote.theme !== "system" ? remote.theme : local.theme,
+    // The account's logins, and any this device had for a site the account had none for.
+    siteLogins: { ...(local.siteLogins ?? {}), ...(remote.siteLogins ?? {}) },
   };
 }
 
@@ -191,9 +199,10 @@ export function startAutoSync(userId: string): () => void {
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(push, PUSH_DEBOUNCE_MS);
   };
-  // Any write, and the look, which is kept apart from the rest (see accountData).
+  // Any write, and the look and the logins, which are kept apart from the rest (see accountData).
   const stopWrites = onLocalWrite(changed);
   const stopTheme = subscribeThemePreference(changed);
+  const stopLogins = onLoginsChange(changed);
   // The page going away (closed, reloaded, sent to the background): anything not yet saved, saved, and anything not
   // yet pushed, pushed now rather than after the wait.
   const leaving = () => {
@@ -208,6 +217,7 @@ export function startAutoSync(userId: string): () => void {
   stopListening = () => {
     stopWrites();
     stopTheme();
+    stopLogins();
     window.removeEventListener("pagehide", leaving);
     document.removeEventListener("visibilitychange", hidden);
   };

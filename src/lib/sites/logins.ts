@@ -1,7 +1,8 @@
 // What it takes to read a private league on another site: ESPN's two login cookies (espn_s2 and SWID, copied out of
-// the browser logged in there), and a Yahoo sign-in (see sites/yahoo). Kept in this browser only — never in the
-// config that's synced to an account, nor in a backup file — and sent nowhere but the site's own servers, by way of
-// this app's own league-sites function (see sites/fetch).
+// the browser logged in there), and a Yahoo sign-in (see sites/yahoo). Kept in this browser, and — signed in to the
+// app — with your account too (see supabase-sync), so every device you sign in on has them without logging in to
+// ESPN or Yahoo again, until you remove them; never in a backup file. Sent nowhere but the site's own servers, by
+// way of this app's own league-sites function (see sites/fetch).
 
 const KEY = "commish:site-logins";
 
@@ -48,6 +49,18 @@ export function setLogin<K extends keyof SiteLogins>(site: K, login: SiteLogins[
     window.localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // (Storage off: the login lasts as long as nothing — the leagues behind it just aren't read.)
+  }
+  for (const listener of listeners) listener();
+}
+
+/** Every login at once — your account's copy taken in here (see supabase-sync): what it has, and nothing else. */
+export function replaceLogins(logins: SiteLogins): void {
+  if (typeof window === "undefined") return;
+  if (JSON.stringify(logins) === JSON.stringify(getLogins())) return;
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(logins));
+  } catch {
+    // (Storage off: nothing kept.)
   }
   for (const listener of listeners) listener();
 }

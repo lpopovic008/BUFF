@@ -45,8 +45,9 @@ Yahoo:
 2. Copy its **Client ID** and **Client Secret**.
 3. In the Supabase dashboard, **Edge Functions → Secrets**, add `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET` with them.
 
-Then **Settings → Leagues → Sign in to Yahoo** signs you in and adds your Yahoo leagues. Your Yahoo access is kept in
-that browser only.
+Then **Settings → Leagues → Sign in to Yahoo** signs you in and adds your Yahoo leagues. Your Yahoo sign-in is kept in
+that browser, and — signed in to the app — with your account, so every device you sign in on has it; until you
+remove it.
 
 Until both secrets are there, Yahoo leagues stay **link only** and the sign-in button says Yahoo isn't available yet.
 
@@ -66,9 +67,8 @@ floor, player cards and values — with these differences:
   the trade floor's pick columns are Sleeper's alone.
 - **Push notifications** (scoring, lineup, result and trade alerts) are Sleeper leagues' alone for now: they're sent
   by the app's server (supabase/functions/notify), which reads only Sleeper's leagues. A public ESPN league could be
-  added to it; a private ESPN league or a Yahoo one couldn't as things are, their logins being kept in your browser
-  only, never on a server.
-- **Private ESPN leagues** need your ESPN login cookies, in that browser only, as below.
+  added to it; a private ESPN league or a Yahoo one would need it to read their logins from your account.
+- **Private ESPN leagues** need your ESPN login cookies, as below.
 
 ## ESPN login cookies (private ESPN leagues)
 
@@ -80,5 +80,6 @@ logged in there:
    `https://fantasy.espn.com`.
 3. Copy the values of `espn_s2` and `SWID` into **Settings → Leagues → ESPN login**.
 
-They're kept in that browser only — never in your synced account or a backup file — and sent only to ESPN, by way of
-the function.
+They're kept in that browser, and — signed in to the app — with your account (synced as the leagues are, see
+supabase-sync.ts), so every device you sign in on can read the league; never in a backup file. Removing them in
+Settings removes them from the account too. They're sent only to ESPN, by way of the function.
