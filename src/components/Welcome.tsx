@@ -5,7 +5,6 @@ import { useSyncExternalStore } from "react";
 import { DiscoverForm } from "@/app/(chrome)/settings/DiscoverForm";
 import { SignInChoices } from "@/components/AuthChoices";
 import { Logo } from "@/components/NavBar";
-import { defaultSeason } from "@/lib/app-defaults";
 import { useSession } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
 
@@ -66,7 +65,7 @@ export function Welcome({ onReady }: { onReady: () => void }) {
       ) : (
         <div className="flex w-full flex-col gap-3">
           <p className="text-center text-sm text-ink-secondary">Your Sleeper username, to find your leagues.</p>
-          <DiscoverForm defaultUsername="" defaultSeason={defaultSeason()} onDiscovered={onReady} />
+          <DiscoverForm defaultUsername="" onDiscovered={onReady} />
           <p className="text-center text-xs text-ink-muted">
             On ESPN, Yahoo, MyFantasyLeague or Fleaflicker?{" "}
             <Link href="/settings" className="text-ink-secondary underline decoration-dotted hover:text-ink-primary">

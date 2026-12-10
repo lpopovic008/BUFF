@@ -2,33 +2,26 @@
 
 import { useState } from "react";
 import { discoverAndSaveLeagues, UserNotFoundError } from "@/lib/discover";
+import { getCurrentSeason } from "@/lib/sleeper";
 import { IconButton } from "@/components/ui/IconButton";
 import { SearchIcon } from "@/components/ui/Icon";
 
-export function DiscoverForm({
-  defaultUsername,
-  defaultSeason,
-  onDiscovered,
-}: {
-  defaultUsername: string;
-  defaultSeason: string;
-  onDiscovered: () => void;
-}) {
+/** Finds your Sleeper leagues by your username — this season's, always (see getCurrentSeason). */
+export function DiscoverForm({ defaultUsername, onDiscovered }: { defaultUsername: string; onDiscovered: () => void }) {
   const [username, setUsername] = useState(defaultUsername);
-  const [season, setSeason] = useState(defaultSeason);
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!username.trim() || !season.trim()) {
-      setError("Username and season are required.");
+    if (!username.trim()) {
+      setError("Username is required.");
       return;
     }
     setIsPending(true);
     setError(null);
     try {
-      await discoverAndSaveLeagues(username.trim(), season.trim());
+      await discoverAndSaveLeagues(username.trim(), await getCurrentSeason());
       onDiscovered();
     } catch (err) {
       setError(
@@ -49,16 +42,6 @@ export function DiscoverForm({
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           
-          required
-          className="w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
-        />
-      </label>
-      <label className="flex w-20 flex-col gap-1 sm:w-32">
-        <span className="text-sm font-medium text-ink-secondary">Season</span>
-        <input
-          value={season}
-          onChange={(e) => setSeason(e.target.value)}
-          placeholder="2026"
           required
           className="w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
         />

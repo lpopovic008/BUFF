@@ -7,7 +7,6 @@ import { DownloadIcon, UploadIcon } from "@/components/ui/Icon";
 import { useConfig } from "@/hooks/useConfig";
 import { updateCommishFlags, exportAllData, importAllData } from "@/lib/localStore";
 import { getLeagueUsers } from "@/lib/sleeper";
-import { defaultSeason } from "@/lib/app-defaults";
 import { LeaguesSection } from "./LeaguesSection";
 import { GoogleDocsSection } from "./GoogleDocsSection";
 import { AccountSection } from "./AccountSection";
@@ -80,7 +79,7 @@ export default function SettingsPage() {
 
   const leagues = (
     <Section title="Leagues">
-      <LeaguesSection config={config} defaultSeason={defaultSeason()} onChange={refresh} />
+      <LeaguesSection config={config} onChange={refresh} />
     </Section>
   );
   const rest = (

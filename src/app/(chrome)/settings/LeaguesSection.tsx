@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { ChevronUpIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, TrashIcon, WalkieTalkieIcon, ExternalLinkIcon, PlusCircleIcon } from "@/components/ui/Icon";
 import { AppConfig, TrackedLeague, addSiteLeague, moveLeague, nameLeague, removeLeague, setMyTeam, toggleLeagueHidden } from "@/lib/localStore";
-import { getLeague, getLeagueRosters, getLeagueUsers } from "@/lib/sleeper";
+import { getCurrentSeason, getLeague, getLeagueRosters, getLeagueUsers } from "@/lib/sleeper";
 import { SITE_LABEL, siteOf } from "@/lib/sites/ids";
 import { parseLeagueLink } from "@/lib/sites/urls";
 import { leagueReadable } from "@/lib/sites/readable";
@@ -34,7 +34,7 @@ function useLogins() {
  * found by your username; any other's added by pasting its link (or, Yahoo's, by signing in to Yahoo). One that can't
  * be read here yet is marked link only: it opens on its site, and isn't on the rest of the app's pages.
  */
-export function LeaguesSection({ config, defaultSeason, onChange }: { config: AppConfig; defaultSeason: string; onChange: () => void }) {
+export function LeaguesSection({ config, onChange }: { config: AppConfig; onChange: () => void }) {
   const logins = JSON.parse(useLogins()) as ReturnType<typeof getLogins>;
   const native = useIsNativeApp();
   const hasEspn = config.leagues.some((l) => siteOf(l.leagueId) === "espn");
@@ -44,12 +44,12 @@ export function LeaguesSection({ config, defaultSeason, onChange }: { config: Ap
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">Sleeper</h3>
-        <DiscoverForm defaultUsername={config.sleeperUsername ?? ""} defaultSeason={config.season || defaultSeason} onDiscovered={onChange} />
+        <DiscoverForm defaultUsername={config.sleeperUsername ?? ""} onDiscovered={onChange} />
       </div>
 
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">ESPN, Yahoo, MFL or Fleaflicker</h3>
-        <AddByLink season={config.season || defaultSeason} onAdded={onChange} />
+        <AddByLink onAdded={onChange} />
         {/* (Yahoo sends you back to the website once you've signed in: there, not in the app.) */}
         {relayConfigured && !native ? <YahooSignIn signedIn={Boolean(logins.yahoo)} /> : null}
         {hasEspn ? <EspnLogin saved={Boolean(logins.espn)} /> : null}
@@ -67,15 +67,16 @@ export function LeaguesSection({ config, defaultSeason, onChange }: { config: Ap
   );
 }
 
-function AddByLink({ season, onAdded }: { season: string; onAdded: () => void }) {
+/** Adds a league on another site by its link — this season's where the link doesn't say which (see getCurrentSeason). */
+function AddByLink({ onAdded }: { onAdded: () => void }) {
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
   return (
     <form
       className="flex flex-wrap items-end gap-3"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        const found = parseLeagueLink(link, season);
+        const found = parseLeagueLink(link, await getCurrentSeason());
         if (!found) {
           setError("That's not a league link on ESPN, Yahoo, MyFantasyLeague or Fleaflicker.");
           return;

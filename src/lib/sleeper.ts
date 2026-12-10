@@ -6,6 +6,7 @@
 // view doesn't refire the same request. A league on another site (ESPN, Yahoo, MyFantasyLeague, Fleaflicker) is
 // asked for here just the same, and answered by that site's adapter in Sleeper's shape (see sites/).
 
+import { defaultSeason } from "./app-defaults";
 import { siteAnswer } from "./sites";
 
 const BASE = "https://api.sleeper.app/v1";
@@ -290,6 +291,16 @@ export async function getNFLState(): Promise<SleeperNFLState | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The season leagues are in now, as Sleeper has it (its league season — the new year's from when leagues roll over to
+ * it, before the NFL's season starts) — else, without an answer from Sleeper, the year guessed from the date (see
+ * defaultSeason).
+ */
+export async function getCurrentSeason(): Promise<string> {
+  const state = await getNFLState();
+  return state?.league_season || state?.season || defaultSeason();
 }
 
 interface SleeperWeeklyEntry {
