@@ -597,7 +597,8 @@
 .recap-neon .rn-generate-error {
   font-size: 11px;
   font-weight: 600;
-  color: var(--neon-pink);
+  color: var(--neon-muted, inherit);
+  opacity: 0.75;
 }
 
 /* Preview matchup team picker — its button, its teams dropping down as every dropdown's do (see FloatingList) */
@@ -746,7 +747,8 @@
   opacity: 0.9;
 }
 .recap-neon.app-theme .rn-generate-error {
-  color: var(--status-critical);
+  color: var(--ink-secondary);
+  opacity: 1;
 }
 .recap-neon.app-theme .rn-team-select {
   border-radius: 0;

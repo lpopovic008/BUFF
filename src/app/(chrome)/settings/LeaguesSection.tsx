@@ -91,7 +91,7 @@ function AddByLink({ season, onAdded }: { season: string; onAdded: () => void })
         <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://fantasy.espn.com/football/league?leagueId=…" required className={FIELD} />
       </label>
       <IconButton icon={<PlusCircleIcon />} label="Add league" type="submit" variant="primary" data-sound="toggleOn" />
-      {error ? <p className="basis-full text-sm text-status-critical">{error}</p> : null}
+      {error ? <p className="basis-full text-sm text-ink-secondary">{error}</p> : null}
     </form>
   );
 }
@@ -117,7 +117,7 @@ function YahooSignIn({ signedIn }: { signedIn: boolean }) {
           onClick={async () => {
             const id = await yahooClientId();
             if (!id) {
-              setError("Yahoo sign-in isn't set up yet (see docs/league-sites.md).");
+              setError("Yahoo sign-in isn’t available just yet.");
               return;
             }
             window.location.href = yahooSignInUrl(id);
@@ -126,7 +126,7 @@ function YahooSignIn({ signedIn }: { signedIn: boolean }) {
           Sign in to Yahoo
         </button>
       )}
-      {error ? <p className="basis-full text-sm text-status-critical">{error}</p> : null}
+      {error ? <p className="basis-full text-sm text-ink-secondary">{error}</p> : null}
     </div>
   );
 }

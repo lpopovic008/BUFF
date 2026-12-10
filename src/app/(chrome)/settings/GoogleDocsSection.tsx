@@ -1,5 +1,6 @@
 "use client";
 
+import { quietError } from "@/lib/quiet-error";
 import { useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { CheckIcon, ExternalLinkIcon } from "@/components/ui/Icon";
@@ -45,7 +46,7 @@ export function GoogleDocsSection({ config, onChange }: { config: AppConfig; onC
       setStatus("connected");
     } catch (err) {
       setStatus("error");
-      setError(err instanceof Error ? err.message : "Sign-in was cancelled or failed.");
+      setError(quietError(err, "Google sign-in didn’t finish. Try again in a moment."));
     }
   }
 
@@ -77,7 +78,7 @@ export function GoogleDocsSection({ config, onChange }: { config: AppConfig; onC
         </div>
       </form>
 
-      {error ? <p className="text-xs text-status-critical">{error}</p> : null}
+      {error ? <p className="text-xs text-ink-secondary">{error}</p> : null}
 
       <a
         href="https://console.cloud.google.com/apis/credentials"

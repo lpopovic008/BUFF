@@ -70,7 +70,7 @@ export function DiscoverForm({
         disabled={isPending}
         variant="primary"
       />
-      {error ? <p className="basis-full text-sm text-status-critical">{error}</p> : null}
+      {error ? <p className="basis-full text-sm text-ink-secondary">{error}</p> : null}
     </form>
   );
 }

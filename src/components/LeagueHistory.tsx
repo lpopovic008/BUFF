@@ -1,5 +1,6 @@
 "use client";
 
+import { LEAGUE_UNREACHABLE } from "@/lib/quiet-error";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -452,7 +453,7 @@ export function LeagueHistory({
         if (!cancelled) setSeasons(result);
       })
       .catch(() => {
-        if (!cancelled) setError("Couldn't reach Sleeper's API. Check your connection and try again.");
+        if (!cancelled) setError(LEAGUE_UNREACHABLE);
       });
     return () => {
       cancelled = true;
@@ -463,7 +464,7 @@ export function LeagueHistory({
     return <Card className={`p-12 text-center text-sm text-ink-secondary ${plain}`}>No league selected.</Card>;
   }
   if (error) {
-    return <Card className={`p-12 text-center text-sm text-status-critical ${plain}`}>{error}</Card>;
+    return <Card className={`p-12 text-center text-sm text-ink-secondary ${plain}`}>{error}</Card>;
   }
   if (seasons === null) {
     return <Card className={`p-12 text-center text-sm text-ink-secondary ${plain}`}>Loading history…</Card>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { quietError } from "@/lib/quiet-error";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Dropdown";
@@ -547,7 +548,7 @@ function DescribePayouts({
     try {
       setReading(await readPayoutDescription(text.trim(), season));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t read that just now.");
+      setError(quietError(e, "Couldn’t read that just now. Try again in a moment."));
     } finally {
       setBusy(false);
     }
@@ -579,7 +580,7 @@ function DescribePayouts({
           mid-season prizes: say it however you would to the league.
         </span>
       </div>
-      {error ? <p className="text-sm text-status-critical">{error}</p> : null}
+      {error ? <p className="text-sm text-ink-secondary">{error}</p> : null}
 
       {reading && draft ? (
         <div className="flex flex-col gap-4 border border-border bg-page/40 p-3 sm:p-4">

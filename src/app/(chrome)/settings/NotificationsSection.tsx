@@ -56,7 +56,7 @@ export function NotificationsSection() {
         ))}
       </ul>
       <p className="text-xs text-ink-muted">For your Sleeper leagues, for now.</p>
-      {error ? <p className="text-xs text-status-critical">{error}</p> : null}
+      {error ? <p className="text-xs text-ink-secondary">{error}</p> : null}
     </div>
   );
 }

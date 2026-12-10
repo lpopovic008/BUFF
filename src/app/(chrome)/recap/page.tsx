@@ -63,7 +63,7 @@ function RecapContent() {
     return <LeaguePicker title="Write-ups" commishOnly href={(id) => `/recap?id=${id}`} />;
   }
   if (error) {
-    return <Card className="p-12 text-center text-sm text-status-critical">{error}</Card>;
+    return <Card className="p-12 text-center text-sm text-ink-secondary">{error}</Card>;
   }
   if (week === null || !header || (!isPreseason && !recapData)) {
     return <Card className="p-12 text-center text-sm text-ink-secondary">Loading recap…</Card>;
@@ -128,10 +128,10 @@ function RecapContent() {
               </a>
             ) : null}
             {actions.graphicStatus === "error" && actions.graphicError ? (
-              <span className="text-status-critical">Copy graphic failed: {actions.graphicError}</span>
+              <span className="text-ink-secondary">{actions.graphicError}</span>
             ) : null}
             {actions.docStatus === "error" && actions.docError ? (
-              <span className="text-status-critical">Google Doc save failed: {actions.docError}</span>
+              <span className="text-ink-secondary">{actions.docError}</span>
             ) : null}
           </div>
         </div>

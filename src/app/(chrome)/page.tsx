@@ -1,5 +1,6 @@
 "use client";
 
+import { LEAGUE_UNREACHABLE } from "@/lib/quiet-error";
 import { Welcome } from "@/components/Welcome";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Card } from "@/components/ui/Card";
@@ -132,7 +133,7 @@ export default function DashboardPage() {
         if (cancelled) return;
         setLeagues(summaries.filter((s): s is LoadedLeague => s !== null));
       } catch {
-        if (!cancelled) setError("Couldn't reach Sleeper's API. Check your connection and try again.");
+        if (!cancelled) setError(LEAGUE_UNREACHABLE);
       }
     })();
     return () => {
