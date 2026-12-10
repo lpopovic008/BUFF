@@ -6,7 +6,8 @@ import { IconButton } from "@/components/ui/IconButton";
 import { ChevronUpIcon, ChevronDownIcon, EyeIcon, EyeOffIcon, TrashIcon, WalkieTalkieIcon, ExternalLinkIcon, PlusCircleIcon } from "@/components/ui/Icon";
 import { AppConfig, TrackedLeague, addSiteLeague, moveLeague, nameLeague, removeLeague, setMyTeam, toggleLeagueHidden } from "@/lib/localStore";
 import { getCurrentSeason, getLeague, getLeagueRosters, getLeagueUsers } from "@/lib/sleeper";
-import { SITE_LABEL, siteOf } from "@/lib/sites/ids";
+import { Site, SITE_LABEL, siteOf } from "@/lib/sites/ids";
+import { Popup } from "@/components/ui/Popup";
 import { parseLeagueLink } from "@/lib/sites/urls";
 import { leagueReadable } from "@/lib/sites/readable";
 import { getLogins, onLoginsChange, setLogin } from "@/lib/sites/logins";
@@ -29,46 +30,106 @@ function useLogins() {
   );
 }
 
+/** The sites, in the order they're offered, and a league link of each, as its placeholder. */
+const SITES: Site[] = ["sleeper", "espn", "yahoo", "mfl", "fleaflicker"];
+const LINK_EXAMPLE: Partial<Record<Site, string>> = {
+  espn: "https://fantasy.espn.com/football/league?leagueId=…",
+  yahoo: "https://football.fantasysports.yahoo.com/f1/…",
+  mfl: "https://www43.myfantasyleague.com/2026/home/…",
+  fleaflicker: "https://www.fleaflicker.com/nfl/leagues/…",
+};
+
 /**
- * Every league you've added, from every site, in one list — each marked with its site, in your order. Sleeper's
- * found by your username; any other's added by pasting its link (or, Yahoo's, by signing in to Yahoo). One that can't
- * be read here yet is marked link only: it opens on its site, and isn't on the rest of the app's pages.
+ * Every league you've added, from every site, in one list — each marked with its site (by name: their logos are
+ * theirs), in your order. One that can't be read here yet is marked link only: it opens on its site, and isn't on the
+ * rest of the app's pages. Under the list, each site on one line — green where you're connected to it (Sleeper by your
+ * username, ESPN and Yahoo by their logins, MyFantasyLeague and Fleaflicker once you've a league there) — each opening
+ * a small window to connect to it and add your leagues there.
  */
 export function LeaguesSection({ config, onChange }: { config: AppConfig; onChange: () => void }) {
   const logins = JSON.parse(useLogins()) as ReturnType<typeof getLogins>;
-  const native = useIsNativeApp();
-  const hasEspn = config.leagues.some((l) => siteOf(l.leagueId) === "espn");
-  const hasYahoo = config.leagues.some((l) => siteOf(l.leagueId) === "yahoo");
+  const [open, setOpen] = useState<Site | null>(null);
+  const has = (site: Site) => config.leagues.some((l) => siteOf(l.leagueId) === site);
+  const connected: Record<Site, boolean> = {
+    sleeper: Boolean(config.sleeperUsername),
+    espn: Boolean(logins.espn),
+    yahoo: Boolean(logins.yahoo),
+    mfl: has("mfl"),
+    fleaflicker: has("fleaflicker"),
+  };
+  const added = () => {
+    onChange();
+    setOpen(null);
+  };
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">Sleeper</h3>
-        <DiscoverForm defaultUsername={config.sleeperUsername ?? ""} onDiscovered={onChange} />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">ESPN, Yahoo, MFL or Fleaflicker</h3>
-        <AddByLink onAdded={onChange} />
-        {/* (Yahoo sends you back to the website once you've signed in: there, not in the app.) */}
-        {relayConfigured && !native ? <YahooSignIn signedIn={Boolean(logins.yahoo)} /> : null}
-        {hasEspn ? <EspnLogin saved={Boolean(logins.espn)} /> : null}
-        {hasYahoo && !relayConfigured ? <p className="text-xs text-ink-muted">Yahoo leagues need the app&rsquo;s league-sites function set up (see docs/league-sites.md).</p> : null}
-      </div>
-
+    <div className="flex flex-col gap-3">
       {config.leagues.length > 0 ? (
-        <ul className="divide-y divide-grid border-t border-grid">
+        <ul className="divide-y divide-grid">
           {config.leagues.map((league, i) => (
             <LeagueRow key={league.leagueId} league={league} first={i === 0} last={i === config.leagues.length - 1} onChange={onChange} />
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <p className="text-sm text-ink-secondary">No leagues yet — pick the site yours are on.</p>
+      )}
+
+      <div className="flex flex-nowrap items-center gap-x-4 overflow-x-auto border-t border-grid pt-3 [scrollbar-width:none]">
+        {SITES.map((site) => (
+          <button
+            key={site}
+            type="button"
+            onClick={() => setOpen(site)}
+            className={`shrink-0 text-sm font-bold transition-colors hover:underline ${connected[site] ? "text-status-good" : "text-ink-primary"}`}
+            title={connected[site] ? `Connected to ${SITE_LABEL[site]}` : `Add leagues from ${SITE_LABEL[site]}`}
+          >
+            {SITE_LABEL[site]}
+          </button>
+        ))}
+      </div>
+
+      {SITES.map((site) => (
+        <Popup key={site} title={SITE_LABEL[site]} open={open === site} onClose={() => setOpen(null)}>
+          <SiteWindow site={site} config={config} signedIn={connected[site]} onAdded={added} />
+        </Popup>
+      ))}
     </div>
   );
 }
 
+/** What connecting to a site takes, and adding your leagues there. */
+function SiteWindow({ site, config, signedIn, onAdded }: { site: Site; config: AppConfig; signedIn: boolean; onAdded: () => void }) {
+  const native = useIsNativeApp();
+  if (site === "sleeper") {
+    return (
+      <>
+        <p className="text-xs text-ink-secondary">Your Sleeper username finds your leagues this season.</p>
+        <DiscoverForm defaultUsername={config.sleeperUsername ?? ""} onDiscovered={onAdded} />
+      </>
+    );
+  }
+  if (site === "yahoo") {
+    // (Yahoo sends you back to the website once you've signed in: there, not in the app.)
+    if (native) return <p className="text-sm text-ink-secondary">Sign in to Yahoo at commish.win in a browser; your Yahoo leagues are then here too.</p>;
+    if (!relayConfigured) return <p className="text-sm text-ink-secondary">Yahoo isn&rsquo;t available in this build.</p>;
+    return <YahooSignIn signedIn={signedIn} />;
+  }
+  return (
+    <>
+      <p className="text-xs text-ink-secondary">Paste a league&rsquo;s link to add it.</p>
+      <AddByLink placeholder={LINK_EXAMPLE[site] ?? ""} onAdded={onAdded} />
+      {site === "espn" ? (
+        <div className="flex flex-col gap-2 border-t border-grid pt-3">
+          <h4 className="text-xs font-bold uppercase tracking-wide text-ink-muted">Private league? Your ESPN login</h4>
+          <EspnLogin saved={signedIn} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** Adds a league on another site by its link — this season's where the link doesn't say which (see getCurrentSeason). */
-function AddByLink({ onAdded }: { onAdded: () => void }) {
+function AddByLink({ placeholder, onAdded }: { placeholder: string; onAdded: () => void }) {
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
   return (
@@ -89,7 +150,7 @@ function AddByLink({ onAdded }: { onAdded: () => void }) {
     >
       <label className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-sm font-medium text-ink-secondary">League link</span>
-        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://fantasy.espn.com/football/league?leagueId=…" required className={FIELD} />
+        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder={placeholder} required className={FIELD} />
       </label>
       <IconButton icon={<PlusCircleIcon />} label="Add league" type="submit" variant="primary" data-sound="toggleOn" />
       {error ? <p className="basis-full text-sm text-status-critical">{error}</p> : null}
@@ -100,21 +161,21 @@ function AddByLink({ onAdded }: { onAdded: () => void }) {
 function YahooSignIn({ signedIn }: { signedIn: boolean }) {
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="flex flex-wrap items-center gap-3 text-sm">
       {signedIn ? (
         <>
-          <span className="text-ink-secondary">Signed in to Yahoo</span>
+          <span className="text-status-good">Signed in to Yahoo</span>
           <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/settings/yahoo`} className="font-bold text-ink-primary underline">
             Add my Yahoo leagues
           </a>
           <button type="button" className="text-ink-muted underline" onClick={() => setLogin("yahoo", null)}>
-            Sign out
+            Sign out of Yahoo
           </button>
         </>
       ) : (
         <button
           type="button"
-          className="border border-border px-3 py-1.5 font-bold text-ink-primary transition-colors hover:bg-page"
+          className="border border-[var(--map-tag)] bg-[var(--map-tag)] px-3 py-1.5 font-medium text-[var(--map-tag-ink)]"
           onClick={async () => {
             const id = await yahooClientId();
             if (!id) {
@@ -136,43 +197,41 @@ function EspnLogin({ saved }: { saved: boolean }) {
   const [s2, setS2] = useState("");
   const [swid, setSwid] = useState("");
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-ink-secondary">ESPN login{saved ? " · saved" : " · for private leagues"}</summary>
-      <form
-        className="mt-2 flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!s2.trim() || !swid.trim()) return;
-          setLogin("espn", { s2: s2.trim(), swid: swid.trim() });
-          forgetKept();
-          setS2("");
-          setSwid("");
-        }}
-      >
-        <p className="text-xs text-ink-muted">
-          From fantasy.espn.com&rsquo;s cookies, logged in there (your browser&rsquo;s developer tools → Cookies). Kept in this browser, and with your account when you&rsquo;re signed in; sent only to ESPN.
-        </p>
-        <input value={s2} onChange={(e) => setS2(e.target.value)} placeholder="espn_s2" aria-label="espn_s2" className={FIELD} />
-        <input value={swid} onChange={(e) => setSwid(e.target.value)} placeholder="SWID" aria-label="SWID" className={FIELD} />
-        <div className="flex gap-3">
-          <button type="submit" className="border border-border px-3 py-1.5 font-bold text-ink-primary hover:bg-page">
-            Save
+    <form
+      className="flex flex-col gap-2 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!s2.trim() || !swid.trim()) return;
+        setLogin("espn", { s2: s2.trim(), swid: swid.trim() });
+        forgetKept();
+        setS2("");
+        setSwid("");
+      }}
+    >
+      <p className="text-xs text-ink-muted">
+        {saved ? <span className="text-status-good">Saved. </span> : null}
+        From fantasy.espn.com&rsquo;s cookies, logged in there (your browser&rsquo;s developer tools → Cookies). Kept in this browser, and with your account when you&rsquo;re signed in; sent only to ESPN.
+      </p>
+      <input value={s2} onChange={(e) => setS2(e.target.value)} placeholder="espn_s2" aria-label="espn_s2" className={FIELD} />
+      <input value={swid} onChange={(e) => setSwid(e.target.value)} placeholder="SWID" aria-label="SWID" className={FIELD} />
+      <div className="flex gap-3">
+        <button type="submit" className="border border-border px-3 py-1.5 font-bold text-ink-primary hover:bg-page">
+          Save
+        </button>
+        {saved ? (
+          <button
+            type="button"
+            className="text-ink-muted underline"
+            onClick={() => {
+              setLogin("espn", null);
+              forgetKept();
+            }}
+          >
+            Remove
           </button>
-          {saved ? (
-            <button
-              type="button"
-              className="text-ink-muted underline"
-              onClick={() => {
-                setLogin("espn", null);
-                forgetKept();
-              }}
-            >
-              Remove
-            </button>
-          ) : null}
-        </div>
-      </form>
-    </details>
+        ) : null}
+      </div>
+    </form>
   );
 }
 
@@ -263,7 +322,7 @@ function TeamPicker({ league, onChange }: { league: TrackedLeague; onChange: () 
   }, [league.leagueId, league.myTeam]);
 
   if (teams === null) return <span>Reading the league…</span>;
-  if (teams.length === 0) return <span>Couldn&rsquo;t read this league{siteOf(league.leagueId) === "espn" ? " — if it's private, add your ESPN login above" : ""}.</span>;
+  if (teams.length === 0) return <span>Couldn&rsquo;t read this league{siteOf(league.leagueId) === "espn" ? " — if it's private, add your ESPN login (ESPN, below)" : ""}.</span>;
   const value = league.myTeam ?? teams.find((t) => t.mine)?.id ?? "";
   return (
     <label className="flex min-w-0 items-center gap-2">

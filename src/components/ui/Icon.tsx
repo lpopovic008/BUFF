@@ -365,6 +365,17 @@ export function PickFigure({ className }: { className?: string }) {
   );
 }
 
+/** A door with an arrow leaving through it — signing out. */
+export function SignOutIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M8 3.5H4.5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1H8" />
+      <path d="M12.5 6.5 16 10l-3.5 3.5" />
+      <path d="M16 10H7.5" />
+    </svg>
+  );
+}
+
 export function UserIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

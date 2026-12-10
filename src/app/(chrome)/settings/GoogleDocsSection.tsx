@@ -2,26 +2,57 @@
 
 import { useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
-import { CheckIcon, ExternalLinkIcon } from "@/components/ui/Icon";
+import { CheckIcon } from "@/components/ui/Icon";
+import { Popup } from "@/components/ui/Popup";
 import { AppConfig, getConfig, saveConfig } from "@/lib/localStore";
 import { getGoogleAccessToken } from "@/lib/google-auth";
 import { DOCS_SCOPE } from "@/lib/google-docs";
 import { resolveGoogleClientId } from "@/lib/google-config";
 
+/** Google's pages each step of setting it up is done on. */
+const CONSOLE = {
+  project: "https://console.cloud.google.com/projectcreate",
+  api: "https://console.cloud.google.com/apis/library/docs.googleapis.com",
+  consent: "https://console.cloud.google.com/auth/overview",
+  client: "https://console.cloud.google.com/auth/clients/create",
+};
+
 /**
- * Lets the recap editor's "Save to Doc" button work without anyone touching
- * the repo's GitHub Actions variables: paste a Google OAuth Client ID here,
- * saved to this browser's config, then "Connect" runs the same sign-in flow
- * Save to Doc uses — Google's own account picker/consent popup — to confirm
- * it's wired up correctly before leaving Settings.
+ * Saving a write-up to Google Docs: one line in Settings — whether it's set up, and the way to set it up — with the
+ * Client ID itself never shown there. Its window has the steps to get one from Google, each with its link, then the
+ * place to paste it, and "Connect" to try Google's sign-in with it (the same as "Save to Doc" uses) before leaving.
+ * Kept in this browser's config, synced with your account.
  */
 export function GoogleDocsSection({ config, onChange }: { config: AppConfig; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  const saved = Boolean(config.googleClientId?.trim());
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-ink-secondary">
+          Save write-ups to Google Docs · <span className={saved ? "text-status-good" : "text-ink-muted"}>{saved ? "set up" : "not set up"}</span>
+        </span>
+        <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-sm font-bold text-ink-primary underline decoration-dotted">
+          {saved ? "Change" : "Set up"}
+        </button>
+      </div>
+      <Popup title="Google Docs" open={open} onClose={() => setOpen(false)}>
+        <GoogleDocsSetup config={config} onChange={onChange} />
+      </Popup>
+    </>
+  );
+}
+
+const STEP_LINK = "font-bold text-ink-primary underline decoration-dotted";
+
+function GoogleDocsSetup({ config, onChange }: { config: AppConfig; onChange: () => void }) {
   const [draftClientId, setDraftClientId] = useState(config.googleClientId ?? "");
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
 
   const savedClientId = config.googleClientId?.trim() || "";
   const isDirty = draftClientId.trim() !== savedClientId;
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://commish.win";
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -51,8 +82,36 @@ export function GoogleDocsSection({ config, onChange }: { config: AppConfig; onC
 
   return (
     <div className="flex flex-col gap-3">
-      <form onSubmit={handleSave} className="flex items-end gap-3">
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-xs text-ink-secondary">
+        <li>
+          <a href={CONSOLE.project} target="_blank" rel="noreferrer" className={STEP_LINK}>
+            Create a Google Cloud project
+          </a>{" "}
+          (any name).
+        </li>
+        <li>
+          <a href={CONSOLE.api} target="_blank" rel="noreferrer" className={STEP_LINK}>
+            Enable the Google Docs API
+          </a>
+          .
+        </li>
+        <li>
+          <a href={CONSOLE.consent} target="_blank" rel="noreferrer" className={STEP_LINK}>
+            Set up the consent screen
+          </a>
+          : External, then add your Google email as a test user.
+        </li>
+        <li>
+          <a href={CONSOLE.client} target="_blank" rel="noreferrer" className={STEP_LINK}>
+            Create an OAuth client
+          </a>
+          : Web application, with <span className="font-mono text-ink-primary">{origin}</span> under Authorized JavaScript origins.
+        </li>
+        <li>Copy its Client ID, paste it below, Save, then Connect.</li>
+      </ol>
+
+      <form onSubmit={handleSave} className="flex flex-col gap-2">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="text-sm font-medium text-ink-secondary">OAuth Client ID</span>
           <input
             value={draftClientId}
@@ -68,9 +127,7 @@ export function GoogleDocsSection({ config, onChange }: { config: AppConfig; onC
           <IconButton icon={<CheckIcon />} label="Save" type="submit" variant="primary" disabled={!isDirty} />
           <IconButton
             icon={<CheckIcon />}
-            label={
-              status === "connecting" ? "Connecting…" : status === "connected" ? "Connected" : "Connect"
-            }
+            label={status === "connecting" ? "Connecting…" : status === "connected" ? "Connected" : "Connect"}
             onClick={handleConnect}
             disabled={status === "connecting" || !draftClientId.trim()}
           />
@@ -78,16 +135,6 @@ export function GoogleDocsSection({ config, onChange }: { config: AppConfig; onC
       </form>
 
       {error ? <p className="text-xs text-status-critical">{error}</p> : null}
-
-      <a
-        href="https://console.cloud.google.com/apis/credentials"
-        target="_blank"
-        rel="noreferrer"
-        className="flex w-fit items-center gap-1 text-xs text-ink-muted underline decoration-dotted hover:text-ink-secondary"
-      >
-        <ExternalLinkIcon className="h-3 w-3" />
-        Get a Client ID
-      </a>
     </div>
   );
 }

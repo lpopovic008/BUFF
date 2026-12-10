@@ -1,11 +1,9 @@
 "use client";
 
 import { useIsNativeApp } from "@/lib/native";
-import { useEffect, useRef } from "react";
-import { IconButton } from "@/components/ui/IconButton";
-import { DownloadIcon, UploadIcon } from "@/components/ui/Icon";
+import { useEffect } from "react";
 import { useConfig } from "@/hooks/useConfig";
-import { updateCommishFlags, exportAllData, importAllData } from "@/lib/localStore";
+import { updateCommishFlags } from "@/lib/localStore";
 import { getLeagueUsers } from "@/lib/sleeper";
 import { LeaguesSection } from "./LeaguesSection";
 import { GoogleDocsSection } from "./GoogleDocsSection";
@@ -24,7 +22,6 @@ export default function SettingsPage() {
   const { config, loaded, refresh } = useConfig();
   const native = useIsNativeApp();
   const wide = useWideRoom();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Commissioner marks come straight from each league's site (Sleeper's is_owner, and the like elsewhere), re-checked
   // each time Settings opens so a league handed over to or from you stays right.
@@ -48,25 +45,6 @@ export default function SettingsPage() {
     };
   }, [loaded, userId, leagueIds, refresh]);
 
-  function handleExport() {
-    const blob = new Blob([exportAllData()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "commish-backup.json";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    importAllData(text);
-    refresh();
-    e.target.value = "";
-  }
-
   if (!loaded) {
     return (
       <WallRoom title="Settings">
@@ -77,24 +55,23 @@ export default function SettingsPage() {
     );
   }
 
-  // What every user has: the leagues, the account and its backup, and how the app looks, scores and alerts.
+  // What every user has: you, your leagues and where they're saved to, and how the app looks, scores and alerts.
   const everyone = (
     <>
+      <Section title="Account">
+        <AccountSection />
+      </Section>
+
       <Section title="Leagues">
         <LeaguesSection config={config} onChange={refresh} />
       </Section>
 
-      <Section title="Account">
-        <AccountSection />
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-grid pt-4">
-          <span className="text-sm font-medium text-ink-secondary">Backup</span>
-          <div className="flex gap-2">
-            <IconButton icon={<DownloadIcon />} label="Export backup" onClick={handleExport} />
-            <IconButton icon={<UploadIcon />} label="Import backup" onClick={() => fileInputRef.current?.click()} />
-            <input ref={fileInputRef} type="file" accept="application/json" onChange={handleImport} className="hidden" />
-          </div>
-        </div>
-      </Section>
+      {/* (Google's sign-in for Docs only works in a web browser, not in the app.) */}
+      {native ? null : (
+        <Section title="Google Docs">
+          <GoogleDocsSection config={config} onChange={refresh} />
+        </Section>
+      )}
 
       <Section title="Appearance">
         <AppearanceSection />
@@ -114,21 +91,10 @@ export default function SettingsPage() {
       <Section title="Red Zone">
         <RedZoneSection />
       </Section>
-
-      {/* (Google's sign-in for Docs only works in a web browser, not in the app.) */}
-      {native ? null : (
-        <Section title="Google Docs">
-          <GoogleDocsSection config={config} onChange={refresh} />
-        </Section>
-      )}
-
-      <Section title="Suggest an improvement">
-        <SupportSection />
-      </Section>
     </>
   );
   // Commish Pro's: the subscription itself (only once there's a way to pay for it set up — until then nothing's locked
-  // behind it), and the write-up's exported graphic, its looks past the default Pro's.
+  // behind it), and the write-up's exported graphic, its looks past the default Pro's; then, last, getting in touch.
   const premium = (
     <>
       {paymentsOn() ? (
@@ -141,6 +107,11 @@ export default function SettingsPage() {
 
       <Section title="Export">
         <ExportSection />
+      </Section>
+
+      {/* Anything for the app's developer — a bug, an idea, a comment — at the very bottom. */}
+      <Section title="Contact & feedback">
+        <SupportSection />
       </Section>
     </>
   );

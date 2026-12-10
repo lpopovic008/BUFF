@@ -2,30 +2,23 @@
 
 import { useState } from "react";
 import { IconButton } from "@/components/ui/IconButton";
-import { CheckIcon, UploadIcon } from "@/components/ui/Icon";
-import { useSession, signUpWithEmail, signInWithEmail, signInWithProvider, signOut, deleteAccount, OAuthProvider } from "@/lib/auth";
-import { reconcile, SyncAction } from "@/lib/supabase-sync";
-import { getSyncState } from "@/lib/localStore";
+import { SignOutIcon, UploadIcon, UserIcon } from "@/components/ui/Icon";
+import { Popup } from "@/components/ui/Popup";
+import { useSession, signUpWithEmail, signInWithEmail, signInWithProvider, signOut, OAuthProvider } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
 import { useIsNativeApp } from "@/lib/native";
 import { APPLE_SIGN_IN, AppleLogo } from "@/components/AuthChoices";
 
-const ACTION_MESSAGE: Record<SyncAction, string> = {
-  pull: "Pulled from your account.",
-  push: "Saved to your account.",
-  noop: "Up to date.",
-};
-
 /**
- * Signing in here syncs everything this browser has saved — tracked
- * leagues, settings, the recap archive, bowl picks — to a real account, so
- * signing in with the same account on another device picks up right where
- * this one left off. This is entirely optional: without an account, the app
- * keeps working exactly as it does today, per-browser, no data leaving this
- * device.
+ * Your account, on one row: you in a circle (as the trade calculator's teams are) — your Google picture, else your
+ * initial — your email beside it, and signing out at the row's right. Signed in, everything this device keeps (leagues,
+ * logins for other sites, settings, write-ups) is saved to the account as it changes and is on every device you sign in
+ * on (see supabase-sync); signed out, the empty circle and a way to sign in. Without an account the app keeps working
+ * as it does, on this device alone.
  */
 export function AccountSection() {
   const { session, loaded } = useSession();
+  const [signingIn, setSigningIn] = useState(false);
 
   if (!supabaseConfigured) {
     return <p className="text-sm text-ink-secondary">Accounts aren&rsquo;t configured for this build.</p>;
@@ -33,115 +26,51 @@ export function AccountSection() {
   if (!loaded) {
     return <p className="text-sm text-ink-secondary">Loading…</p>;
   }
-  return session ? <SignedInView email={session.user.email ?? ""} userId={session.user.id} /> : <SignedOutView />;
-}
-
-function SignedInView({ email, userId }: { email: string; userId: string }) {
-  const [status, setStatus] = useState<"idle" | "syncing" | "synced" | "error">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<SyncAction | null>(null);
-  const [lastSyncedAt, setLastSyncedAt] = useState<number>(() => getSyncState().lastSyncedAt);
-
-  async function handleSync() {
-    setStatus("syncing");
-    setError(null);
-    try {
-      const action = await reconcile(userId);
-      setResult(action);
-      setLastSyncedAt(getSyncState().lastSyncedAt);
-      setStatus("synced");
-      if (action === "pull") {
-        window.location.reload();
-        return;
-      }
-    } catch (err) {
-      setStatus("error");
-      setError(err instanceof Error ? err.message : "Sync failed.");
-    }
+  if (session) {
+    const meta = (session.user.user_metadata ?? {}) as { avatar_url?: string; picture?: string };
+    return <AccountRow email={session.user.email ?? ""} picture={meta.avatar_url ?? meta.picture ?? null} />;
   }
-
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium text-ink-primary">{email}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <IconButton
-          icon={status === "synced" ? <CheckIcon /> : <UploadIcon />}
-          label={status === "syncing" ? "Syncing…" : "Sync now"}
-          onClick={handleSync}
-          disabled={status === "syncing"}
-          variant="primary"
-        />
+    <>
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink-muted text-ink-muted" aria-hidden>
+          <UserIcon />
+        </span>
+        <span className="min-w-0 flex-1 text-sm text-ink-secondary">Sign in to keep your leagues and settings on every device.</span>
         <button
           type="button"
-          onClick={() => signOut()}
-          className="border border-border px-3 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-page hover:text-ink-primary"
+          onClick={() => setSigningIn(true)}
+          className="shrink-0 border border-[var(--map-tag)] bg-[var(--map-tag)] px-3 py-1.5 text-sm font-medium text-[var(--map-tag-ink)]"
         >
-          Sign out
+          Sign in
         </button>
-        {lastSyncedAt ? (
-          <span className="text-xs text-ink-muted">Synced {new Date(lastSyncedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>
-        ) : null}
       </div>
-      {error ? <p className="text-xs text-status-critical">{error}</p> : null}
-      {status === "synced" && result ? <p className="text-xs text-status-good">{ACTION_MESSAGE[result]}</p> : null}
-      <DeleteAccount />
-    </div>
+      <Popup title="Sign in" open={signingIn} onClose={() => setSigningIn(false)}>
+        <SignedOutView />
+      </Popup>
+    </>
   );
 }
 
-/**
- * Deleting your account, for good — it and everything synced to it — asked twice, the second time with the word
- * typed, so it's never done by a slip. What's kept on this device itself stays.
- */
-function DeleteAccount() {
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [state, setState] = useState<"idle" | "deleting" | "error">("idle");
-  const [error, setError] = useState<string | null>(null);
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="self-start text-xs font-medium text-status-critical underline decoration-dotted">
-        Delete account…
-      </button>
-    );
-  }
+function AccountRow({ email, picture }: { email: string; picture: string | null }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <div className="flex flex-col gap-2 border border-status-critical/50 p-3">
-      <p className="text-xs text-ink-secondary">
-        This deletes your account and everything synced to it, for good. What&rsquo;s saved on this device stays on it. Type <span className="font-bold text-ink-primary">DELETE</span> to confirm.
-      </p>
-      <input
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        aria-label="Type DELETE to confirm"
-        autoCapitalize="characters"
-        className="w-full min-w-0 border border-border bg-transparent px-3 py-2 text-sm text-ink-primary outline-none focus:border-ink-primary"
-      />
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={typed.trim() !== "DELETE" || state === "deleting"}
-          onClick={async () => {
-            setState("deleting");
-            const { error } = await deleteAccount();
-            if (error) {
-              setState("error");
-              setError(error);
-            }
-          }}
-          className="border border-status-critical px-3 py-2 text-sm font-bold text-status-critical transition-colors hover:bg-status-critical/10 disabled:opacity-40"
-        >
-          {state === "deleting" ? "Deleting…" : "Delete my account"}
-        </button>
-        <button type="button" onClick={() => setOpen(false)} className="text-xs text-ink-muted underline">
-          Cancel
-        </button>
-      </div>
-      {error ? <p className="text-xs text-status-critical">{error}</p> : null}
+    <div className="flex items-center gap-3">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-ink-primary" aria-hidden>
+        {picture && !failed ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a remote Google picture on a static export
+          <img src={picture} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+        ) : (
+          <span className="text-lg font-extrabold uppercase text-ink-primary">{email.charAt(0)}</span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-primary" title={email}>
+        {email}
+      </span>
+      <IconButton icon={<SignOutIcon />} label="Sign out" onClick={() => signOut()} />
     </div>
   );
 }
-
 
 const PROVIDERS: { id: OAuthProvider; label: string; className: string; logo?: () => React.ReactElement }[] = [
   // In Apple's own look: black (white in the dark), its logo first.
