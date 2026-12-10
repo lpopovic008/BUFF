@@ -252,7 +252,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
         style={{ top: shownTop, height: Math.max(0, bottom - shownTop), left, width }}
       >
         <section
-          aria-label="Write-ups"
+          aria-label="Recap"
           className="flex h-full flex-col transition-transform ease-out"
           style={{ transform: up ? "translateY(0)" : "translateY(100%)", transitionDuration: `${RISE_MS}ms` }}
         >
@@ -263,7 +263,7 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
                 <ChevronLeftIcon width={16} height={16} />
               </button>
             ) : null}
-            <h2 className="text-xs font-bold uppercase tracking-wide text-ink-primary">Write-ups</h2>
+            <h2 className="text-xs font-bold uppercase tracking-wide text-ink-primary">Recap</h2>
             {/* Which week's write-up — its own, apart from the week shown above. */}
             {week !== null ? (
               <Select
