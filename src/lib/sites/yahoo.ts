@@ -114,6 +114,89 @@ function sitePlayer(p: Json): SitePlayer {
   };
 }
 
+/** Where a stat names a range ("20-29", "50+", "0 points"), Sleeper's ending for it ("20_29", "50p", "0"). */
+function rangeOf(text: string): string | null {
+  const span = /(\d+)\s*[-–]\s*(\d+)/.exec(text);
+  if (span) return `${span[1]}_${span[2]}`;
+  const plus = /(\d+)\s*\+/.exec(text);
+  if (plus) return `${plus[1]}p`;
+  const one = /\b(\d+)\b/.exec(text);
+  return one ? one[1] : null;
+}
+
+/**
+ * Sleeper's names for a stat Yahoo scores, by what Yahoo calls it ("Passing Yards", "Pass Yds") and whose it is
+ * (`O` a player's, `K` a kicker's, `DT` a defense's) — none where Sleeper has no like for it. By name, not Yahoo's
+ * own numbers for its stats, which it doesn't publish.
+ */
+export function yahooStatKeys(name: string, positionType: string): string[] {
+  const n = name.toLowerCase();
+  const range = rangeOf(n);
+  if (positionType === "K") {
+    if (/point after|pat/.test(n)) return /miss/.test(n) ? ["xpmiss"] : ["xpm"];
+    if (/field goal|\bfg/.test(n) && range) return [`${/miss/.test(n) ? "fgmiss" : "fgm"}_${range === "50p" ? "50p" : range}`];
+    return [];
+  }
+  if (positionType === "DT" || positionType === "D") {
+    if (/points? allow|pts allow/.test(n) && range) return [`pts_allow_${range === "0_0" ? "0" : range}`];
+    if (/sack/.test(n)) return ["sack"];
+    if (/interception|^int\b/.test(n)) return ["int"];
+    if (/fumble rec|fum rec/.test(n)) return ["fum_rec"];
+    if (/safet|^safe/.test(n)) return ["safe"];
+    if (/block|blk/.test(n)) return ["blk_kick"];
+    if (/return/.test(n) && /(touchdown|td)/.test(n)) return ["st_td"];
+    if (/(touchdown|^td\b)/.test(n)) return ["def_td"];
+    return [];
+  }
+  if (/2.?p(oin)?t|two.?point/.test(n)) return ["pass_2pt", "rush_2pt", "rec_2pt"];
+  if (/fum(ble)?s? lost/.test(n)) return ["fum_lost"];
+  if (/fum(ble)? ret(urn)?/.test(n)) return ["fum_rec_td"];
+  if (/^fum(ble)?s?$/.test(n)) return ["fum"];
+  if (/target|^tgt/.test(n)) return ["rec_tgt"];
+  if (/incomp/.test(n)) return ["pass_inc"];
+  if (/^comp/.test(n)) return ["pass_cmp"];
+  if (/sack/.test(n)) return ["pass_sack"];
+  if (/pass/.test(n)) {
+    if (/att/.test(n)) return ["pass_att"];
+    if (/comp/.test(n)) return ["pass_cmp"];
+    if (/y(ar)?ds/.test(n)) return ["pass_yd"];
+    if (/(touchdown|td)/.test(n)) return ["pass_td"];
+    return [];
+  }
+  if (/^int(erception)?s?\b/.test(n)) return ["pass_int"];
+  if (/rush/.test(n)) {
+    if (/att/.test(n)) return ["rush_att"];
+    if (/y(ar)?ds/.test(n)) return ["rush_yd"];
+    if (/(touchdown|td)/.test(n)) return ["rush_td"];
+    return [];
+  }
+  if (/rec(eiv|ept)?/.test(n)) {
+    if (/y(ar)?ds/.test(n)) return ["rec_yd"];
+    if (/(touchdown|td)/.test(n)) return ["rec_td"];
+    if (/^rec(eption)?s?$/.test(n)) return ["rec"];
+    return [];
+  }
+  return [];
+}
+
+/**
+ * A Yahoo league's scoring in Sleeper's terms (its scoring_settings): each stat its settings score (its
+ * stat_modifiers), named as Yahoo's stat_categories name it, and what Sleeper calls that.
+ */
+export function yahooScoring(settings: Json): Record<string, number> {
+  const stats = (group: unknown) => ((merged(group).stats as unknown[] | undefined) ?? []).map((x) => merged(merged(x).stat));
+  const worth = new Map(stats(settings.stat_modifiers).map((s) => [String(s.stat_id), num(s.value)] as const));
+  const out: Record<string, number> = {};
+  for (const c of stats(settings.stat_categories)) {
+    const value = worth.get(String(c.stat_id));
+    if (value == null) continue;
+    const type = String(c.position_type ?? "O");
+    const keys = yahooStatKeys(String(c.name ?? ""), type);
+    for (const key of keys.length ? keys : yahooStatKeys(String(c.display_name ?? ""), type)) if (!(key in out)) out[key] = value;
+  }
+  return out;
+}
+
 const league = (ref: SiteLeagueRef) => yapi(`league/${ref.id};out=settings,standings`, 300).then((d) => (d ? merged(d.league) : null));
 
 function slots(l: Json | null): string[] {
@@ -163,6 +246,7 @@ export const yahoo: SiteAdapter = {
         playoff_teams: num(settings.num_playoff_teams) || undefined,
         type: settings.is_keeper || num(settings.max_keepers) > 0 ? 1 : 0,
       },
+      scoring_settings: yahooScoring(settings),
       roster_positions: slots(l),
     };
     return out;
@@ -250,13 +334,28 @@ export const yahoo: SiteAdapter = {
         if (data.destination_team_key) adds[id] = teamNo(data.destination_team_key);
         if (data.source_team_key) drops[id] = teamNo(data.source_team_key);
       }
+      // Draft picks traded with it (for the coming draft, where the league lets them be): each one's round, its
+      // original team and who it went from and to.
+      const picks = itemsOf(t.picks, "pick").map((pk) => ({
+        season: ref.season,
+        round: num(pk.round),
+        roster_id: teamNo(pk.original_team_key ?? pk.source_team_key),
+        previous_owner_id: teamNo(pk.source_team_key),
+        owner_id: teamNo(pk.destination_team_key),
+      }));
+      const trade = t.type === "trade";
+      const bid = t.faab_bid != null ? num(t.faab_bid) : undefined;
+      const sides = [teamNo(t.trader_team_key), teamNo(t.tradee_team_key)].filter((n) => n > 0);
       return transaction({
         id: String(t.transaction_key ?? t.transaction_id),
-        type: t.type === "trade" ? "trade" : "free_agent",
+        type: trade ? "trade" : bid != null ? "waiver" : "free_agent",
         at: num(t.timestamp) * 1000,
         week,
         adds,
         drops,
+        rosterIds: trade && sides.length ? [...new Set([...sides, ...Object.values(adds), ...Object.values(drops)])] : undefined,
+        picks,
+        bid: trade ? undefined : bid,
       });
     });
   },
@@ -320,7 +419,23 @@ export const yahoo: SiteAdapter = {
     );
   },
 
-  async losersBracket() {
-    return [];
+  async losersBracket(ref) {
+    const l = await league(ref);
+    const start = num(merged(l?.settings).playoff_start_week);
+    if (!start) return [];
+    const weeks = [start, start + 1, start + 2];
+    const boards = await Promise.all(weeks.map((w) => yapi(`league/${ref.id}/scoreboard;week=${w}`, 600)));
+    // The consolation games, round by round.
+    const games = boards.flatMap((d, i) =>
+      itemsOf(merged(merged(merged(d?.league).scoreboard)["0"]).matchups, "matchup")
+        .filter((g) => num(g.is_playoffs) === 1 && num(g.is_consolation) === 1)
+        .map((g) => ({ g, round: i + 1 }))
+    );
+    return bracketFrom(
+      games.map(({ g, round }) => {
+        const [a, b] = itemsOf(merged(g["0"]).teams, "team");
+        return { round, t1: num(a?.team_id) || null, t2: num(b?.team_id) || null, winner: g.winner_team_key ? teamNo(g.winner_team_key) : null };
+      })
+    );
   },
 };

@@ -40,13 +40,35 @@ Yahoo:
 
 1. At <https://developer.yahoo.com/apps/create/>, create an app:
    - **Application type**: Web Application
-   - **Redirect URI(s)**: `https://lpopovic008.github.io/BUFF/settings/yahoo`
+   - **Redirect URI(s)**: `https://commish.win/settings/yahoo` (the site's own address — Yahoo checks it exactly)
    - **API permissions**: Fantasy Sports → Read
 2. Copy its **Client ID** and **Client Secret**.
 3. In the Supabase dashboard, **Edge Functions → Secrets**, add `YAHOO_CLIENT_ID` and `YAHOO_CLIENT_SECRET` with them.
 
 Then **Settings → Leagues → Sign in to Yahoo** signs you in and adds your Yahoo leagues. Your Yahoo access is kept in
 that browser only.
+
+Until both secrets are there, Yahoo leagues stay **link only** and the sign-in button says Yahoo isn't available yet.
+
+## What carries over, and what doesn't
+
+ESPN and Yahoo leagues get what Sleeper leagues get — lineups and live scores, standings, matchups and the score
+graph, the bench, write-ups, payouts, the league's history back through its earlier seasons, trades and the trade
+floor, player cards and values — with these differences:
+
+- **Players are matched to Sleeper's** by name, position and team (see `sites/player-map.ts`); one that can't be
+  matched (a rare name clash, a player Sleeper doesn't list) shows without a photo, value or projection.
+- **Scoring**: each site's own scoring is read and put in Sleeper's terms where Sleeper has the same stat; a stat
+  Sleeper has no like for (yardage bonuses, return yards, a defense's yards allowed) isn't in projections. The
+  points each site reports for its own games are used as they are.
+- **Traded future picks**: ESPN doesn't trade them at all. Yahoo trades picks only for the coming draft, and only
+  where the league allows it; those come with each trade, but Yahoo has no list of who holds which future pick, so
+  the trade floor's pick columns are Sleeper's alone.
+- **Push notifications** (scoring, lineup, result and trade alerts) are Sleeper leagues' alone for now: they're sent
+  by the app's server (supabase/functions/notify), which reads only Sleeper's leagues. A public ESPN league could be
+  added to it; a private ESPN league or a Yahoo one couldn't as things are, their logins being kept in your browser
+  only, never on a server.
+- **Private ESPN leagues** need your ESPN login cookies, in that browser only, as below.
 
 ## ESPN login cookies (private ESPN leagues)
 
