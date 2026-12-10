@@ -77,13 +77,13 @@ export default function SettingsPage() {
     );
   }
 
-  const leagues = (
-    <Section title="Leagues">
-      <LeaguesSection config={config} onChange={refresh} />
-    </Section>
-  );
-  const rest = (
+  // What every user has: the leagues, the account and its backup, and how the app looks, scores and alerts.
+  const everyone = (
     <>
+      <Section title="Leagues">
+        <LeaguesSection config={config} onChange={refresh} />
+      </Section>
+
       <Section title="Account">
         <AccountSection />
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-grid pt-4">
@@ -96,22 +96,8 @@ export default function SettingsPage() {
         </div>
       </Section>
 
-      {/* Commish Pro: only once there's a way to pay for it set up (until then nothing's locked behind it). */}
-      {paymentsOn() ? (
-        <div id="pro" className="scroll-mt-4">
-          <Section title="Commish Pro">
-            <ProSection />
-          </Section>
-        </div>
-      ) : null}
-
       <Section title="Appearance">
         <AppearanceSection />
-      </Section>
-
-      {/* The write-up's exported graphic: its look. */}
-      <Section title="Export">
-        <ExportSection />
       </Section>
 
       <Section title="Scores">
@@ -141,26 +127,43 @@ export default function SettingsPage() {
       </Section>
     </>
   );
+  // Commish Pro's: the subscription itself (only once there's a way to pay for it set up — until then nothing's locked
+  // behind it), and the write-up's exported graphic, its looks past the default Pro's.
+  const premium = (
+    <>
+      {paymentsOn() ? (
+        <div id="pro" className="scroll-mt-4">
+          <Section title="Commish Pro">
+            <ProSection />
+          </Section>
+        </div>
+      ) : null}
+
+      <Section title="Export">
+        <ExportSection />
+      </Section>
+    </>
+  );
 
   // A room, as the League Room, Values and Trades are: the room showing through behind every section, nothing of
-  // its own behind them. From laptop width up, the leagues in a column on the left and this device and account in
-  // one on the right, each scrolling on its own; on a phone, one column, the leagues first.
+  // its own behind them. From laptop width up, what every user has in a column on the left and Commish Pro's in one
+  // on the right, each scrolling on its own; on a phone, one column, the left's first and the right's after it.
   return (
     <WallRoom title="Settings">
       {wide ? (
         <>
-          <RoomColumn label="Leagues" style={{ flex: "1 1 0%" }}>
-            <div className="flex flex-col gap-6">{leagues}</div>
+          <RoomColumn label="Settings" style={{ flex: "1 1 0%" }}>
+            <div className="flex flex-col gap-6">{everyone}</div>
           </RoomColumn>
-          <RoomColumn label="Account and this device" style={{ flex: "1 1 0%" }}>
-            <div className="flex flex-col gap-6">{rest}</div>
+          <RoomColumn label="Commish Pro" style={{ flex: "1 1 0%" }}>
+            <div className="flex flex-col gap-6">{premium}</div>
           </RoomColumn>
         </>
       ) : (
         <RoomColumn label="Settings" className="flex-1">
           <div className="flex flex-col gap-6">
-            {leagues}
-            {rest}
+            {everyone}
+            {premium}
           </div>
         </RoomColumn>
       )}

@@ -74,7 +74,7 @@ export function ProSection() {
     return (
       <div className="flex flex-col gap-2 text-sm">
         <Pitch />
-        <p className="text-ink-secondary">Sign in (Account, above) to subscribe.</p>
+        <p className="text-ink-secondary">Sign in (under Account) to subscribe.</p>
       </div>
     );
   }
