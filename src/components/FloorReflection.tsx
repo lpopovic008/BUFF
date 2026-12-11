@@ -120,8 +120,9 @@ export function FloorReflection({
         if (el.childElementCount === 0 || parseFloat(getComputedStyle(el).borderBottomWidth) > 0) foot = box.bottom;
       }
       if (foot === -Infinity) return 0;
-      const pad = parseFloat(getComputedStyle(source).paddingBottom) || 0;
-      return Math.max(0, r.bottom - pad - foot);
+      // Its end right on the foot, where a full one's is cut off (not short of it by the list's padding), so a short
+      // list's reflection starts on the same line as its neighbors'.
+      return Math.max(0, r.bottom - foot);
     };
     // Just under it, as wide as it — its copy as tall as it, turned over about its foot.
     // Where it stands, not where it's slid to on its way into (or out of) the floor.
