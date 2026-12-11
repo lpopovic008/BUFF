@@ -5,7 +5,8 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { HORIZON_SHARE } from "@/lib/grid-room";
+import { HORIZON_SHARE, PHONE_LEAGUE_TILT } from "@/lib/grid-room";
+import { createFloorTiltStore } from "@/lib/floor-tilt";
 import { FloorGrid } from "@/components/FloorGrid";
 import { FloorReflection } from "@/components/FloorReflection";
 import { ScrollThumb } from "@/components/ScrollThumb";
@@ -60,6 +61,8 @@ const OVER_HORIZON = "0.5rem";
 /** A phone's League Room's horizon (a share of the room's height): raised a little from the other rooms' (WALL_SHARE, 0.8),
  * for more of the floor under it for the week's race — the lineups and the bench over it alike. */
 const PHONE_LINEUP_SHARE = 0.76;
+/** A phone's League Room floor, laid back less than the rest (see PHONE_LEAGUE_TILT), for its grid to draw. */
+const PHONE_TILT = createFloorTiltStore(PHONE_LEAGUE_TILT);
 /** How far down the phone's tab bar the top of its lit (grown) icon is (px): its 64px row, the 22px icon grown 1.65×. */
 const TAB_ICON_TOP = 13;
 // What of the floor's kept clear at the room's bottom, under the floor's buttons (px).
@@ -290,7 +293,7 @@ function LeagueRoomContent() {
     <div style={roomVars}>
       <h1 className="sr-only">{leagues[index].name}</h1>
       <div ref={setRoom} aria-hidden className="grid-room" style={{ ["--horizon" as string]: `${share * 100}%` }}>
-        <FloorGrid share={share} away={floorAway} />
+        <FloorGrid share={share} away={floorAway} tilt={desktop ? undefined : PHONE_TILT} />
       </div>
       {desktop ? (
         <DesktopRoom rooms={rooms} leagues={leagues} index={index} week={shownWeek} currentWeek={week} userId={config.sleeperUserId} onPick={pickLeague} room={roomSize} floorAway={floorAway} onFloorAway={setFloorAway} onShare={setShareTarget} share={share} />
@@ -583,6 +586,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
                 label="Every team's score this week"
                 room={room}
                 share={lineupShare}
+                tilt={PHONE_LEAGUE_TILT}
                 box={raceBox}
                 onPick={() => {}}
               />
@@ -620,6 +624,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
             atBottom
             pans
             from={lineupShare}
+            fromTilt={PHONE_LEAGUE_TILT}
             onClose={close}
             onAway={onFloorAway}
             onWall={onPayoutWall}

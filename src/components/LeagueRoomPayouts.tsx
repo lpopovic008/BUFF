@@ -150,6 +150,7 @@ function PayoutStageInner({
   onAway,
   onWall,
   from = HORIZON_SHARE,
+  fromTilt = FLOOR_TILT,
 }: {
   open: boolean;
   leagueId: string;
@@ -172,6 +173,8 @@ function PayoutStageInner({
   onWall?: (wall: { foot: number; fade: number } | null) => void;
   /** Where the room's horizon is to start from (and goes back to), as a share of its height. */
   from?: number;
+  /** How far the room's floor is laid back to start from (and goes back to), in degrees. */
+  fromTilt?: number;
 }) {
   const { shown, plan, ledger, ready, onPlanChange } = usePayouts(leagueId, open);
 
@@ -216,6 +219,7 @@ function PayoutStageInner({
       onClose={onClose}
       onWall={onWall}
       from={from}
+      fromTilt={fromTilt}
       currentWeek={currentWeek}
       data={shown && plan && ledger ? { season: shown, plan, ledger, onPlanChange } : null}
     />
@@ -234,6 +238,7 @@ function FloorPayouts({
   onClose,
   onWall,
   from,
+  fromTilt,
   currentWeek,
   data,
 }: {
@@ -248,6 +253,7 @@ function FloorPayouts({
   onClose: () => void;
   onWall?: (wall: { foot: number; fade: number } | null) => void;
   from: number;
+  fromTilt: number;
   currentWeek: number | null;
   data: { season: LeagueSeason; plan: PayoutPlan; ledger: ReturnType<typeof computePlanLedger>; onPlanChange: (plan: PayoutPlan) => void } | null;
 }) {
@@ -335,7 +341,7 @@ function FloorPayouts({
   const lead = leadAt(zoom);
   const finalPose: Pose = { tilt: VIEW_TILT, P: finalP, hinge: highest };
   // How far down the wall reaches: to the top of the board's headings, standing up off the floor's horizon.
-  const pose: Pose = { tilt: lerp(FLOOR_TILT, finalPose.tilt, look), P: lerp(PERSPECTIVE_PX, finalPose.P, look), hinge: lerp(RH * from, finalPose.hinge, look) };
+  const pose: Pose = { tilt: lerp(fromTilt, finalPose.tilt, look), P: lerp(PERSPECTIVE_PX, finalPose.P, look), hinge: lerp(RH * from, finalPose.hinge, look) };
   // The floor runs back as far as its horizon, its hinge — the room's at the start. (On a phone, looked down, it stops
   // just over it, the board's headings standing over the floor's back.)
   const clipTop = lerp(RH * from, atBottom ? finalPose.hinge : finalPose.hinge - OVER_HINGE, look);
