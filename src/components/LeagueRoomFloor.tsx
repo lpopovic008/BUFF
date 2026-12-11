@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FLOOR_TILT, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/Icon";
+import { ChevronLeftIcon } from "@/components/ui/Icon";
 import { CARRY_EVENT } from "@/components/FloorSections";
 
 /** What the League Room's floor offers, each a button lying on a square of its grid. */
@@ -562,40 +562,6 @@ export function FloorPager({
       ))}
     </div>,
     document.body
-  );
-}
-
-/**
- * The League Room's views stepped through from tablet width up (see FloorPager): an arrow at each outer edge of the
- * floor, halfway down it (`top`, its middle's screen y), the view it goes to named under it — the one before at the
- * left, the next at the right, round from the last to the first.
- */
-export function FloorArrows({ labels, page, onPage, top, hidden = false }: { labels: string[]; page: number; onPage: (page: number) => void; top: number; hidden?: boolean }) {
-  const n = labels.length;
-  const arrow = (by: -1 | 1) => {
-    const to = (page + by + n) % n;
-    const Icon = by < 0 ? ChevronLeftIcon : ChevronRightIcon;
-    return (
-      <button
-        type="button"
-        onClick={() => onPage(to)}
-        aria-label={`${by < 0 ? "Back to" : "On to"} ${labels[to]}`}
-        title={labels[to]}
-        className={`group fixed z-[7] flex w-20 -translate-y-1/2 flex-col items-center gap-1.5 ${by < 0 ? "left-2" : "right-2"}`}
-        style={{ top }}
-      >
-        <span className="flex h-11 w-11 items-center justify-center border border-[color-mix(in_srgb,var(--ink-primary)_35%,transparent)] bg-page/60 text-ink-primary backdrop-blur-[2px] transition-[transform,border-color] group-hover:border-ink-primary group-active:scale-90">
-          <Icon width={20} height={20} />
-        </span>
-        <span className="max-w-full truncate text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted transition-colors group-hover:text-ink-primary">{labels[to]}</span>
-      </button>
-    );
-  };
-  return (
-    <div className={`transition-opacity duration-300 ${hidden ? "pointer-events-none opacity-0" : ""}`} inert={hidden}>
-      {arrow(-1)}
-      {arrow(1)}
-    </div>
   );
 }
 

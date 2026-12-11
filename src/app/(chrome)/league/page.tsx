@@ -18,7 +18,7 @@ import { LeagueHistory } from "@/components/LeagueHistory";
 import { WriteupsPanel } from "@/components/LeagueRoomWriteups";
 import { BenchIcon, DocumentIcon, HistoryIcon, LeagueRoomIcon, PayoutIcon, ScoreGraphIcon } from "@/components/ui/Icon";
 import { PageView, usePublishPageViews } from "@/lib/page-views";
-import { CloseButton, FLOOR_ACTIONS, FloorAction, FloorArrows, floorButtonRow, FloorPager } from "@/components/LeagueRoomFloor";
+import { CloseButton, FLOOR_ACTIONS, FloorAction, floorButtonRow, FloorPager } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
 import { FloorRace, type FloorRunner } from "@/components/FloorRace";
@@ -931,7 +931,7 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
   };
   // Any player's card put away first, when the view's changed (see CareerStage's closeAt).
   const [closeCardAt, setCloseCardAt] = useState(0);
-  // The room's views, stepped through by the arrows at the floor's edges or a swipe (see FloorArrows, FloorPager):
+  // The room's views, picked under the League in the header or stepped through by a swipe (see FloorPager):
   // the lineups (the bench up beside them, or not), then each of DESK_VIEWS, round again.
   const view = action && action !== "bench" ? 1 + DESK_VIEWS.indexOf(action) : 0;
   const toView = (next: number) => {
@@ -1088,8 +1088,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
         <div ref={setSide} className="relative min-w-0" style={{ flex: `${SIDE_SHARE} 1 0%` }}>
           <div ref={setMatchupColumn} data-scroll-list className={column} style={columnPad}>
             <div>
-            {/* (No buttons: the bench is there beside the lineups, the room's other views stepped through — see
-                FloorArrows. Where they'd end, the column's top, is still what the stages there go under.) */}
+            {/* (No buttons: the bench is there beside the lineups, the room's other views picked in the header or swiped
+                to. Where they'd end, the column's top, is still what the stages there go under.) */}
             <div ref={setSlider} />
             {underButtons ? <div style={{ zoom: middleZoom }}>{underButtons}</div> : null}
             </div>
@@ -1113,7 +1113,6 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
           {/* The room's views: an arrow at each edge of the floor, halfway down it — or a swipe (a mouse dragged
               sideways, a trackpad's two fingers). */}
           <FloorPager pages={DESK_VIEW_LABELS.length} page={view} onPage={toView} hidden={cardUp} floorBottom={room.height} trackpad />
-          <FloorArrows labels={DESK_VIEW_LABELS} page={view} onPage={toView} top={(room.height * share + room.height) / 2} hidden={cardUp} />
           {/* The write-ups: the whole middle column on the back wall, from under the header down to the horizon. */}
           {middleBox ? (
             <WriteupsPanel

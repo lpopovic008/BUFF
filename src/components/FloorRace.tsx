@@ -30,9 +30,6 @@ const BAR_SHARE = 0.32;
 /** How high a bar's scored part stands off the floor, for how deep it is: the floor seen so nearly edge on, about as tall on
  * the screen as it is deep there — a low slab on it. */
 const BAR_HEIGHT = 0.15;
-/** A floor this wide (px) or wider has the arrows at its sides (from tablet width up), and the room they take there. */
-const WIDE_FLOOR_PX = 700;
-const ARROWS_PX = 96;
 const SIN = Math.sin((FLOOR_TILT * Math.PI) / 180);
 const COS = Math.cos((FLOOR_TILT * Math.PI) / 180);
 
@@ -131,8 +128,8 @@ export function FloorRace({
   const member = useProMember();
   const { width: W, height: H } = room;
   const n = Math.max(1, runners.length);
-  // Room kept at either side of the floor: the arrows' (see FloorArrows), where they are.
-  const edge = box.width >= WIDE_FLOOR_PX ? ARROWS_PX : 2;
+  // A hair kept at either side of the floor.
+  const edge = 2;
   const full = Math.max(LEAST_RACE_POINTS, ...runners.map((r) => Math.max(r.points, r.projected ?? 0)));
   // A floor point on the screen, `h` up off the floor, in the box (see LeagueRoomFloor's standing).
   const hinge = H * share;
@@ -165,7 +162,7 @@ export function FloorRace({
   const step = Math.max(0, dF - dB) / n;
   const sF = floorScale(dF);
   // Every bar starts on the same line of the floor and runs across it, the floor's width at the front row standing for
-  // the most points (short of a logo's room at the end, and on a floor wide enough for the arrows, clear of them) —
+  // the most points (short of a logo's room at the end) —
   // narrowing toward the back with the floor itself.
   const a0 = acrossAt(box.left + edge, dF);
   const a1 = acrossAt(box.left + box.width - edge - 2 * rFront - 4, dF);
