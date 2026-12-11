@@ -51,7 +51,7 @@ function form(params: Record<string, unknown>, prefix = ""): string[] {
   });
 }
 
-export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params?: Record<string, unknown>): Promise<T> {
+export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST" | "DELETE", path: string, params?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`https://api.stripe.com/v1/${path}`, {
     method,
     headers: { Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, "Content-Type": "application/x-www-form-urlencoded" },
@@ -101,6 +101,28 @@ export async function syncStripe(db: SupabaseClient, subscriptionId: string, use
     current_period_end: end ? new Date(end * 1000).toISOString() : null,
     stripe_customer: sub.customer,
     external_id: sub.id,
+  });
+}
+
+/**
+ * A refund of one of a Stripe customer's payments: the month it paid for isn't paid any more, so their Pro ends now —
+ * their subscription cancelled at Stripe there and then (not at the period's end), so it neither renews nor, read
+ * fresh later, puts Pro back.
+ */
+export async function revokeStripe(db: SupabaseClient, customer: string): Promise<void> {
+  const { data: row } = await db.from("subscriptions").select("user_id, provider, external_id").eq("stripe_customer", customer).maybeSingle();
+  if (!row || row.provider !== "stripe") return;
+  if (row.external_id) {
+    const sub = await stripe<StripeSubscription>("GET", `subscriptions/${row.external_id}`);
+    if (sub.status !== "canceled" && sub.status !== "incomplete_expired") await stripe("DELETE", `subscriptions/${row.external_id}`);
+  }
+  await saveSubscription(db, {
+    user_id: row.user_id,
+    provider: "stripe",
+    status: "canceled",
+    current_period_end: new Date().toISOString(),
+    stripe_customer: customer,
+    external_id: row.external_id,
   });
 }
 
@@ -169,8 +191,10 @@ export async function syncPayPal(db: SupabaseClient, subscriptionId: string, use
   const sub = await paypal<PayPalSubscription>("GET", `/v1/billing/subscriptions/${subscriptionId}`);
   const user = userId ?? sub.custom_id;
   if (!user) return sub;
-  const { data: was } = await db.from("subscriptions").select("current_period_end, external_id").eq("user_id", user).maybeSingle();
+  const { data: was } = await db.from("subscriptions").select("status, current_period_end, external_id").eq("user_id", user).maybeSingle();
   const kept = was?.external_id === sub.id ? (was?.current_period_end ?? null) : null;
+  // Cancelled and already ended here (its payment refunded, see revokePayPal): kept ended, whatever's still said of it.
+  if (sub.status === "CANCELLED" && was?.external_id === sub.id && was?.status === "canceled") return sub;
   // Approved to start later (resumed after a cancellation, its first charge when the month already paid for ends):
   // renewing, on that day — PayPal may hold it APPROVED, not yet ACTIVE, until then.
   const startsLater = sub.status === "APPROVED" && !!sub.start_time && new Date(sub.start_time).getTime() > Date.now();
@@ -181,6 +205,24 @@ export async function syncPayPal(db: SupabaseClient, subscriptionId: string, use
   if (sub.status === "APPROVAL_PENDING" || (sub.status === "APPROVED" && !startsLater)) return sub;
   await saveSubscription(db, { user_id: user, provider: "paypal", status, current_period_end: end, external_id: sub.id });
   return sub;
+}
+
+/**
+ * A refund of a PayPal subscription's payment (`saleId`, the payment refunded): the month it paid for isn't paid any
+ * more, so its Pro ends now — the subscription cancelled at PayPal if it's still running, and its row ended as of now
+ * (so a later look at it, which finds no paid-up date left, keeps it ended).
+ */
+export async function revokePayPal(db: SupabaseClient, saleId: string): Promise<void> {
+  const sale = await paypal<{ billing_agreement_id?: string }>("GET", `/v1/payments/sale/${saleId}`);
+  const id = sale.billing_agreement_id;
+  if (!id) return;
+  const sub = await paypal<PayPalSubscription>("GET", `/v1/billing/subscriptions/${id}`);
+  const user = sub.custom_id;
+  if (!user) return;
+  if (sub.status === "ACTIVE" || sub.status === "SUSPENDED") {
+    await paypal("POST", `/v1/billing/subscriptions/${id}/cancel`, { reason: "Payment refunded" });
+  }
+  await saveSubscription(db, { user_id: user, provider: "paypal", status: "canceled", current_period_end: new Date().toISOString(), external_id: id });
 }
 
 /** Whether a webhook's body is PayPal's own: asked of PayPal itself, with the webhook's id. */

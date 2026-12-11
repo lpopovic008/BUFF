@@ -1,13 +1,14 @@
 // billing-webhook: where Stripe and PayPal tell the app a subscription's changed — started, renewed, a renewal failed,
-// cancelled, ended — so Commish Pro follows it without the user opening the app (see docs/payments.md). One URL per
-// processor: …/billing-webhook?provider=stripe and …/billing-webhook?provider=paypal.
+// cancelled, ended, a payment refunded (which ends Pro there and then) — so Commish Pro follows it without the user
+// opening the app (see docs/payments.md). One URL per processor: …/billing-webhook?provider=stripe and
+// …/billing-webhook?provider=paypal.
 //
 // Every event's checked as the processor's own before anything's done with it (Stripe's signature; PayPal asked
 // itself), then the subscription's read fresh from the processor and saved — never trusted from the event's body.
 //
 // "Verify JWT" must be off: the processors send no user's token (the deploy workflow passes --no-verify-jwt).
 
-import { adminClient, paypalSigned, stripeSigned, syncPayPal, syncStripe } from "../_shared/billing.ts";
+import { adminClient, paypalSigned, revokePayPal, revokeStripe, stripeSigned, syncPayPal, syncStripe } from "../_shared/billing.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
@@ -25,12 +26,20 @@ Deno.serve(async (req) => {
         await syncStripe(db, object.id);
       } else if (event.type.startsWith("invoice.") && typeof object.subscription === "string") {
         await syncStripe(db, object.subscription);
+      } else if (event.type === "charge.refunded" && typeof object.customer === "string") {
+        // A payment refunded: what it paid for isn't paid any more, so Pro ends now.
+        await revokeStripe(db, object.customer);
       }
       return new Response("ok");
     }
     if (provider === "paypal") {
       const event = JSON.parse(payload) as { event_type: string; resource: Record<string, unknown> };
       if (!(await paypalSigned(req.headers, event))) return new Response("Bad signature", { status: 400 });
+      if (event.event_type === "PAYMENT.SALE.REFUNDED") {
+        // A payment refunded: what it paid for isn't paid any more, so Pro ends now.
+        if (typeof event.resource.sale_id === "string") await revokePayPal(db, event.resource.sale_id);
+        return new Response("ok");
+      }
       const id = event.event_type.startsWith("BILLING.SUBSCRIPTION.")
         ? event.resource.id
         : event.event_type === "PAYMENT.SALE.COMPLETED"

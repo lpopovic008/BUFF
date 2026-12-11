@@ -63,6 +63,7 @@ Do all of this in **test mode** first (the toggle at the top of the Stripe dashb
      - `customer.subscription.deleted`
      - `invoice.paid`
      - `invoice.payment_failed`
+     - `charge.refunded`
 
    Save it, then copy its **Signing secret** (`whsec_…`).
 4. **Secret key:** go to **Developers → API keys** and copy the **Secret key** (`sk_test_…`).
@@ -92,6 +93,7 @@ Use **Sandbox** first.
      - `BILLING.SUBSCRIPTION.SUSPENDED`
      - `BILLING.SUBSCRIPTION.EXPIRED`
      - `PAYMENT.SALE.COMPLETED`
+     - `PAYMENT.SALE.REFUNDED`
 
    Copy the webhook's **ID**.
 4. **Supabase secrets:** add these under **Edge Functions → Secrets**:
@@ -144,6 +146,10 @@ Once the site's rebuilt:
 
 - **Cancelling is one tap.** Settings → Commish Pro → **Cancel subscription**, then confirm. Renewal stops, and Pro
   lasts to the end of what's been paid for. With a card, **Keep my subscription** takes it back.
+- **A refund ends Pro right away.** Refund a Pro payment in Stripe or PayPal and the subscription is cancelled there
+  and then (it won't renew), and Pro ends at once — not at the end of the month it had paid for. This needs the
+  `charge.refunded` (Stripe) and `PAYMENT.SALE.REFUNDED` (PayPal) webhook events above. To keep someone on Pro after
+  refunding them, give them a comp (step 2).
 - **A failed renewal isn't an instant lock-out.** If a card or PayPal renewal fails, Pro stays on for a week while the
   processor retries. Settings asks the subscriber to update their card.
 - **In the iPhone app**, there's no buying. Settings offers **Subscribe on the website**, which keeps Apple's 15% out of
