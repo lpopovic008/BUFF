@@ -171,12 +171,13 @@ export function FloorRace({
     for (let k = Math.floor(reach / GRID_PX - 0.5); k >= 0; k--) if (backFor(k) >= dBottom - give * (dBottom - dB)) return k;
     return -1;
   };
-  // From tablet width up, the outermost pair on the screen at the box's bottom, the front row there. On a phone's
-  // narrow floor, a wider pair where bringing the front row back a little (FRONT_GIVE) lets one in, and the front row
-  // brought back that far.
+  // From tablet width up, the outermost pair on the screen at the box's bottom. On a phone's narrow floor, a wider pair
+  // where bringing the front row back a little (FRONT_GIVE) lets one in — the rows then spreading down the floor as far
+  // as the front row's wall still starts on the screen (its logo, at the far end, kept on it), for room between them.
   const phone = box.width < PHONE_FLOOR_PX;
   const line = widest(phone ? FRONT_GIVE : 0);
-  const dF = phone && line >= 0 ? backFor(line) : dBottom;
+  const startsOn = line >= 0 ? (half - 2) / ((line + 0.5) * GRID_PX) : Infinity;
+  const dF = phone && line >= 0 && startsOn > 1 ? Math.min(dBottom, (PERSPECTIVE_PX * (1 - 1 / startsOn)) / SIN) : dBottom;
   // The rows apart in the floor's depth by as much as their walls are tall there: further apart toward the back (where
   // the floor's seen closed up) and closer toward the front — evenly apart in -ln(P - d sin) — so the walls overlap the
   // rows behind them alike, front to back, rather than piling up at the back.
