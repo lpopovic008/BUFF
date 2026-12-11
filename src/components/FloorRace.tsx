@@ -28,9 +28,9 @@ const AHEAD_OPACITY = 0.35;
 /** How strongly a wall's sheet of color shows, where it's scored and on ahead of its logo. */
 const WALL_OPACITY = 0.38;
 const WALL_AHEAD_OPACITY = 0.1;
-/** How tall a wall stands for the gap back to the row behind it: about two gaps — its logo still big enough to read,
- * the wall overlapping only the row just behind. */
-const WALL_REACH = 2;
+/** How tall a wall stands for the gap back to the row behind it: just short of it, so no wall (or logo) overlaps the
+ * row behind. */
+const WALL_REACH = 0.95;
 /** How much of the floor's depth a phone's front row may be brought back by, for a wider pair of grid lines to fit. */
 const FRONT_GIVE = 0.4;
 /** A floor narrower than this (px) is a phone's (the tab bar's, not the header's, see TabBar). */
@@ -148,11 +148,11 @@ export function FloorRace({
     .sort((a, b) => b.by - a.by || a.i - b.i)
     .forEach(({ i }, row) => rowOf.set(i, row));
 
-  // The rows, laid on the floor from a back row whose wall still stands clear of the horizon to a front row on the
-  // box's bottom (see below for how far apart). The front row's logo as big as its row has room for; every other one
-  // smaller the further back it is.
+  // The rows, laid on the floor from the box's top (the back row a gap in front of it, its wall standing up into that
+  // gap) to a front row on the box's bottom (see below for how far apart). The front row's logo no bigger than its row
+  // has room for; every other one smaller the further back it is.
   const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
-  const dB = floorDepth(box.top + rFront, H, share);
+  const dB = floorDepth(box.top + 2, H, share);
   const dBottom = floorDepth(box.top + box.height - 2, H, share);
   // Every wall starts on one of the floor's own grid lines running back to the horizon, on the left, and the most points
   // reach the same line mirrored on the right — so the walls are measured by the floor and narrow toward the back with
@@ -184,8 +184,9 @@ export function FloorRace({
   const depthAt = (q: number) => (PERSPECTIVE_PX - Math.exp(-q)) / SIN;
   const [qB, qF] = [spread(dB), spread(dF)];
   const sF = floorScale(dF);
-  // Each row's logo — and so its wall — as tall as about two gaps back to the rows behind it (see WALL_REACH), the front
-  // row's gap setting them all (the gaps grow with the logos toward the front, see above), and no taller than before.
+  // Each row's logo — and so its wall — just short of the gap back to the row behind it (see WALL_REACH), the front
+  // row's gap setting them all: the gaps on the screen grow toward the front just as the logos do (see above), so every
+  // wall then fits its own gap, none overlapping another.
   const rowY = (row: number) => floorY(depthAt(qB + ((qF - qB) * (row + 1)) / n), H, share);
   const rRow = n > 1 ? Math.max(3, Math.min(rFront, ((rowY(n - 1) - rowY(n - 2)) * WALL_REACH) / 2)) : rFront;
   const [a0, a1] =
