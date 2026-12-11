@@ -153,8 +153,9 @@ export function FloorRace({
   // front row on the box's bottom (see below for how far apart). The front row's logo no bigger than its row
   // has room for; every other one smaller the further back it is.
   const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
-  // (Right at the horizon: the back row's wall standing up over the foot of what's on the back wall is fine.)
-  const dB = floorDepth(H * share + 1, H, share);
+  // (On the horizon itself — the back row's foot on its line — its wall standing up over the foot of what's on the
+  // back wall, which is fine.)
+  const dB = 0;
   const dBottom = floorDepth(box.top + box.height - 2, H, share);
   // Every wall starts on one of the floor's own grid lines running back to the horizon, on the left, and the most points
   // reach the same line mirrored on the right — so the walls are measured by the floor and narrow toward the back with
