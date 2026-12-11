@@ -134,7 +134,8 @@ export function RoomGraph({
         <div
           ref={setLegend}
           data-floor-ui
-          className={`fixed z-[6] transition-[opacity,transform] ease-out ${up ? "opacity-100" : "translate-y-2 opacity-0"}`}
+          // (Scrolling, its time blocks' starters running past the column's foot.)
+          className={`fixed z-[6] overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden transition-[opacity,transform] ease-out ${up ? "opacity-100" : "translate-y-2 opacity-0"}`}
           style={{ ...places.legend, transitionDuration: `${STAGE_MS}ms` }}
         />
       ) : null}

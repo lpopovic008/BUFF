@@ -439,7 +439,7 @@ export function MatchupGraph({
   // The two teams and their totals — at the cursor's moment while it's on the lines: side by side over the graph, or
   // (apart from it, see `legendTo`) one over the other.
   const teams = (
-    <div className={legendTo ? "flex flex-col gap-1.5 py-1.5" : "flex items-center justify-between gap-3 px-2 py-1.5"}>
+    <div className={legendTo ? `grid ${theirs ? "grid-cols-2" : "grid-cols-1"} gap-3 py-1.5` : "flex items-center justify-between gap-3 px-2 py-1.5"}>
       {team(mine, true, cursorTotals?.mine ?? mine.points)}
       {theirs ? team(theirs, false, cursorTotals?.theirs ?? theirs.points) : null}
     </div>
@@ -467,6 +467,61 @@ export function MatchupGraph({
       </div>
     </div>
   );
+
+  // Apart from the graph (see `legendTo`): every time block the graph shows, a header across both teams (its name, and
+  // what each has scored in it), and each team's starters in it under their own team, side by side.
+  const starterRow = ({ starter, game }: { starter: MatchupStarter; game: NFLGame | undefined }, own: boolean) => {
+    const before = !game || game.state === "pre";
+    return (
+      <li key={starter.playerId} className="flex min-w-0 items-baseline justify-between gap-1.5 text-xs">
+        <span className="flex min-w-0 items-baseline gap-1">
+          <span className={`truncate ${own ? "text-ink-primary" : "text-ink-secondary"}`}>{starter.name}</span>
+          <span className="shrink-0 text-[0.5625rem] text-ink-muted">{starter.position}</span>
+        </span>
+        {/* Scored so far — or, before their game, what they're projected (faint). */}
+        <span className={`shrink-0 tabular-nums ${before ? "text-ink-muted" : own ? "font-bold text-ink-primary" : "font-bold text-ink-secondary"}`}>
+          {before ? (starter.projected !== null ? starter.projected.toFixed(1) : "–") : starter.points.toFixed(2)}
+        </span>
+      </li>
+    );
+  };
+  // The graph's own time blocks, named as along its bottom ("Sun 1:00"), and each side's starters in the one their game
+  // kicks off in — those without a game this week last.
+  type Row = { starter: MatchupStarter; game: NFLGame | undefined };
+  const blocks = (() => {
+    const out = bands.map((b) => ({ label: `${weekday(b.from)} ${blockTime(b.from)}`, from: b.from, to: b.to, sides: sides.map((): Row[] => []) }));
+    const none = { label: "No game", sides: sides.map((): Row[] => []) };
+    sides.forEach((side, k) => {
+      for (const starter of side.starters) {
+        const game = gameOf(starter.team);
+        const at = game ? new Date(game.kickoff).getTime() : NaN;
+        const band = out.find((b, i) => at >= b.from && (at < b.to || i === out.length - 1));
+        (band ?? none).sides[k].push({ starter, game });
+      }
+    });
+    return [...out, none].filter((b) => b.sides.some((rows) => rows.length > 0));
+  })();
+  const blockTotal = (rows: Row[]) =>
+    rows.reduce((sum, r) => sum + (r.game && r.game.state !== "pre" ? r.starter.points : 0), 0);
+  const byBlock = legendTo ? (
+    <div className="flex flex-col gap-3 pt-1">
+      {blocks.map((b) => (
+        <section key={b.label} aria-label={b.label} className="flex flex-col gap-1">
+          <h4 className="flex items-baseline justify-between gap-2 border-b border-ink-muted/25 pb-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-ink-primary">
+            <span>{b.label}</span>
+            <span className="tabular-nums text-ink-muted">{b.sides.map((rows) => blockTotal(rows).toFixed(2)).join(" – ")}</span>
+          </h4>
+          <div className={`grid ${b.sides.length > 1 ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
+            {b.sides.map((rows, k) => (
+              <ul key={k} className="flex min-w-0 flex-col gap-0.5">
+                {rows.length > 0 ? rows.map((r) => starterRow(r, k === 0)) : <li className="text-xs text-ink-muted">—</li>}
+              </ul>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  ) : null;
 
   return (
     <div ref={rootRef} className="flex h-full w-full min-w-0 flex-col">
@@ -594,7 +649,7 @@ export function MatchupGraph({
         ) : null}
       </div>
 
-      {legendTo ? createPortal(<div className="flex flex-col gap-2">{teams}{plays}</div>, legendTo) : plays}
+      {legendTo ? createPortal(<div className="flex flex-col gap-2">{teams}{plays}{byBlock}</div>, legendTo) : plays}
     </div>
   );
 }
