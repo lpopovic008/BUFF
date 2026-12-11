@@ -44,7 +44,9 @@ function ownShift(el: HTMLElement): number {
  * scrolls, and some browsers reflect the wrong part of it), laid out as it is (`className`, `style`: a list's padding
  * and fade), redone the moment it changes. A list (it, or one within it — every list is scrolled by the page, see
  * useListScroll) has its copy moved with each move it makes, there and then, in the same frame — pulled and bounced
- * past its ends too, exactly as it moves. Anything else scrolling within it, its copy follows its scroll. Something
+ * past its ends too, exactly as it moves. Anything else scrolling within it, its copy follows its scroll. What's in it
+ * too short to reach its foot is reflected from where it ends, as what reaches the floor is, not from the empty foot of
+ * its box. Something
  * coming up out of the floor (`rise`), or going back down into it (`sinkMs`), has its reflection come down out of the
  * floor's surface, or go back up into it, in step.
  */
@@ -105,6 +107,22 @@ export function FloorReflection({
       for (const [list, moved] of lists) moved.style.transform = `translate3d(0,${-listPosition(list)}px,0)`;
       for (const [from, to] of inner) to.scrollTop = from.scrollTop;
     };
+    // How far what it shows stops short of its foot: what's in it too short to reach the floor (a short list, a stage
+    // with little on it) is reflected from where it ends, its copy brought down that far — as what reaches the floor is
+    // — not from the empty foot of its box. (Nothing to measure where it overflows: then it reaches its foot.)
+    const shortBy = (r: DOMRect) => {
+      if (source.scrollHeight > source.clientHeight + 1) return 0;
+      let foot = -Infinity;
+      for (const el of source.querySelectorAll("*")) {
+        const box = el.getBoundingClientRect();
+        if (box.width <= 0 || box.height <= 0 || box.bottom <= foot || el.closest("[data-no-reflect]")) continue;
+        // What's drawn: an element with nothing in it but text (or nothing), or one with a border along its foot.
+        if (el.childElementCount === 0 || parseFloat(getComputedStyle(el).borderBottomWidth) > 0) foot = box.bottom;
+      }
+      if (foot === -Infinity) return 0;
+      const pad = parseFloat(getComputedStyle(source).paddingBottom) || 0;
+      return Math.max(0, r.bottom - pad - foot);
+    };
     // Just under it, as wide as it — its copy as tall as it, turned over about its foot.
     // Where it stands, not where it's slid to on its way into (or out of) the floor.
     const place = () => {
@@ -113,12 +131,16 @@ export function FloorReflection({
       out.style.width = `${r.width}px`;
       out.style.top = `${r.bottom - ownShift(source)}px`;
       cp.style.height = `${r.height}px`;
+      // (Moved by its place, not its transform or translate: those are for following a list's scroll, and its rise and
+      // sink.)
+      if (content.current) content.current.style.top = `${shortBy(r)}px`;
       follow();
     };
     const recopy = () => {
       const next = document.createElement("div");
       // As tall as the copy at least: moved (transformed), it's what anything placed within the copy sizes against.
       next.style.minHeight = "100%";
+      next.style.position = "relative";
       // Moved by the graphics card, not repainted, as it follows.
       next.style.willChange = "transform";
       next.append(...[...source.childNodes].map((n) => n.cloneNode(true)));
