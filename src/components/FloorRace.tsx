@@ -31,8 +31,7 @@ const WALL_AHEAD_OPACITY = 0.1;
 /** How tall a wall stands for the gap back to the row behind it: about two gaps — its logo still big enough to read,
  * the wall overlapping only the row just behind. */
 const WALL_REACH = 2;
-/** How much of the floor's depth a phone's front row could be brought back by, for a pair of grid lines to fit there
- * (the walls then measured by the pair one further out, see FloorRace). */
+/** How much of the floor's depth a phone's front row may be brought back by, for a wider pair of grid lines to fit. */
 const FRONT_GIVE = 0.4;
 /** A floor narrower than this (px) is a phone's (the tab bar's, not the header's, see TabBar). */
 const PHONE_FLOOR_PX = 744;
@@ -161,24 +160,23 @@ export function FloorRace({
   // FRONT_GIVE of the floor) where that lets a wider pair in. (Too narrow a floor for any: its width there instead.)
   const half = W / 2 - box.left;
   const reach = Math.min(half - 2, box.width - half - rFront - 2);
-  // The outermost pair of grid lines on the screen at the front row, with the front row brought back by up to `give` of
-  // the floor's depth (where the floor's that much less spread) — -1 for none.
+  // How far back the front row stands for grid-line pair `k` to be on the screen there (where the floor's that much
+  // less spread), and the outermost pair on the screen with it brought back by up to `give` of the floor's depth — -1
+  // for none.
+  const backFor = (k: number) => {
+    const s = reach / ((k + 0.5) * GRID_PX);
+    return s <= 1 ? -Infinity : Math.min(dBottom, (PERSPECTIVE_PX * (1 - 1 / s)) / SIN);
+  };
   const widest = (give: number) => {
-    for (let k = Math.floor(reach / GRID_PX - 0.5); k >= 0; k--) {
-      const s = reach / ((k + 0.5) * GRID_PX);
-      if (s <= 1) continue;
-      if (Math.min(dBottom, (PERSPECTIVE_PX * (1 - 1 / s)) / SIN) >= dBottom - give * (dBottom - dB)) return k;
-    }
+    for (let k = Math.floor(reach / GRID_PX - 0.5); k >= 0; k--) if (backFor(k) >= dBottom - give * (dBottom - dB)) return k;
     return -1;
   };
-  // From tablet width up, the outermost pair on the screen at the box's bottom. On a phone's narrow floor, one pair
-  // further out than would fit even with the front row brought back a little (FRONT_GIVE): the walls longer for it,
-  // though in the rows toward the front, where the floor's spread wider, they start (and the longest end) past the
-  // screen's sides. Either way the front row on the box's bottom, the rows the whole floor's depth to spread over.
+  // From tablet width up, the outermost pair on the screen at the box's bottom, the front row there. On a phone's
+  // narrow floor, a wider pair where bringing the front row back a little (FRONT_GIVE) lets one in, and the front row
+  // brought back that far.
   const phone = box.width < PHONE_FLOOR_PX;
-  const fitted = widest(phone ? FRONT_GIVE : 0);
-  const line = fitted >= 0 && phone ? fitted + 1 : fitted;
-  const dF = dBottom;
+  const line = widest(phone ? FRONT_GIVE : 0);
+  const dF = phone && line >= 0 ? backFor(line) : dBottom;
   // The rows apart in the floor's depth by as much as their walls are tall there: further apart toward the back (where
   // the floor's seen closed up) and closer toward the front — evenly apart in -ln(P - d sin) — so the walls overlap the
   // rows behind them alike, front to back, rather than piling up at the back.
