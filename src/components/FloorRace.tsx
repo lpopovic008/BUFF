@@ -148,8 +148,8 @@ export function FloorRace({
     .sort((a, b) => b.by - a.by || a.i - b.i)
     .forEach(({ i }, row) => rowOf.set(i, row));
 
-  // The rows, laid on the floor from the box's top (the back row a gap in front of it, its wall standing up into that
-  // gap) to a front row on the box's bottom (see below for how far apart). The front row's logo no bigger than its row
+  // The rows, laid on the floor from its very back, by the horizon (the back row's wall standing up against it), to a
+  // front row on the box's bottom (see below for how far apart). The front row's logo no bigger than its row
   // has room for; every other one smaller the further back it is.
   const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
   const dB = floorDepth(box.top + 2, H, share);
@@ -188,7 +188,9 @@ export function FloorRace({
   // Each row's logo — and so its wall — just short of the gap back to the row behind it (see WALL_REACH), the front
   // row's gap setting them all: the gaps on the screen grow toward the front just as the logos do (see above), so every
   // wall then fits its own gap, none overlapping another.
-  const rowY = (row: number) => floorY(depthAt(qB + ((qF - qB) * (row + 1)) / n), H, share);
+  // (The back row on the floor's very back, the front row on its front, the rest between: the whole floor used.)
+  const rowDepth = (row: number) => depthAt(n > 1 ? qB + ((qF - qB) * row) / (n - 1) : qF);
+  const rowY = (row: number) => floorY(rowDepth(row), H, share);
   const rRow = n > 1 ? Math.max(3, Math.min(rFront, ((rowY(n - 1) - rowY(n - 2)) * WALL_REACH) / 2)) : rFront;
   const [a0, a1] =
     line >= 0
@@ -199,7 +201,7 @@ export function FloorRace({
   const lanes = runners.map((runner, i) => {
     const row = rowOf.get(i) ?? i;
     // Its row's line in the floor, its logo's size there, and its wall as tall as the logo.
-    const d = depthAt(qB + ((qF - qB) * (row + 1)) / n);
+    const d = rowDepth(row);
     const r = Math.max(2.5, (rRow * floorScale(d)) / sF);
     const p = Math.max(0, shown.get(runner.key) ?? 0);
     const [x0, base] = at(a0, d);
