@@ -41,31 +41,39 @@ export function ThemeSection() {
     setExportTheme(id);
   };
   return (
-    <div role="radiogroup" aria-label="Export theme" className="grid grid-cols-3 gap-2">
-      {RECAP_THEMES.map((theme) => {
-        const on = shown === theme.id;
-        const locked = !pro && theme.id !== DEFAULT_RECAP_THEME;
-        return (
-          <button
-            key={theme.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => pick(theme.id)}
-            className="flex min-w-0 flex-col gap-1 text-left transition-transform active:scale-95"
-          >
-            <Swatch theme={theme} />
-            <span
-              className={`flex w-full items-center justify-between gap-1 px-1 py-0.5 text-xs font-semibold ${
-                on ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : "text-ink-secondary"
-              }`}
+    // All six in a row where the column's wide enough for them, else in two rows of three.
+    <div className="@container">
+      <div role="radiogroup" aria-label="Export theme" className="grid grid-cols-3 gap-2 @[440px]:grid-cols-6">
+        {RECAP_THEMES.map((theme) => {
+          const on = shown === theme.id;
+          const locked = !pro && theme.id !== DEFAULT_RECAP_THEME;
+          return (
+            <button
+              key={theme.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={locked ? `${theme.name} (Commish Pro)` : theme.name}
+              onClick={() => pick(theme.id)}
+              // The one picked outlined, all of it, as well as its name lit.
+              className={`relative flex min-w-0 flex-col border p-1 text-left transition-transform active:scale-95 ${on ? "border-ink-primary" : "border-transparent"}`}
             >
-              <span className="truncate">{theme.name}</span>
-              {locked ? <span className="text-[0.5625rem] font-extrabold uppercase tracking-wide text-accent">Pro</span> : null}
-            </span>
-          </button>
-        );
-      })}
+              {/* Pro's, without it: faintly blurred, "Pro" outlined over its middle. */}
+              <span className={`flex min-w-0 flex-col gap-1 ${locked ? "opacity-70 blur-[1.5px]" : ""}`}>
+                <Swatch theme={theme} />
+                <span className={`w-full truncate px-1 py-0.5 text-xs font-semibold ${on ? "bg-[var(--map-tag)] text-[var(--map-tag-ink)]" : "text-ink-secondary"}`}>
+                  {theme.name}
+                </span>
+              </span>
+              {locked ? (
+                <span aria-hidden className="absolute inset-0 flex items-center justify-center">
+                  <span className="border border-current px-1 text-[0.5625rem] font-extrabold uppercase leading-[1.4] tracking-wide text-accent">Pro</span>
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

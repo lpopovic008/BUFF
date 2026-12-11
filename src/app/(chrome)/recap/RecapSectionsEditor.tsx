@@ -152,16 +152,20 @@ function DetailAi({ section, facts, leagueName, week, value, onChange }: DetailA
   };
   const label = !leagueName || lines.length === 0 ? "AI details: once this week's results are in" : status === "error" && error ? `AI details: ${error}` : "Write details with AI";
   return (
-    <button
-      type="button"
-      onClick={write}
-      disabled={status === "writing" || !leagueName || lines.length === 0}
-      title={label}
-      aria-label={label}
-      className={`rn-detail-ai ${status === "error" ? "rn-detail-ai-error" : ""}`}
-    >
-      {status === "writing" ? "…" : "✨"}
-    </button>
+    // Without Pro, "Pro" outlined to its right, as by the AI Recap's button.
+    <span className="flex shrink-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={write}
+        disabled={status === "writing" || !leagueName || lines.length === 0}
+        title={label}
+        aria-label={label}
+        className={`rn-detail-ai ${status === "error" ? "rn-detail-ai-error" : ""}`}
+      >
+        {status === "writing" ? "…" : "✨"}
+      </button>
+      {pro ? null : <ProBadge />}
+    </span>
   );
 }
 

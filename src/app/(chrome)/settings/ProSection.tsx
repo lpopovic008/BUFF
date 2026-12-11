@@ -23,10 +23,10 @@ const QUIET = "text-xs font-bold uppercase tracking-wide text-ink-muted underlin
 const PERKS = ["AI-written recaps", "Every export theme, and exports split for group chats", "Payouts: rules, ledger and the payouts view", "The neon look around the app"];
 /** What it doesn't come with, beside them. */
 const NOT_INCLUDED = [
-  `A tax: $${PRO_PRICE} flat per month`,
-  "A hassle to cancel: one tap cancellation",
-  "Screwed: Pro for the entire month even after cancelled",
-  "A contract: month to month",
+  `No tax: $${PRO_PRICE} flat per month`,
+  "No contract: pay monthly as you wish",
+  "No hassle to cancel: one tap cancellation",
+  "No screwing over: Pro for the entire month even after cancelled",
 ];
 
 /**
@@ -220,25 +220,32 @@ function resumeStart(paidTo: string | null): string | null {
 
 /** What Pro comes with, and what it doesn't, side by side. */
 function Pitch() {
-  const column = (heading: string, mark: string, items: string[]) => (
-    <div className="flex min-w-0 flex-col gap-1">
-      <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">{heading}</h3>
-      <ul className="flex flex-col gap-1 text-xs text-ink-secondary">
-        {items.map((item) => (
-          <li key={item} className="flex gap-1.5">
-            <span aria-hidden className="shrink-0 text-ink-primary">
-              {mark}
-            </span>
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+  const column = (mark: string, items: string[]) => (
+    <ul className="flex min-w-0 flex-col gap-1 text-xs text-ink-secondary">
+      {items.map((item) => (
+        <li key={item} className="flex gap-1.5">
+          <span aria-hidden className="shrink-0">
+            {mark}
+          </span>
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
   );
   return (
-    <div className="grid grid-cols-2 gap-4">
-      {column("What you get", "+", PERKS)}
-      {column("What you don't get", "–", NOT_INCLUDED)}
+    <div className="flex flex-col gap-2">
+      {/* Over both lists: the price, as half a cup of coffee — a cup cut down its middle, its left half left. */}
+      <h3 className="text-sm font-extrabold leading-snug text-ink-primary">
+        For half a cup of coffee a month{" "}
+        <span role="img" aria-label="half a cup of coffee" className="inline-block w-[0.6em] overflow-hidden whitespace-nowrap align-bottom">
+          ☕
+        </span>{" "}
+        you get:
+      </h3>
+      <div className="grid grid-cols-2 gap-4">
+        {column("✅", PERKS)}
+        {column("🚫", NOT_INCLUDED)}
+      </div>
     </div>
   );
 }
