@@ -1,7 +1,8 @@
 // billing: everything a signed-in user does about Commish Pro from Settings (see docs/payments.md) — POST
 // { action, ... } with their session token (supabase-js's functions.invoke sends it), checked here:
 //
-//   stripe-checkout { returnUrl }  → { url }  Stripe's own checkout page, $5/month, back to returnUrl after.
+//   stripe-checkout { returnUrl }  → { url }  Stripe's own checkout page, $5/month (a first-timer's first week free),
+//                                              back to returnUrl after.
 //   stripe-portal   { returnUrl }  → { url }  Stripe's page for their card and invoices.
 //   paypal-activate { id }         → { ok }   The PayPal subscription they just approved (in PayPal's own button),
 //                                              checked with PayPal — that it's ours, active and theirs — and saved.
@@ -11,6 +12,9 @@
 // "Verify JWT" stays on: the caller sends a signed-in user's token.
 
 import { adminClient, env, paypal, stripe, syncPayPal, syncStripe } from "../_shared/billing.ts";
+
+/** How long a first-timer's free trial lasts (days) — as the app says it (see pro.ts' TRIAL_DAYS). */
+const TRIAL_DAYS = 7;
 
 const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?commish\.win$/, /^https:\/\/lpopovic008\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^capacitor:\/\/localhost$/];
 /** The site's own domain, once it has one (the SITE_ORIGIN secret, e.g. "https://commish.app"): its pages may too. */
@@ -73,7 +77,9 @@ Deno.serve(async (req) => {
           client_reference_id: user.id,
           // Their customer from before, where they've had one (else Stripe makes one, with the email they give it).
           ...(mine?.stripe_customer ? { customer: mine.stripe_customer } : {}),
-          subscription_data: { metadata: { user_id: user.id } },
+          // A first-timer (never had Pro, by any way: no row of theirs) gets the free week first — the card taken now,
+          // the first $5 when it's up, nothing if they cancel before.
+          subscription_data: { metadata: { user_id: user.id }, ...(mine ? {} : { trial_period_days: TRIAL_DAYS }) },
           allow_promotion_codes: true,
         });
         return reply({ url: session.url });
@@ -87,7 +93,14 @@ Deno.serve(async (req) => {
       case "paypal-activate": {
         if (typeof body.id !== "string") return reply({ error: "No subscription" }, 400);
         const sub = await paypal<{ plan_id: string; custom_id?: string }>("GET", `/v1/billing/subscriptions/${encodeURIComponent(body.id)}`);
-        if (sub.plan_id !== env("PAYPAL_PLAN_ID") || sub.custom_id !== user.id) return reply({ error: "That isn't your Commish Pro subscription" }, 400);
+        const trialPlan = env("PAYPAL_TRIAL_PLAN_ID");
+        const isTrial = trialPlan !== "" && sub.plan_id === trialPlan;
+        if ((sub.plan_id !== env("PAYPAL_PLAN_ID") && !isTrial) || sub.custom_id !== user.id) return reply({ error: "That isn't your Commish Pro subscription" }, 400);
+        // The free week's for first-timers only: anyone who's had Pro before has the one with the trial undone.
+        if (isTrial && mine) {
+          await paypal("POST", `/v1/billing/subscriptions/${encodeURIComponent(body.id)}/cancel`, { reason: "Free trial is for first-timers" });
+          return reply({ error: "The free week is for first-time subscribers. Nothing was charged; subscribe again to start Pro." }, 400);
+        }
         await syncPayPal(db, body.id, user.id);
         return reply({ ok: true });
       }

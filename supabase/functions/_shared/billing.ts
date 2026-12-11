@@ -4,7 +4,8 @@
 //
 // Secrets (Supabase → Edge Functions → Secrets), each needed only for its own way to pay:
 //   STRIPE_SECRET_KEY, STRIPE_PRICE_ID, STRIPE_WEBHOOK_SECRET
-//   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_PLAN_ID, PAYPAL_WEBHOOK_ID, PAYPAL_ENV ("sandbox" while testing)
+//   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_PLAN_ID, PAYPAL_WEBHOOK_ID, PAYPAL_ENV ("sandbox" while testing),
+//   PAYPAL_TRIAL_PLAN_ID (optional: the plan with a first-timer's free week in front)
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 

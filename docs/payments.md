@@ -105,6 +105,14 @@ Use **Sandbox** first.
 5. **Repository variables:** on GitHub, go to **Settings → Secrets and variables → Actions → Variables** and add
    `PAYPAL_CLIENT_ID` and `PAYPAL_PLAN_ID`. These are the same values as above. They're public, because PayPal's
    button needs them in the page.
+6. **Free week (optional):** first-time subscribers get 7 days free. By card that needs nothing from you: Stripe's
+   checkout adds it. PayPal needs a second plan with the trial built in.
+   - In PayPal, **Pay & Get Paid → Subscriptions → Create plan**, the same product, with a **free trial** of
+     **7 days**, then $5.00 every month. Copy its id (`P-…`).
+   - Add it as the Supabase secret `PAYPAL_TRIAL_PLAN_ID` and the repository variable `PAYPAL_TRIAL_PLAN_ID`.
+
+   Without it, first-timers paying with PayPal start at $5 straight away (the pop-up says so), and the free week is
+   by card only.
 
 ## 5. Deploy and switch on
 
@@ -146,6 +154,9 @@ Once the site's rebuilt:
 
 - **Cancelling is one tap.** Settings → Commish Pro → **Cancel subscription**, then confirm. Renewal stops, and Pro
   lasts to the end of what's been paid for. With a card, **Keep my subscription** takes it back.
+- **The free week is for first-timers.** Anyone who has ever had Pro (paid, comped, refunded or cancelled) goes
+  straight to $5. Cancelling during the free week costs nothing, and Pro lasts to the end of the week. In Stripe,
+  **Settings → Billing → Subscriptions and emails** can email a reminder before a trial ends.
 - **A refund ends Pro right away.** Refund a Pro payment in Stripe or PayPal and the subscription is cancelled there
   and then (it won't renew), and Pro ends at once — not at the end of the month it had paid for. This needs the
   `charge.refunded` (Stripe) and `PAYMENT.SALE.REFUNDED` (PayPal) webhook events above. To keep someone on Pro after

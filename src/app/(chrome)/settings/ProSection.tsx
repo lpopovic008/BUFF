@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PRO_PRICE, payMethods, subscriptionLine } from "@/lib/pro";
+import { PRO_PRICE, TRIAL_DAYS, payMethods, subscriptionLine } from "@/lib/pro";
 import {
   activatePayPal,
   cancelSubscription,
@@ -92,6 +92,10 @@ export function ProSection() {
   if (!loaded) return <p className="text-sm text-ink-secondary">Loading…</p>;
 
   const subscribed = !!sub && sub.status !== "canceled" && pro;
+  // Never had Pro, by any way (no subscription of theirs at all): a free week first (see TRIAL_DAYS).
+  const firstTimer = !sub;
+  // PayPal's free week is a plan of its own (see docs/payments.md): without one, PayPal's charges from the start.
+  const paypalTrial = firstTimer && !!PAYPAL_TRIAL_PLAN;
   return (
     <div className="flex flex-col gap-3 text-sm">
       {welcome && subscribed ? <p className="font-bold text-status-good">Welcome to Commish Pro.</p> : null}
@@ -164,11 +168,15 @@ export function ProSection() {
           ) : (
             <>
               <button type="button" className={`${BUTTON} self-start`} onClick={() => setChoosing(true)}>
-                Get started · ${PRO_PRICE}/month
+                {firstTimer ? `Start your free week · then $${PRO_PRICE}/month` : `Get started · $${PRO_PRICE}/month`}
               </button>
               {/* Every way to pay, in one window: card (Stripe's checkout page) and PayPal (its own buttons). */}
               <Popup title="Commish Pro" open={choosing} onClose={() => setChoosing(false)}>
-                <p className="text-xs text-ink-secondary">${PRO_PRICE} a month, tax included. Cancel any time in one tap.</p>
+                <p className="text-xs text-ink-secondary">
+                  {firstTimer
+                    ? `Free for ${TRIAL_DAYS} days, then $${PRO_PRICE} a month, tax included. Cancel in one tap before then and you pay nothing.`
+                    : `$${PRO_PRICE} a month, tax included. Cancel any time in one tap.`}
+                </p>
                 {methods.includes("stripe") ? (
                   <button
                     type="button"
@@ -177,7 +185,7 @@ export function ProSection() {
                     className="flex h-[35px] w-full items-center justify-center gap-2 bg-[#635bff] text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     <StripeMark />
-                    Pay by card
+                    {firstTimer ? "Start free week by card" : "Pay by card"}
                   </button>
                 ) : null}
                 {methods.includes("stripe") && methods.includes("paypal") && paypalReady() ? (
@@ -190,6 +198,7 @@ export function ProSection() {
                 {methods.includes("paypal") && userId ? (
                   <PayPalSubscribe
                     userId={userId}
+                    planId={paypalTrial ? PAYPAL_TRIAL_PLAN : undefined}
                     onDone={() =>
                       run(async () => {
                         setChoosing(false);
@@ -197,6 +206,9 @@ export function ProSection() {
                     }
                     onError={setError}
                   />
+                ) : null}
+                {firstTimer && !paypalTrial && methods.includes("paypal") && methods.includes("stripe") && paypalReady() ? (
+                  <p className="text-[0.625rem] text-ink-muted">With PayPal, the ${PRO_PRICE} starts today; the free week&rsquo;s by card.</p>
                 ) : null}
                 {error ? <p className="text-xs font-bold text-status-critical">{error}</p> : null}
               </Popup>
@@ -250,6 +262,9 @@ function Pitch() {
   );
 }
 
+/** PayPal's plan with the free week in front (see docs/payments.md), if one's been made. */
+const PAYPAL_TRIAL_PLAN = (process.env.NEXT_PUBLIC_PAYPAL_TRIAL_PLAN_ID ?? "").trim();
+
 /** Whether PayPal's button has what it needs to show (its app and plan), for the "or" between it and the card's. */
 const paypalReady = () => !!(process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "").trim() && !!(process.env.NEXT_PUBLIC_PAYPAL_PLAN_ID ?? "").trim();
 
@@ -302,8 +317,11 @@ function PayPalSubscribe({
   onDone,
   onError,
   startAt,
+  planId: plan,
 }: {
   userId: string;
+  /** Its plan, if not the usual $5 one: a first-timer's, with the free week in front. */
+  planId?: string;
   onDone: () => void;
   onError: (e: string) => void;
   /** When its first charge is to be (ISO), if not straight away: resuming, when the month already paid for ends. */
@@ -312,7 +330,7 @@ function PayPalSubscribe({
   const box = useRef<HTMLDivElement>(null);
   // (Trimmed: a value pasted into a repository variable can bring a line break with it, which PayPal turns away.)
   const clientId = (process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "").trim();
-  const planId = (process.env.NEXT_PUBLIC_PAYPAL_PLAN_ID ?? "").trim();
+  const planId = plan || (process.env.NEXT_PUBLIC_PAYPAL_PLAN_ID ?? "").trim();
   useEffect(() => {
     if (!clientId || !planId || !box.current) return;
     let buttons: PayPalButtons | null = null;

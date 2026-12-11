@@ -49,6 +49,7 @@ jobs:
           NEXT_PUBLIC_PAY_METHODS: ${{ vars.PAY_METHODS }}
           NEXT_PUBLIC_PAYPAL_CLIENT_ID: ${{ vars.PAYPAL_CLIENT_ID }}
           NEXT_PUBLIC_PAYPAL_PLAN_ID: ${{ vars.PAYPAL_PLAN_ID }}
+          NEXT_PUBLIC_PAYPAL_TRIAL_PLAN_ID: ${{ vars.PAYPAL_TRIAL_PLAN_ID }}
           # The site's own domain once it has one (e.g. "commish.app", see docs/website.md): served from its root
           # there, rather than from /BUFF on github.io. Unset, it stays at the github.io address.
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
