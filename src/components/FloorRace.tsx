@@ -90,13 +90,13 @@ function useFloorColor(): string {
 }
 
 /**
- * Every team's score as a wall of light standing on the room's floor, running from the back of the floor (the horizon,
- * where it meets the back wall) toward you as far as it's scored: each team a lane, by what it's scored (its projected
- * total settling a tie), the least on the left to the most on the right — laid on the floor in its perspective,
+ * Every team's score as a wall of light standing on the room's floor, running from the front of the floor (the screen's
+ * bottom) back toward the horizon as far as it's scored: each team a lane, by projected total (its score, till the
+ * projections are in), the least on the left to the most on the right — laid on the floor in its perspective,
  * closing in toward the back. A team's wall stands as tall as its logo, a see-through sheet in its logo's main color
  * (its second, where the main one would be lost on the floor) with glowing edges — yours, for a Commish Pro member, in
- * the neon's pink, cyan and green instead — its logo at its front end; then, faint and dashed, on as far as its
- * projected total (what's still to come). The front of the floor — the box's bottom — stands for the most any team's
+ * the neon's pink, cyan and green instead — its logo at its far end; then, faint and dashed, on back as far as its
+ * projected total (what's still to come). The back of the floor — the horizon — stands for the most any team's
  * projected (or has scored past it), so the leader's wall can run the floor's whole depth. Each is a button (the arrow
  * keys move along them). `box` is where it's drawn on the screen, in a room `room` big whose horizon is `share` of the
  * way down.
@@ -137,15 +137,15 @@ export function FloorRace({
     return [W / 2 + a * k - box.left, hinge + (d * COS - h * SIN) * k - box.top];
   };
 
-  // Each runner's lane, from the left: by what it's scored, least first — the highest scoring on the right — its
-  // projected total settling a tie (as before anyone's scored), then the one given first further left.
+  // Each runner's lane, from the left: by projected total (its score, till the projections are in), least first — the
+  // most projected on the right — what it's scored settling a tie, then the one given first further left.
   const laneOf = new Map<number, number>();
   runners
     .map((r, i) => ({ i, points: r.points, projected: r.projected ?? r.points }))
-    .sort((a, b) => a.points - b.points || a.projected - b.projected || b.i - a.i)
+    .sort((a, b) => a.projected - b.projected || a.points - b.points || b.i - a.i)
     .forEach(({ i }, lane) => laneOf.set(i, lane));
 
-  // The floor from its very back, by the horizon, where every wall starts, to its front on the box's bottom, which
+  // The floor from its front, on the box's bottom, where every wall starts, to its very back, by the horizon, which
   // stands for the most points. The lanes evenly across it there, each logo as big as its lane has room for at the front
   // (a wall's as tall as its logo, standing the same height all the way back, so smaller there as the floor is).
   const dB = floorDepth(H * share + 1, H, share);
@@ -156,7 +156,7 @@ export function FloorRace({
   const laneW = (aR - aL) / n;
   // A logo's radius, and so a wall's height, on the floor (the screen's at the front, as the floor magnifies it there).
   const R = rFront / sF;
-  const dOf = (points: number) => dB + ((dF - dB) * Math.min(Math.max(points, 0), full)) / full;
+  const dOf = (points: number) => dF - ((dF - dB) * Math.min(Math.max(points, 0), full)) / full;
 
   const lanes = runners.map((runner, i) => {
     const lane = laneOf.get(i) ?? i;
@@ -172,24 +172,24 @@ export function FloorRace({
       backTop: up(a, from, 2 * R),
     });
     const wall = (c: ReturnType<typeof corners>) => pts([c.backBase, c.frontBase, c.frontTop, c.backTop]);
-    // What's scored, a lit wall from the back of the floor up to its logo; what's still to come, a faint one on from
-    // there to its projected total.
-    const s0 = dP > dB ? corners(dB, dP) : null;
+    // What's scored, a lit wall from the front of the floor back to its logo; what's still to come, a faint one on
+    // back from there to its projected total.
+    const s0 = dP < dF ? corners(dP, dF) : null;
     const scored = s0 ? { body: wall(s0), ...s0 } : null;
-    const a0 = dEnd > dP ? corners(dP, dEnd) : null;
+    const a0 = dEnd < dP ? corners(dEnd, dP) : null;
     const ahead = a0 ? { body: wall(a0), ...a0 } : null;
     const neon = member && !!runner.mine;
     const color = neon
       ? `url(#${id}-neon-ring)`
       : (runner.logo && colorOnFloor(colors.get(runner.logo) ?? [], floorColor)) || "var(--ink-secondary)";
-    // Its logo standing at the front end of what it's scored, as tall as the wall there.
+    // Its logo standing at the far end of what it's scored, as tall as the wall there.
     const r = Math.max(2.5, R * floorScale(dP));
     const [tx, ty] = up(a, dP, R);
     const cx = Math.min(Math.max(tx, r + 1), box.width - r - 1);
     const cy = Math.min(ty, box.height - r - 1);
-    // Its wall's own run from the back to its end, for the neon (along the wall, not up it).
-    const [bx, by] = up(a, dB, 0);
-    const [ex, ey] = up(a, Math.max(dP, dEnd), 0);
+    // Its wall's own run from the front to its end, for the neon (along the wall, not up it).
+    const [bx, by] = up(a, dF, 0);
+    const [ex, ey] = up(a, Math.min(dP, dEnd), 0);
     const trail = neon ? { x1: bx, y1: by, x2: ex, y2: ey } : null;
     return { runner, i, slot: lane, across: a, cx, cy, r, scored, ahead, color, trail };
   });
@@ -258,7 +258,7 @@ export function FloorRace({
               <>
                 <polygon points={l.ahead.body} fillOpacity={WALL_AHEAD_OPACITY} stroke="none" />
                 <polyline
-                  points={pts([l.ahead.backTop, l.ahead.frontTop, l.ahead.frontBase])}
+                  points={pts([l.ahead.frontTop, l.ahead.backTop, l.ahead.backBase])}
                   fill="none"
                   strokeOpacity={AHEAD_OPACITY}
                   strokeWidth={1}
@@ -270,7 +270,7 @@ export function FloorRace({
               <>
                 <polygon points={l.scored.body} fillOpacity={WALL_OPACITY} stroke="none" />
                 <g fill="none" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" filter={`url(#${id}-glow)`}>
-                  <polyline points={pts([l.scored.backTop, l.scored.frontTop, l.scored.frontBase, l.scored.backBase])} />
+                  <polyline points={pts([l.scored.frontTop, l.scored.backTop, l.scored.backBase, l.scored.frontBase])} />
                 </g>
               </>
             ) : null}

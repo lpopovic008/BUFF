@@ -46,7 +46,8 @@ const NEON_ID = "tabbar-neon";
  * PageViews), its button fans its other views out over it in a half circle (see
  * ViewFan) — at once when it's gone to, and at a press when it's up; pressed again, it
  * puts up the view it opens on, and a view picked from the fan is put up, the fan
- * folding back into the button either way.
+ * folding back into the button either way — the view picked then standing in the
+ * button, its icon in the page's place.
  * It publishes its height as --tabbar-h, so the page leaves room for it under its end.
  */
 export function TabBar() {
@@ -127,12 +128,16 @@ export function TabBar() {
         {tabs.map(({ href, label, icon: Icon, active }) => {
           const sub = active && pageViews?.parent === href ? pageViews : null;
           const fanOpen = sub !== null && fanShown === href;
+          // A view picked from its fan stands in its button once the fan's folded away; the page's own icon otherwise (and
+          // while it's out, when a press of it puts up the view it opens on).
+          const picked = sub && !fanOpen && sub.active !== sub.views[0].id ? sub.views.find((v) => v.id === sub.active) : undefined;
+          const Shown = picked?.icon ?? Icon;
           return (
             <div key={href} className="relative flex h-full min-w-0 flex-1">
               <Link
                 href={href}
-                aria-label={label}
-                title={label}
+                aria-label={picked ? `${label}: ${picked.label}` : label}
+                title={picked ? picked.label : label}
                 aria-current={active ? "page" : undefined}
                 aria-expanded={sub ? fanOpen : undefined}
                 onClick={(e) => {
@@ -151,7 +156,7 @@ export function TabBar() {
                 className={tabClass(active)}
               >
                 <span className={iconClass(active)}>
-                  <Icon width={22} height={22} {...neon(active)} />
+                  <Shown width={22} height={22} {...neon(active)} />
                 </span>
               </Link>
               {sub ? <ViewFan views={sub} open={fanOpen} onPicked={() => setFan(null)} neon={neon} /> : null}
@@ -164,25 +169,30 @@ export function TabBar() {
 }
 
 /** How far from its button's middle a fan's views stand (px), and how far up the half circle's middle is lifted off it. */
-const FAN_RADIUS = 80;
-const FAN_LIFT = 18;
+const FAN_RADIUS = 52;
+const FAN_LIFT = 14;
+/** How far apart, along the half circle, the views stand (px, middle to middle): their icons close, not touching. */
+const FAN_GAP = 34;
 /** The half circle's ends, short of level (degrees), so the views at them sit over the bar, not on its other buttons. */
-const FAN_END = 12;
-/** Room kept between a view and the screen's side (px): its own half width and a little more. */
-const FAN_SIDE = 28;
+const FAN_END = 10;
+/** Room kept between a view's middle and the screen's side (px). */
+const FAN_SIDE = 18;
 /** How long after the one before each view shoots out (ms), and how long it takes. */
 const FAN_STAGGER = 35;
 const FAN_MS = 170;
 
 /** Where along the half circle (degrees, 0 at the right, 180 at the left) each of `count` views stands, for a button
- * whose middle is `cx` across a screen `width` wide: spread evenly over as much of it as stays on the screen. */
+ * whose middle is `cx` across a screen `width` wide: FAN_GAP apart, as near straight up over the button as staying on
+ * the screen lets them be (spread over all the room there is, if they'd not fit). */
 function fanAngles(count: number, cx: number, width: number): number[] {
   const deg = (r: number) => (r * 180) / Math.PI;
   const lo = Math.max(FAN_END, deg(Math.acos(Math.max(-1, Math.min(1, (width - FAN_SIDE - cx) / FAN_RADIUS)))));
   const hi = Math.min(180 - FAN_END, deg(Math.acos(Math.max(-1, Math.min(1, (FAN_SIDE - cx) / FAN_RADIUS)))));
-  if (count === 1) return [(lo + hi) / 2];
+  const step = Math.min(deg(FAN_GAP / FAN_RADIUS), count > 1 ? (hi - lo) / (count - 1) : 0);
+  const span = step * (count - 1);
+  const middle = Math.min(Math.max(90, lo + span / 2), hi - span / 2);
   // From the left end round to the right, in the views' order.
-  return Array.from({ length: count }, (_, k) => hi - ((hi - lo) * k) / (count - 1));
+  return Array.from({ length: count }, (_, k) => middle + span / 2 - step * k);
 }
 
 /**
@@ -235,7 +245,8 @@ function ViewFan({
               views.pick(v.id);
               onPicked();
             }}
-            className={`absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full border border-ink-primary/25 bg-page/70 backdrop-blur-[3px] transition-[transform,opacity] ease-out [-webkit-tap-highlight-color:transparent] motion-reduce:transition-none ${
+            // Just its icon — no bubble round it — set off from whatever's behind by a halo of the page's color.
+            className={`absolute left-0 top-0 flex h-9 w-9 items-center justify-center transition-[transform,opacity] ease-out [-webkit-tap-highlight-color:transparent] [filter:drop-shadow(0_0_2px_var(--page))_drop-shadow(0_0_4px_var(--page))] motion-reduce:transition-none ${
               open ? "pointer-events-auto opacity-100" : "opacity-0"
             } ${up ? "text-ink-primary" : "text-ink-secondary"}`}
             style={{
