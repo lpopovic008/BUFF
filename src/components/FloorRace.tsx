@@ -152,7 +152,8 @@ export function FloorRace({
   // front row on the box's bottom (see below for how far apart). The front row's logo no bigger than its row
   // has room for; every other one smaller the further back it is.
   const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
-  const dB = floorDepth(box.top + 2, H, share);
+  // (Right at the horizon: the back row's wall standing up over the foot of what's on the back wall is fine.)
+  const dB = floorDepth(H * share + 1, H, share);
   const dBottom = floorDepth(box.top + box.height - 2, H, share);
   // Every wall starts on one of the floor's own grid lines running back to the horizon, on the left, and the most points
   // reach the same line mirrored on the right — so the walls are measured by the floor and narrow toward the back with
@@ -172,12 +173,12 @@ export function FloorRace({
     return -1;
   };
   // From tablet width up, the outermost pair on the screen at the box's bottom. On a phone's narrow floor, a wider pair
-  // where bringing the front row back a little (FRONT_GIVE) lets one in — the rows then spreading down the floor as far
-  // as the front row's wall still starts on the screen (its logo, at the far end, kept on it), for room between them.
+  // where bringing the front row back a little (FRONT_GIVE) would let one in. Either way the front row right down on the
+  // box's bottom, by the tab bar, for all the room between the rows there is — on a phone its wall starting (and the
+  // longest ending) a hair past the screen's sides, its logo kept on it.
   const phone = box.width < PHONE_FLOOR_PX;
   const line = widest(phone ? FRONT_GIVE : 0);
-  const startsOn = line >= 0 ? (half - 2) / ((line + 0.5) * GRID_PX) : Infinity;
-  const dF = phone && line >= 0 && startsOn > 1 ? Math.min(dBottom, (PERSPECTIVE_PX * (1 - 1 / startsOn)) / SIN) : dBottom;
+  const dF = dBottom;
   // The rows apart in the floor's depth by as much as their walls are tall there: further apart toward the back (where
   // the floor's seen closed up) and closer toward the front — evenly apart in -ln(P - d sin) — so the walls overlap the
   // rows behind them alike, front to back, rather than piling up at the back.
