@@ -170,7 +170,7 @@ function historyModel(): Solid[] {
 /** Each button, in order (the bench first): what it's for, and what stands on the floor for it (see Solid). */
 export const FLOOR_ACTIONS: { id: FloorAction; label: string; model: () => Solid[] }[] = [
   { id: "bench", label: "Bench", model: benchModel },
-  { id: "graph", label: "Timeline", model: graphModel },
+  { id: "graph", label: "Momentum", model: graphModel },
   { id: "writeups", label: "Recap", model: writeupsModel },
   { id: "payouts", label: "Payouts", model: payoutsModel },
   { id: "history", label: "League history", model: historyModel },

@@ -753,7 +753,7 @@ function WallWeek({ box }: { box: (el: HTMLDivElement | null) => void }) {
 /** The League Room's views from tablet width up, after its lineups, in the order they're stepped through (the bench's
  * its own button, beside the lineups). */
 const DESK_VIEWS: FloorAction[] = ["graph", "writeups", "payouts", "history"];
-const DESK_VIEW_LABELS = ["Lineups", "Timeline", "Recap", "Payouts", "History"];
+const DESK_VIEW_LABELS = ["Lineups", "Momentum", "Recap", "Payouts", "History"];
 
 /** Each view's icon (the lineups' the League's own, see TabBar), for the app's navigation to show them by. */
 const VIEW_ICON: Record<FloorAction | "lineups", PageView["icon"]> = {

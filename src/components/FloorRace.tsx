@@ -27,9 +27,9 @@ const MOVE_MS = 900;
 const AHEAD_OPACITY = 0.35;
 /** How much of its row a bar takes up, front to back — skinny, the rest room between them. */
 const BAR_SHARE = 0.32;
-/** How high a bar's scored part stands off the floor, for how deep it is: the floor seen so nearly edge on, about as tall on
- * the screen as it is deep there — a low slab on it. */
-const BAR_HEIGHT = 0.15;
+/** How high a bar's scored part stands off the floor, for how deep it is: the floor seen so nearly edge on, about three
+ * times as tall on the screen as it is deep there — a block standing up off it. */
+const BAR_HEIGHT = 0.5;
 const SIN = Math.sin((FLOOR_TILT * Math.PI) / 180);
 const COS = Math.cos((FLOOR_TILT * Math.PI) / 180);
 
