@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { floorDepth, floorPoint, floorScale, FLOOR_TILT, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
+import { floorDepth, floorPoint, floorScale, FLOOR_TILT, GRID_PX, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
 import { colorOnFloor, logoColor } from "@/lib/logo-color";
 import { useProMember } from "@/lib/billing";
 
@@ -25,13 +25,12 @@ const LEAST_RACE_POINTS = 1;
 const MOVE_MS = 900;
 /** How strongly a bar's still-to-come part is drawn, on toward its projected total past its logo. */
 const AHEAD_OPACITY = 0.35;
-/** How much of its row a bar takes up, front to back — skinny, the rest room between them. */
-const BAR_SHARE = 0.32;
-/** How high a bar's scored part stands off the floor, for how deep it is: the floor seen so nearly edge on, about three
- * times as tall on the screen as it is deep there — a block standing up off it. */
-const BAR_HEIGHT = 0.5;
+/** How strongly a wall's sheet of color shows, where it's scored and on ahead of its logo. */
+const WALL_OPACITY = 0.38;
+const WALL_AHEAD_OPACITY = 0.1;
+/** How much of the floor's depth the front row may be brought back by, for a wider pair of grid lines to measure by. */
+const FRONT_GIVE = 0.4;
 const SIN = Math.sin((FLOOR_TILT * Math.PI) / 180);
-const COS = Math.cos((FLOOR_TILT * Math.PI) / 180);
 
 /** Each team's points (or projected total) as shown: eased to it as it changes, from nothing at first (the race run in). */
 function useEasedPoints(runners: { key: string; points: number }[]): Map<string, number> {
@@ -92,18 +91,17 @@ function useFloorColor(): string {
 }
 
 /**
- * Every team's score as a bar laid on the room's floor, left to right: each team a row across the floor, the one
- * projected the most (its score, till the projections are in) at the back, by the horizon, on down to the one projected
- * the least at the front — laid on the floor as its own lines are, evenly apart in its depth, closing up toward the
- * back and each smaller the further back it is. A
- * team's bar runs from the floor's left edge as far as it's scored, in its logo's main color (its second, where the main
- * one would be lost on the floor) — yours, for a Commish Pro member, in the neon's pink, cyan and green instead —
- * standing up off the floor as a solid block (points confirmed from the games), its logo at its end; then, flat on the
- * floor and dimmer, on as far as its projected total (what's still to come). Every bar starts on the same line of the
- * floor and runs across it in the floor's own measure — the floor's width at the front row standing for the most any
- * team's projected (or has scored past it) — so they're part of the floor, narrowing toward the back with it. Each
- * is a button (the arrow keys move along them). `box` is where it's drawn on the screen, in a
- * room `room` big whose horizon is `share` of the way down.
+ * Every team's score as a wall of light standing on the room's floor, left to right: each team a row across the floor,
+ * the one projected the most (its score, till the projections are in) at the back, by the horizon, on down to the one
+ * projected the least at the front — laid on the floor as its own lines are, evenly apart in its depth, closing up
+ * toward the back and each smaller the further back it is. A team's wall stands on its row's line, as tall as its logo,
+ * from one of the floor's own grid lines on the left (the outermost that fits) as far as it's scored: a see-through
+ * sheet in its logo's main color (its second, where the main one would be lost on the floor) with glowing edges —
+ * yours, for a Commish Pro member, in the neon's pink, cyan and green instead — its logo at its end; then, faint and
+ * dashed, on as far as its projected total (what's still to come). The most any team's projected (or has scored past
+ * it) reaches the same grid line mirrored on the right, so every wall's measured by the floor and narrows toward the
+ * back with it. Each is a button (the arrow keys move along them). `box` is where it's drawn on the screen, in a room
+ * `room` big whose horizon is `share` of the way down.
  */
 export function FloorRace({
   runners,
@@ -128,19 +126,11 @@ export function FloorRace({
   const member = useProMember();
   const { width: W, height: H } = room;
   const n = Math.max(1, runners.length);
-  // A hair kept at either side of the floor.
-  const edge = 2;
   const full = Math.max(LEAST_RACE_POINTS, ...runners.map((r) => Math.max(r.points, r.projected ?? 0)));
-  // A floor point on the screen, `h` up off the floor, in the box (see LeagueRoomFloor's standing).
-  const hinge = H * share;
-  const at = (a: number, d: number, h = 0): [number, number] => {
-    if (h === 0) {
-      const [x, y] = floorPoint(a, d, W, H, share);
-      return [x - box.left, y - box.top];
-    }
-    const toward = Math.min(d * SIN + h * COS, PERSPECTIVE_PX * 0.97);
-    const k = PERSPECTIVE_PX / (PERSPECTIVE_PX - toward);
-    return [W / 2 + a * k - box.left, hinge + (d * COS - h * SIN) * k - box.top];
+  // A floor point on the screen, in the box.
+  const at = (a: number, d: number): [number, number] => {
+    const [x, y] = floorPoint(a, d, W, H, share);
+    return [x - box.left, y - box.top];
   };
   const pts = (ps: [number, number][]) => ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   // How far across the floor a screen x is, at depth `d`.
@@ -153,67 +143,80 @@ export function FloorRace({
     .sort((a, b) => b.by - a.by || a.i - b.i)
     .forEach(({ i }, row) => rowOf.set(i, row));
 
-  // The rows, laid on the floor as its own lines are: evenly apart in its depth, from just in front of the horizon to
-  // the front row, a logo's room short of the box's bottom — so they close up toward the back, as the floor's grid
-  // does. The front row's logo as big as its row has room for; every other one smaller the further back it is.
+  // The rows, laid on the floor as its own lines are: evenly apart in its depth, from a back row whose wall still
+  // stands clear of the horizon to a front row on the box's bottom — so they close up toward the back, as the floor's
+  // grid does. The front row's logo as big as its row has room for; every other one smaller the further back it is.
   const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
-  const dB = floorDepth(box.top, H, share);
-  const dF = floorDepth(box.top + box.height - rFront - 2, H, share);
+  const dB = floorDepth(box.top + rFront, H, share);
+  const dBottom = floorDepth(box.top + box.height - 2, H, share);
+  // Every wall starts on one of the floor's own grid lines running back to the horizon, on the left, and the most points
+  // reach the same line mirrored on the right — so the walls are measured by the floor and narrow toward the back with
+  // it. The outermost pair that's on the screen at the front row, the front row brought back a little (up to
+  // FRONT_GIVE of the floor) where that lets a wider pair in. (Too narrow a floor for any: its width there instead.)
+  const half = W / 2 - box.left;
+  const reach = Math.min(half - 2, box.width - half - rFront - 2);
+  let line = -1;
+  let dF = dBottom;
+  for (let k = Math.floor(reach / GRID_PX - 0.5); k >= 0; k--) {
+    const s = reach / ((k + 0.5) * GRID_PX);
+    if (s <= 1) continue;
+    // How far back the front row stands for that pair to be on the screen there (where the floor's that much bigger).
+    const d = Math.min(dBottom, (PERSPECTIVE_PX * (1 - 1 / s)) / SIN);
+    if (d >= dBottom - FRONT_GIVE * (dBottom - dB)) {
+      line = k;
+      dF = d;
+      break;
+    }
+  }
   const step = Math.max(0, dF - dB) / n;
   const sF = floorScale(dF);
-  // Every bar starts on the same line of the floor and runs across it, the floor's width at the front row standing for
-  // the most points (short of a logo's room at the end) —
-  // narrowing toward the back with the floor itself.
-  const a0 = acrossAt(box.left + edge, dF);
-  const a1 = acrossAt(box.left + box.width - edge - 2 * rFront - 4, dF);
+  const [a0, a1] =
+    line >= 0
+      ? [-(line + 0.5) * GRID_PX, (line + 0.5) * GRID_PX]
+      : [acrossAt(box.left + 2, dF), acrossAt(box.left + box.width - 2 * rFront - 4, dF)];
   const aOf = (points: number) => a0 + ((a1 - a0) * Math.min(Math.max(points, 0), full)) / full;
-  // Skinny: a third of its row's depth; and what's scored standing just up off the floor (see BAR_HEIGHT).
-  const t = step * BAR_SHARE;
-  const h = t * BAR_HEIGHT;
 
   const lanes = runners.map((runner, i) => {
     const row = rowOf.get(i) ?? i;
-    // Its row's depth in the floor, and its bar's back and front edges.
+    // Its row's line in the floor, its logo's size there, and its wall as tall as the logo.
     const d = dB + step * (row + 1);
-    const [dFar, dNear] = [d - t / 2, d + t / 2];
     const r = Math.max(3, (rFront * floorScale(d)) / sF);
     const p = Math.max(0, shown.get(runner.key) ?? 0);
-    const aP = aOf(p);
-    const aEnd = aOf(Math.max(p, shownProjected.get(runner.key) ?? 0));
-    // What's scored, a solid block standing up off the floor — its top, its front, and its end where that faces you.
-    const [xP] = at(aP, d);
-    const scored =
-      aP > a0
-        ? {
-            top: pts([at(a0, dFar, h), at(aP, dFar, h), at(aP, dNear, h), at(a0, dNear, h)]),
-            front: pts([at(a0, dNear, 0), at(aP, dNear, 0), at(aP, dNear, h), at(a0, dNear, h)]),
-            end: xP + box.left < W / 2 ? pts([at(aP, dNear, 0), at(aP, dFar, 0), at(aP, dFar, h), at(aP, dNear, h)]) : null,
-          }
-        : null;
-    // What's still to come, flat on the floor and dimmer.
-    const ahead = aEnd > aP ? pts([at(aP, dFar), at(aEnd, dFar), at(aEnd, dNear), at(aP, dNear)]) : null;
+    const [x0, base] = at(a0, d);
+    const [xP] = at(aOf(p), d);
+    const [xEnd] = at(aOf(Math.max(p, shownProjected.get(runner.key) ?? 0)), d);
+    const top = base - 2 * r;
+    const wall = (from: number, to: number) => pts([[from, base], [to, base], [to, top], [from, top]]);
+    // What's scored, a lit wall standing on the row's line from the grid line to its logo; what's still to come, a
+    // faint one on from there to its projected total.
+    const scored = xP > x0 ? { body: wall(x0, xP), x0, xP } : null;
+    const ahead = xEnd > xP ? { body: wall(xP, xEnd), xEnd } : null;
     const neon = member && !!runner.mine;
     const color = neon
       ? `url(#${id}-neon-ring)`
       : (runner.logo && colorOnFloor(colors.get(runner.logo) ?? [], floorColor)) || "var(--ink-secondary)";
-    // Its logo standing at the end of what it's scored, on the bar's top.
-    const [tx, ty] = at(aP, d, h);
-    const cx = Math.min(Math.max(tx + r * 0.6, r + 1), box.width - r - 1);
-    const cy = Math.min(Math.max(ty - r * 0.4, r + 1), box.height - r - 1);
-    // Its bar's own run from its start to its end, for the neon (along the bar, not across it).
-    const [bx, by] = at(a0, d);
-    const [ex, ey] = at(Math.max(aP, aEnd), d);
-    const trail = neon ? { x1: bx, y1: by, x2: ex, y2: ey } : null;
-    return { runner, i, slot: row, cx, cy, r, scored, ahead, color, trail };
+    // Its logo at the end of what it's scored, as tall as the wall.
+    const cx = Math.min(Math.max(xP, r + 1), box.width - r - 1);
+    const cy = base - r;
+    // Its wall's own run from its start to its end, for the neon (along the wall, not up it).
+    const trail = neon ? { x1: x0, y1: base, x2: Math.max(xP, xEnd), y2: base } : null;
+    return { runner, i, slot: row, cx, cy, r, x0, base, top, scored, ahead, color, trail };
   });
   // Back to front: each row drawn over the ones behind it. The buttons in that order too (the arrow keys go along them).
   const byLane = [...lanes].sort((a, b) => a.slot - b.slot);
-  // The line on the floor every bar starts from, back to front.
-  const [startT, startB] = [at(a0, dB + step * 0.5), at(a0, dF + t)];
 
   return (
     <svg className="absolute inset-0 h-full w-full overflow-visible" role="group" aria-label={label}>
-      <line x1={startT[0]} y1={startT[1]} x2={startB[0]} y2={startB[1]} stroke="var(--ink-secondary)" strokeOpacity={0.35} strokeWidth={1} aria-hidden />
+      <defs>
+        {/* The walls' lit edges glowing, as light does. */}
+        <filter id={`${id}-glow`} x="-20%" y="-200%" width="140%" height="500%">
+          <feGaussianBlur stdDeviation="1.6" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
       {/* The neon (a member's own team): its ring corner to corner, its bar start to end. */}
       {lanes.some((l) => l.trail) ? (
         <defs>
@@ -255,21 +258,28 @@ export function FloorRace({
           }}
         >
           <title>{l.runner.label}</title>
-          {/* Its bar: what's still to come flat on the floor, then what's scored standing up off it — its end and front
-              shaded darker than its top, as lit from above. */}
-          <g aria-hidden fill={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color} stroke="var(--page)" strokeOpacity={0.5} strokeWidth={0.5} strokeLinejoin="round">
-            {l.ahead ? <polygon points={l.ahead} fillOpacity={AHEAD_OPACITY} /> : null}
+          {/* Its wall: a see-through sheet of its color with lit edges — bright where it's scored, faint on ahead. */}
+          <g aria-hidden fill={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color} stroke={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color}>
+            {l.ahead ? (
+              <>
+                <polygon points={l.ahead.body} fillOpacity={WALL_AHEAD_OPACITY} stroke="none" />
+                <polyline
+                  points={`${l.scored ? l.scored.xP : l.x0},${l.top} ${l.ahead.xEnd},${l.top} ${l.ahead.xEnd},${l.base}`}
+                  fill="none"
+                  strokeOpacity={AHEAD_OPACITY}
+                  strokeWidth={1}
+                  strokeDasharray="3 3"
+                />
+              </>
+            ) : null}
             {l.scored ? (
               <>
-                {l.scored.end ? (
-                  <>
-                    <polygon points={l.scored.end} />
-                    <polygon points={l.scored.end} fill="#000" fillOpacity={0.2} stroke="none" />
-                  </>
-                ) : null}
-                <polygon points={l.scored.front} />
-                <polygon points={l.scored.front} fill="#000" fillOpacity={0.35} stroke="none" />
-                <polygon points={l.scored.top} />
+                <polygon points={l.scored.body} fillOpacity={WALL_OPACITY} stroke="none" />
+                <g fill="none" strokeWidth={1.5} strokeLinecap="round" filter={`url(#${id}-glow)`}>
+                  <line x1={l.scored.x0} y1={l.top} x2={l.scored.xP} y2={l.top} />
+                  <line x1={l.scored.x0} y1={l.base} x2={l.scored.xP} y2={l.base} />
+                  <line x1={l.scored.x0} y1={l.base} x2={l.scored.x0} y2={l.top} />
+                </g>
               </>
             ) : null}
           </g>
