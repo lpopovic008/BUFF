@@ -9,6 +9,7 @@ import { pointsTimeline } from "@/lib/live-play-points";
 import { gameWindows, leadPieces, sleeperDiffers, Span, StarterPace, StarterTimeline, teamPace, teamTimeline, TeamStep } from "@/lib/matchup-timeline";
 import { useGamePlays, withScoreboardPlay } from "@/hooks/useRedZoneFeed";
 import { kickoffBlockLabel } from "@/lib/game-map";
+import { PlayerHeadshot } from "./PlayerHeadshot";
 import { clock, GAME_MS, niceStep, quarterName, useLiveNow, useSize } from "./PointsGraph";
 
 // Room around the plot for its labels, in px.
@@ -473,10 +474,14 @@ export function MatchupGraph({
   const starterRow = ({ starter, game }: { starter: MatchupStarter; game: NFLGame | undefined }, own: boolean) => {
     const before = !game || game.state === "pre";
     return (
-      <li key={starter.playerId} className="flex min-w-0 items-baseline justify-between gap-1.5 text-xs">
-        <span className="flex min-w-0 items-baseline gap-1">
-          <span className={`truncate ${own ? "text-ink-primary" : "text-ink-secondary"}`}>{starter.name}</span>
-          <span className="shrink-0 text-[0.5625rem] text-ink-muted">{starter.position}</span>
+      <li key={starter.playerId} className="flex min-w-0 items-center justify-between gap-1.5 text-xs">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {/* Their photo, as in the lineups: square, a dome on top so no head's cut off. */}
+          <PlayerHeadshot playerId={starter.playerId} size={24} square domed />
+          <span className="flex min-w-0 items-baseline gap-1">
+            <span className={`truncate ${own ? "text-ink-primary" : "text-ink-secondary"}`}>{starter.name}</span>
+            <span className="shrink-0 text-[0.5625rem] text-ink-muted">{starter.position}</span>
+          </span>
         </span>
         {/* Scored so far — or, before their game, what they're projected (faint). */}
         <span className={`shrink-0 tabular-nums ${before ? "text-ink-muted" : own ? "font-bold text-ink-primary" : "font-bold text-ink-secondary"}`}>
@@ -513,7 +518,7 @@ export function MatchupGraph({
           </h4>
           <div className={`grid ${b.sides.length > 1 ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
             {b.sides.map((rows, k) => (
-              <ul key={k} className="flex min-w-0 flex-col gap-0.5">
+              <ul key={k} className="flex min-w-0 flex-col gap-1.5 pt-1">
                 {rows.length > 0 ? rows.map((r) => starterRow(r, k === 0)) : <li className="text-xs text-ink-muted">—</li>}
               </ul>
             ))}
