@@ -22,7 +22,12 @@ const QUIET = "text-xs font-bold uppercase tracking-wide text-ink-muted underlin
 /** What Pro unlocks, as the section lists it. */
 const PERKS = ["AI-written recaps", "Every export theme, and exports split for group chats", "Payouts: rules, ledger and the payouts view", "The neon look around the app"];
 /** What it doesn't come with, beside them. */
-const NOT_INCLUDED = [`Tax on top: it's in the $${PRO_PRICE}`, "A hassle to cancel: one tap, Pro to the month's end", "A contract: month to month"];
+const NOT_INCLUDED = [
+  `A tax: $${PRO_PRICE} flat per month`,
+  "A hassle to cancel: one tap cancellation",
+  "Screwed: Pro for the entire month even after cancelled",
+  "A contract: month to month",
+];
 
 /**
  * Commish Pro in Settings (see pro.ts, docs/payments.md): what it comes with and what it doesn't, and — not subscribed —
