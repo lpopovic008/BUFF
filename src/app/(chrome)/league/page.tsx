@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { HORIZON_SHARE, WALL_SHARE } from "@/lib/grid-room";
+import { HORIZON_SHARE } from "@/lib/grid-room";
 import { FloorGrid } from "@/components/FloorGrid";
 import { FloorReflection } from "@/components/FloorReflection";
 import { ScrollThumb } from "@/components/ScrollThumb";
@@ -53,9 +53,15 @@ const onDesktopChange = (listener: () => void) => {
 };
 // Where the columns' first rows sit: under the header (the league switcher in it, on a phone), and a gap.
 const UNDER_HEADER = "var(--header-h, 0px) + 0.625rem";
-const UNDER_SWITCHER = "var(--header-h, 0px) + 0.5rem";
+// (On a phone, close under the header: room on the back wall's kept for the lineups, the floor's raised for the race.)
+const UNDER_SWITCHER = "var(--header-h, 0px) + 0.25rem";
 // How far above the horizon a lineup fitted to the space ends.
 const OVER_HORIZON = "0.5rem";
+/** A phone's League Room's horizon (a share of the room's height): raised a little from the other rooms' (WALL_SHARE, 0.8),
+ * for more of the floor under it for the week's race — the lineups and the bench over it alike. */
+const PHONE_LINEUP_SHARE = 0.76;
+/** How far down the phone's tab bar the top of its lit (grown) icon is (px): its 64px row, the 22px icon grown 1.65×. */
+const TAB_ICON_TOP = 13;
 // What of the floor's kept clear at the room's bottom, under the floor's buttons (px).
 const FOOT_PX = 52;
 // From laptop width up, how wide each side column is against the middle one: the middle wider, not dominating.
@@ -448,9 +454,9 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   // The bench's and the score graph's stages: on the back wall where the lineups were (they step aside), and the floor.
   // A player's card too: a stage of his own (see PlayerStage).
   const fullStage = action === "bench" || action === "graph" || action === "payouts" || action === "history" || floorAway || cardUp;
-  // The horizon low, as the Values page's and the Trade Monitor's are (WALL_SHARE): the lineups on the back wall, most
-  // of the screen, and the floor in front of them a strip, for the week's scores.
-  const lineupShare = WALL_SHARE;
+  // The horizon low, a little above the Values page's and the Trade Monitor's (see PHONE_LINEUP_SHARE): the lineups on
+  // the back wall, most of the screen, and the floor in front of them a strip, for the week's race.
+  const lineupShare = PHONE_LINEUP_SHARE;
   // The room's views, swiped through one at a time (see FloorPager): the lineups (the week's scores on the floor), then
   // each of what its buttons open, open — swiped to as if pressed.
   const page = action ? 1 + FLOOR_ACTIONS.findIndex((a) => a.id === action) : 0;
@@ -470,6 +476,10 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
     },
     [lineupBox]
   );
+  const raceTop = room ? room.height * lineupShare + 4 : 0;
+  const raceBox = room
+    ? { top: raceTop, height: Math.max(0, room.height - tabBar + TAB_ICON_TOP - 2 - raceTop), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }
+    : { top: 0, height: 0, left: 0, width: 0 };
   const toPage = useCallback((next: number) => (next === 0 ? close() : pick(FLOOR_ACTIONS[next - 1].id)), [close, pick]);
   // Its views, for the tab bar to show flowing out of the League's own icon (see TabBar).
   usePublishPageViews("/league", PHONE_PAGE_VIEWS, action ?? "lineups", (id) => (id === "lineups" ? close() : pick(id as FloorAction)));
@@ -558,20 +568,22 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
       {room ? (
         <>
           <FloorPager pages={1 + FLOOR_ACTIONS.length} page={page} onPage={toPage} hidden={cardUp} floorBottom={room.height - tabBar} />
-          {/* The lineups' page: every team's score this week as a race down the floor in front of them. */}
+          {/* The lineups' page: every team's score this week as a race on the floor in front of them — from the horizon
+              down to just over the top of the tab bar's lit icon (see TabBar: its 64px row, the icon grown to 36px in its
+              middle). */}
           {race.runners.length > 0 ? (
             <div
               data-floor-ui
               className={`fixed z-[4] transition-opacity duration-300 ${action === null && !cardUp && !floorAway ? "" : "pointer-events-none opacity-0"}`}
               inert={action !== null || cardUp || floorAway}
-              style={{ top: room.height * lineupShare + 4, height: Math.max(0, room.height - tabBar - 4 - room.height * lineupShare - 4), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }}
+              style={raceBox}
             >
               <FloorRace
                 runners={race.runners}
                 label="Every team's score this week"
                 room={room}
                 share={lineupShare}
-                box={{ left: PANEL_GAP_PX, top: room.height * lineupShare + 4, width: room.width - 2 * PANEL_GAP_PX, height: Math.max(0, room.height - tabBar - 4 - room.height * lineupShare - 4) }}
+                box={raceBox}
                 onPick={() => {}}
               />
             </div>

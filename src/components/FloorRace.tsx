@@ -28,9 +28,9 @@ const MOVE_MS = 900;
 const AHEAD_OPACITY = 0.6;
 /** How strongly a wall's sheet of color shows, where it's scored. */
 const WALL_OPACITY = 0.38;
-/** How tall a wall stands for the gap back to the row behind it: just short of it, so no wall (or logo) overlaps the
- * row behind. */
-const WALL_REACH = 0.95;
+/** How tall a wall stands for the gap back to the row behind it: well short of it, so no wall (or logo) overlaps the
+ * row behind, a little space showing between them. */
+const WALL_REACH = 0.75;
 /** How much of the floor's depth a phone's front row may be brought back by, for a wider pair of grid lines to fit. */
 const FRONT_GIVE = 0.4;
 /** A floor narrower than this (px) is a phone's (the tab bar's, not the header's, see TabBar). */

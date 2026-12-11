@@ -625,13 +625,14 @@ function OutlinedMatchupHeader({
     );
   };
   return (
-    <div className="flex flex-col border border-ink-primary px-2 py-1.5">
-      <div className={`grid ${SLOT_COLS} items-baseline gap-1 sm:gap-2`}>
+    // (On a phone, set close: room on the back wall's kept for the lineups.)
+    <div className="flex flex-col border border-ink-primary px-2 py-0.5 sm:py-1.5">
+      <div className={`grid ${SLOT_COLS} items-baseline gap-1 max-sm:leading-tight sm:gap-2`}>
         {name(left, "left")}
         <span className="justify-self-center">{rec ? <HeadToHeadBadge wins={rec.wins} losses={rec.losses} className="text-xs sm:text-sm" /> : null}</span>
         {right ? name(right, "right") : <span />}
       </div>
-      <div className={`grid ${SLOT_COLS} gap-1 sm:gap-2`}>
+      <div className={`grid ${SLOT_COLS} gap-1 max-sm:-mt-0.5 sm:gap-2`}>
         {below(left, "left")}
         <span />
         {right ? below(right, "right") : <div />}
@@ -914,8 +915,8 @@ export function MatchupStack({
     observer.observe(aHeader);
     return () => observer.disconnect();
   }, [aHeader]);
-  // Under the header, the lineup's padding above and below (pt-3, pb-2) taken out too.
-  const lineupHeight = fitHeight ? `calc(${fitHeight} - ${headerH}px - 1.25rem)` : undefined;
+  // Under the header, the lineup's padding above and below (pt-1.5, pb-2) taken out too.
+  const lineupHeight = fitHeight ? `calc(${fitHeight} - ${headerH}px - 0.875rem)` : undefined;
 
   function toggle(matchupId: number, header: HTMLElement) {
     setChosen(openId === matchupId ? null : matchupId);
@@ -1000,7 +1001,7 @@ export function MatchupStack({
               inert={!open}
             >
               <div className="min-h-0 overflow-hidden">
-                <div className="pb-2 pt-3">
+                <div className="pb-2 pt-1.5">
                   <MatchupLineup game={g} myRosterId={myRosterId} fit={lineupHeight ? { style: { minHeight: lineupHeight } } : undefined} />
                 </div>
               </div>
