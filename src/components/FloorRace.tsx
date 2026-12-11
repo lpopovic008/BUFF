@@ -35,8 +35,6 @@ const WALL_REACH = 0.75;
 const FRONT_GIVE = 0.4;
 /** A floor narrower than this (px) is a phone's (the tab bar's, not the header's, see TabBar). */
 const PHONE_FLOOR_PX = 744;
-/** How many teams a phone's floor shows: those projected the most, for room between their rows. */
-const PHONE_ROWS = 8;
 const SIN = Math.sin((FLOOR_TILT * Math.PI) / 180);
 
 /** Each team's points (or projected total) as shown: eased to it as it changes, from nothing at first (the race run in). */
@@ -100,7 +98,7 @@ function useFloorColor(): string {
 /**
  * Every team's score as a wall of light standing on the room's floor, left to right: each team a row across the floor,
  * the one projected the most (its score, till the projections are in) at the back, by the horizon, on down to the one
- * projected the least at the front (on a phone, only the PHONE_ROWS projected the most) — laid on the floor as its own
+ * projected the least at the front — every team, on a phone too — laid on the floor as its own
  * lines are, closing up toward the back and each smaller the further back it is. A team's wall stands on its row's
  * line, as tall as its logo, from one of the floor's own grid lines on the left (the outermost that fits) as far as
  * it's scored: a see-through sheet in its logo's main color (its second, where the main one would be lost on the floor)
@@ -133,13 +131,11 @@ export function FloorRace({
   const member = useProMember();
   const { width: W, height: H } = room;
   const phone = box.width < PHONE_FLOOR_PX;
-  // Each runner's row, from the back: by projected total, most first (two the same, the one given first first) — on a
-  // phone's short floor, only the PHONE_ROWS projected the most.
+  // Each runner's row, from the back: by projected total, most first (two the same, the one given first first).
   const rowOf = new Map<number, number>();
   runners
     .map((r, i) => ({ i, by: r.projected ?? r.points }))
     .sort((a, b) => b.by - a.by || a.i - b.i)
-    .slice(0, phone ? PHONE_ROWS : undefined)
     .forEach(({ i }, row) => rowOf.set(i, row));
   const kept = runners.map((runner, i) => ({ runner, i })).filter(({ i }) => rowOf.has(i));
   const n = Math.max(1, kept.length);
