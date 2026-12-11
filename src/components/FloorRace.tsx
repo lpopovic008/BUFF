@@ -218,7 +218,7 @@ export function FloorRace({
     <svg className="absolute inset-0 h-full w-full overflow-visible" role="group" aria-label={label}>
       <defs>
         {/* The walls' lit edges glowing, as light does. */}
-        <filter id={`${id}-glow`} x="-20%" y="-200%" width="140%" height="500%">
+        <filter id={`${id}-glow`} x="-20%" y="-50%" width="140%" height="200%">
           <feGaussianBlur stdDeviation="1.6" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
@@ -275,11 +275,22 @@ export function FloorRace({
             {l.scored ? (
               <>
                 <polygon points={l.scored.body} fillOpacity={WALL_OPACITY} stroke="none" />
-                <g fill="none" strokeWidth={1.5} strokeLinecap="round" filter={`url(#${id}-glow)`}>
-                  <line x1={l.scored.x0} y1={l.top} x2={l.scored.xP} y2={l.top} />
-                  <line x1={l.scored.x0} y1={l.base} x2={l.scored.xP} y2={l.base} />
-                  <line x1={l.scored.x0} y1={l.base} x2={l.scored.x0} y2={l.top} />
-                </g>
+                {/* Its top, start and base as one line round the wall (open at the logo): Safari sizes the glow by
+                    what it's drawn on, and three separate straight lines, each flat, came to too little to hold the
+                    base's. */}
+                <polyline
+                  points={pts([
+                    [l.scored.xP, l.top],
+                    [l.scored.x0, l.top],
+                    [l.scored.x0, l.base],
+                    [l.scored.xP, l.base],
+                  ])}
+                  fill="none"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  filter={`url(#${id}-glow)`}
+                />
               </>
             ) : null}
           </g>
