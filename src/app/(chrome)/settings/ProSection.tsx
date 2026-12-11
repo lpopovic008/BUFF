@@ -14,16 +14,20 @@ import {
 import { openExternal, useIsNativeApp } from "@/lib/native";
 import { SITE_URL } from "@/lib/site";
 import { playSound } from "@/lib/sound";
+import { Popup } from "@/components/ui/Popup";
 
 const BUTTON = "bg-[var(--map-tag)] px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[var(--map-tag-ink)] transition-opacity hover:opacity-90 disabled:opacity-40";
 const QUIET = "text-xs font-bold uppercase tracking-wide text-ink-muted underline decoration-dotted hover:text-ink-primary disabled:opacity-40";
 
 /** What Pro unlocks, as the section lists it. */
-const PERKS = ["AI-written recaps", "Every export theme, and exports split for group chats", "Payouts: rules, ledger and the payouts view"];
+const PERKS = ["AI-written recaps", "Every export theme, and exports split for group chats", "Payouts: rules, ledger and the payouts view", "The neon look around the app"];
+/** What it doesn't come with, beside them. */
+const NOT_INCLUDED = [`Tax on top: it's in the $${PRO_PRICE}`, "A hassle to cancel: one tap, Pro to the month's end", "A contract: month to month"];
 
 /**
- * Commish Pro in Settings (see pro.ts, docs/payments.md): what it unlocks and its price, and — not subscribed — a way
- * to pay by each method that's set up: card (Stripe's own checkout page) or PayPal (its own button). Subscribed: when
+ * Commish Pro in Settings (see pro.ts, docs/payments.md): what it comes with and what it doesn't, and — not subscribed —
+ * one button opening a window with each way to pay that's set up: card (Stripe's own checkout page) or PayPal (its own
+ * buttons). Subscribed: when
  * it renews or ends, a card's update, and cancelling in one tap (to the end of what's paid for), or taking that back.
  * In the iPhone app, paying's on the website.
  */
@@ -35,6 +39,8 @@ export function ProSection() {
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [welcome, setWelcome] = useState(false);
+  // The ways to pay, in a window of their own (see Get started).
+  const [choosing, setChoosing] = useState(false);
 
   // Back from Stripe's checkout: thanked, and read again for a few seconds while its word reaches the app.
   useEffect(() => {
@@ -151,14 +157,45 @@ export function ProSection() {
               Subscribe on the website
             </button>
           ) : (
-            <div className="flex flex-col gap-3">
-              {methods.includes("stripe") ? (
-                <button type="button" className={`${BUTTON} self-start`} disabled={busy} onClick={() => run(startCardCheckout)}>
-                  Subscribe by card · ${PRO_PRICE}/month
-                </button>
-              ) : null}
-              {methods.includes("paypal") && userId ? <PayPalSubscribe userId={userId} onDone={() => run(() => Promise.resolve())} onError={setError} /> : null}
-            </div>
+            <>
+              <button type="button" className={`${BUTTON} self-start`} onClick={() => setChoosing(true)}>
+                Get started · ${PRO_PRICE}/month
+              </button>
+              {/* Every way to pay, in one window: card (Stripe's checkout page) and PayPal (its own buttons). */}
+              <Popup title="Commish Pro" open={choosing} onClose={() => setChoosing(false)}>
+                <p className="text-xs text-ink-secondary">${PRO_PRICE} a month, tax included. Cancel any time in one tap.</p>
+                {methods.includes("stripe") ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => run(startCardCheckout)}
+                    className="flex h-[35px] w-full items-center justify-center gap-2 bg-[#635bff] text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    <StripeMark />
+                    Pay by card
+                  </button>
+                ) : null}
+                {methods.includes("stripe") && methods.includes("paypal") && paypalReady() ? (
+                  <div className="flex items-center gap-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">
+                    <span className="h-px flex-1 bg-ink-primary/15" />
+                    or
+                    <span className="h-px flex-1 bg-ink-primary/15" />
+                  </div>
+                ) : null}
+                {methods.includes("paypal") && userId ? (
+                  <PayPalSubscribe
+                    userId={userId}
+                    onDone={() =>
+                      run(async () => {
+                        setChoosing(false);
+                      })
+                    }
+                    onError={setError}
+                  />
+                ) : null}
+                {error ? <p className="text-xs font-bold text-status-critical">{error}</p> : null}
+              </Popup>
+            </>
           )}
         </div>
       )}
@@ -176,18 +213,40 @@ function resumeStart(paidTo: string | null): string | null {
   return new Date(paidTo).getTime() - Date.now() > 30 * 60 * 1000 ? new Date(paidTo).toISOString().replace(/\.\d{3}Z$/, "Z") : null;
 }
 
+/** What Pro comes with, and what it doesn't, side by side. */
 function Pitch() {
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="text-ink-primary">
-        <span className="font-bold">Commish Pro</span> · ${PRO_PRICE} a month, cancel any time in one tap.
-      </p>
-      <ul className="flex flex-col gap-0.5 text-xs text-ink-secondary">
-        {PERKS.map((p) => (
-          <li key={p}>+ {p}</li>
+  const column = (heading: string, mark: string, items: string[]) => (
+    <div className="flex min-w-0 flex-col gap-1">
+      <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">{heading}</h3>
+      <ul className="flex flex-col gap-1 text-xs text-ink-secondary">
+        {items.map((item) => (
+          <li key={item} className="flex gap-1.5">
+            <span aria-hidden className="shrink-0 text-ink-primary">
+              {mark}
+            </span>
+            <span>{item}</span>
+          </li>
         ))}
       </ul>
     </div>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      {column("What you get", "+", PERKS)}
+      {column("What you don't get", "–", NOT_INCLUDED)}
+    </div>
+  );
+}
+
+/** Whether PayPal's button has what it needs to show (its app and plan), for the "or" between it and the card's. */
+const paypalReady = () => !!(process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "").trim() && !!(process.env.NEXT_PUBLIC_PAYPAL_PLAN_ID ?? "").trim();
+
+/** Stripe's mark, its "S", in white on its own color (see the card button). */
+function StripeMark() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" width={14} height={14} fill="currentColor">
+      <path d="M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697 0 12.165 0 9.667 0 7.589.654 6.104 1.872 4.56 3.147 3.757 4.992 3.757 7.218c0 4.039 2.467 5.76 6.476 7.219 2.585.92 3.445 1.574 3.445 2.583 0 .98-.84 1.545-2.354 1.545-1.875 0-4.965-.921-6.99-2.109l-.9 5.555C5.175 22.99 8.385 24 11.714 24c2.641 0 4.843-.624 6.328-1.813 1.664-1.305 2.525-3.236 2.525-5.732 0-4.128-2.524-5.851-6.594-7.305h.003z" />
+    </svg>
   );
 }
 
@@ -276,5 +335,7 @@ function PayPalSubscribe({
   }, [clientId, planId, userId, startAt]);
   if (!clientId || !planId) return null;
   // (PayPal's button is frames of its own: never copied into the floor's reflection, where they'd load again.)
-  return <div ref={box} data-no-reflect className="max-w-xs" />;
+  // Laid out as PayPal's own page is (light): on the site's dark page its frames otherwise paint a white backdrop of
+  // their own, showing between its buttons.
+  return <div ref={box} data-no-reflect className="w-full" style={{ colorScheme: "light" }} />;
 }
