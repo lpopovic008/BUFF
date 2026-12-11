@@ -28,7 +28,7 @@ const AHEAD_OPACITY = 0.35;
 /** How much of its row a bar takes up, front to back — skinny, the rest room between them. */
 const BAR_SHARE = 0.32;
 /** How high a bar's scored part stands off the floor, for how deep it is: the floor seen so nearly edge on, about as tall on
- * the screen as it is deep there. */
+ * the screen as it is deep there — a low slab on it. */
 const BAR_HEIGHT = 0.15;
 /** A floor this wide (px) or wider has the arrows at its sides (from tablet width up), and the room they take there. */
 const WIDE_FLOOR_PX = 700;
@@ -97,13 +97,15 @@ function useFloorColor(): string {
 /**
  * Every team's score as a bar laid on the room's floor, left to right: each team a row across the floor, the one
  * projected the most (its score, till the projections are in) at the back, by the horizon, on down to the one projected
- * the least at the front — the rows evenly apart down the screen, each closer and so bigger than the one behind it. A
+ * the least at the front — laid on the floor as its own lines are, evenly apart in its depth, closing up toward the
+ * back and each smaller the further back it is. A
  * team's bar runs from the floor's left edge as far as it's scored, in its logo's main color (its second, where the main
  * one would be lost on the floor) — yours, for a Commish Pro member, in the neon's pink, cyan and green instead —
  * standing up off the floor as a solid block (points confirmed from the games), its logo at its end; then, flat on the
- * floor and dimmer, on as far as its projected total (what's still to come). Every row's as long on the screen for the
- * same points, whatever its depth, so they compare: the floor's width stands for the most any team's projected (or
- * has scored past it). Each is a button (the arrow keys move along them). `box` is where it's drawn on the screen, in a
+ * floor and dimmer, on as far as its projected total (what's still to come). Every bar starts on the same line of the
+ * floor and runs across it in the floor's own measure — the floor's width at the front row standing for the most any
+ * team's projected (or has scored past it) — so they're part of the floor, narrowing toward the back with it. Each
+ * is a button (the arrow keys move along them). `box` is where it's drawn on the screen, in a
  * room `room` big whose horizon is `share` of the way down.
  */
 export function FloorRace({
@@ -129,8 +131,6 @@ export function FloorRace({
   const member = useProMember();
   const { width: W, height: H } = room;
   const n = Math.max(1, runners.length);
-  // The rows, evenly apart down the box: each one's share of its height, and a logo as big as fits in it.
-  const pitch = box.height / n;
   // Room kept at either side of the floor: the arrows' (see FloorArrows), where they are.
   const edge = box.width >= WIDE_FLOOR_PX ? ARROWS_PX : 2;
   const full = Math.max(LEAST_RACE_POINTS, ...runners.map((r) => Math.max(r.points, r.projected ?? 0)));
@@ -156,33 +156,41 @@ export function FloorRace({
     .sort((a, b) => b.by - a.by || a.i - b.i)
     .forEach(({ i }, row) => rowOf.set(i, row));
 
+  // The rows, laid on the floor as its own lines are: evenly apart in its depth, from just in front of the horizon to
+  // the front row, a logo's room short of the box's bottom — so they close up toward the back, as the floor's grid
+  // does. The front row's logo as big as its row has room for; every other one smaller the further back it is.
+  const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
+  const dB = floorDepth(box.top, H, share);
+  const dF = floorDepth(box.top + box.height - rFront - 2, H, share);
+  const step = Math.max(0, dF - dB) / n;
+  const sF = floorScale(dF);
+  // Every bar starts on the same line of the floor and runs across it, the floor's width at the front row standing for
+  // the most points (short of a logo's room at the end, and on a floor wide enough for the arrows, clear of them) —
+  // narrowing toward the back with the floor itself.
+  const a0 = acrossAt(box.left + edge, dF);
+  const a1 = acrossAt(box.left + box.width - edge - 2 * rFront - 4, dF);
+  const aOf = (points: number) => a0 + ((a1 - a0) * Math.min(Math.max(points, 0), full)) / full;
+  // Skinny: a third of its row's depth; and what's scored standing just up off the floor (see BAR_HEIGHT).
+  const t = step * BAR_SHARE;
+  const h = t * BAR_HEIGHT;
+
   const lanes = runners.map((runner, i) => {
     const row = rowOf.get(i) ?? i;
-    // Its row's middle on the screen, and how deep in the floor that is.
-    const yMid = box.top + pitch * (row + 0.5);
-    const d = floorDepth(yMid, H, share);
-    // Its logo, as big as its row has room for (bigger toward you, as the rows are taller there).
-    const r = Math.max(5, Math.min(18, pitch * 0.4));
-    // The bar's run on the screen: from the floor's left edge to its right, short of a logo's room at the end — and,
-    // on a floor wide enough for the arrows stepping through the room's views at its sides, clear of them.
-    const x0 = box.left + edge;
-    const x1 = box.left + box.width - edge - 2 * r - 4;
-    const xOf = (points: number) => x0 + ((x1 - x0) * Math.min(Math.max(points, 0), full)) / full;
+    // Its row's depth in the floor, and its bar's back and front edges.
+    const d = dB + step * (row + 1);
+    const [dFar, dNear] = [d - t / 2, d + t / 2];
+    const r = Math.max(3, (rFront * floorScale(d)) / sF);
     const p = Math.max(0, shown.get(runner.key) ?? 0);
-    const xP = xOf(p);
-    const xEnd = xOf(Math.max(p, shownProjected.get(runner.key) ?? 0));
-    // Skinny: a third of its row deep, set back from its middle and forward of it by half that each way.
-    const dFar = floorDepth(yMid - pitch * BAR_SHARE * 0.5, H, share);
-    const dNear = floorDepth(yMid + pitch * BAR_SHARE * 0.5, H, share);
-    const [a0, aP, aEnd] = [acrossAt(x0, d), acrossAt(xP, d), acrossAt(xEnd, d)];
-    // What's scored, a solid block standing as high as it is deep — its top, its front, and its end where that faces you.
-    const h = (dNear - dFar) * BAR_HEIGHT;
+    const aP = aOf(p);
+    const aEnd = aOf(Math.max(p, shownProjected.get(runner.key) ?? 0));
+    // What's scored, a solid block standing up off the floor — its top, its front, and its end where that faces you.
+    const [xP] = at(aP, d);
     const scored =
       aP > a0
         ? {
             top: pts([at(a0, dFar, h), at(aP, dFar, h), at(aP, dNear, h), at(a0, dNear, h)]),
             front: pts([at(a0, dNear, 0), at(aP, dNear, 0), at(aP, dNear, h), at(a0, dNear, h)]),
-            end: xP < W / 2 ? pts([at(aP, dNear, 0), at(aP, dFar, 0), at(aP, dFar, h), at(aP, dNear, h)]) : null,
+            end: xP + box.left < W / 2 ? pts([at(aP, dNear, 0), at(aP, dFar, 0), at(aP, dFar, h), at(aP, dNear, h)]) : null,
           }
         : null;
     // What's still to come, flat on the floor and dimmer.
@@ -191,10 +199,10 @@ export function FloorRace({
     const color = neon
       ? `url(#${id}-neon-ring)`
       : (runner.logo && colorOnFloor(colors.get(runner.logo) ?? [], floorColor)) || "var(--ink-secondary)";
-    // Its logo at the end of what it's scored, sat on the bar's top.
+    // Its logo standing at the end of what it's scored, on the bar's top.
     const [tx, ty] = at(aP, d, h);
     const cx = Math.min(Math.max(tx + r * 0.6, r + 1), box.width - r - 1);
-    const cy = Math.min(Math.max(ty, r + 1), box.height - r - 1);
+    const cy = Math.min(Math.max(ty - r * 0.4, r + 1), box.height - r - 1);
     // Its bar's own run from its start to its end, for the neon (along the bar, not across it).
     const [bx, by] = at(a0, d);
     const [ex, ey] = at(Math.max(aP, aEnd), d);
@@ -203,11 +211,8 @@ export function FloorRace({
   });
   // Back to front: each row drawn over the ones behind it. The buttons in that order too (the arrow keys go along them).
   const byLane = [...lanes].sort((a, b) => a.slot - b.slot);
-  // The floor's left edge, where every bar starts.
-  const [startT, startB] = [
-    [edge, Math.max(0, pitch * 0.5 - pitch * BAR_SHARE)],
-    [edge, box.height - pitch * 0.5 + pitch * BAR_SHARE],
-  ];
+  // The line on the floor every bar starts from, back to front.
+  const [startT, startB] = [at(a0, dB + step * 0.5), at(a0, dF + t)];
 
   return (
     <svg className="absolute inset-0 h-full w-full overflow-visible" role="group" aria-label={label}>
