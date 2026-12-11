@@ -15,9 +15,6 @@ export const PERSPECTIVE_PX = 520;
  * on it more) while there are many live games' fields on it (see FloorFields). Every function here takes how far it's
  * laid back (`tilt`), this unless told. */
 export const FLOOR_TILT = 80;
-/** How far a phone's League Room floor is laid back (degrees): less than the rest (looked down on more), so the
- * floor's grid lines either side of the race on it (see FloorRace) still show at its front, by the tab bar. */
-export const PHONE_LEAGUE_TILT = 68;
 /** The floor's grid, in px on the floor. */
 export const GRID_PX = 64;
 

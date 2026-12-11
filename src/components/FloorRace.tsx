@@ -32,6 +32,40 @@ const WALL_OPACITY = 0.38;
  * row behind, a little space showing between them. */
 const WALL_REACH = 0.75;
 
+/** The pair of the floor's grid lines a phone's race is measured by, out from the middle (0 the innermost). */
+const PHONE_RACE_LINE = 1;
+
+/** The front row's logo's radius (px) in race box `box` for `count` runners: as big as its row has room for. */
+function frontRadius(box: { height: number }, count: number): number {
+  return Math.max(6, Math.min(18, (box.height / Math.max(1, count)) * 0.9));
+}
+
+/** How far either side of the room's middle the race's walls may reach on the screen (px), in race box `box` in a room
+ * `width` wide: to the box's left, and short of its right by the front logo, which stands past a wall's end. */
+function raceReach(width: number, box: { left: number; width: number }, rFront: number): number {
+  const half = width / 2 - box.left;
+  return Math.min(half - 2, box.width - half - rFront - 2);
+}
+
+/**
+ * How far a phone's floor can be laid back (degrees), at the most FLOOR_TILT, for its race (see FloorRace) — `count`
+ * runners in box `box`, in a room `room` big whose horizon is `share` of the way down — to show its front row whole:
+ * laid back as flat as it'll go while the grid lines it's measured by (PHONE_RACE_LINE's pair) still meet the front row
+ * on the screen, the front wall's start, and the longest's end, just in from the screen's sides.
+ */
+export function flattestRaceTilt(
+  room: { width: number; height: number },
+  box: { left: number; top: number; width: number; height: number },
+  share: number,
+  count: number
+): number {
+  const s = raceReach(room.width, box, frontRadius(box, count)) / ((PHONE_RACE_LINE + 0.5) * GRID_PX);
+  // How far below the horizon the front row is: the floor there spreads 1 + below * tan(tilt) / P times as wide.
+  const below = box.top + box.height - 2 - room.height * share;
+  if (below <= 0 || s <= 1) return FLOOR_TILT;
+  return Math.min(FLOOR_TILT, (Math.atan(((s - 1) * PERSPECTIVE_PX) / below) * 180) / Math.PI);
+}
+
 /** Each team's points (or projected total) as shown: eased to it as it changes, from nothing at first (the race run in). */
 function useEasedPoints(runners: { key: string; points: number }[]): Map<string, number> {
   const [shown, setShown] = useState<Map<string, number>>(() => new Map());
@@ -151,7 +185,7 @@ export function FloorRace({
   // The rows, laid on the floor from its very back, by the horizon (the back row's wall standing up against it), to a
   // front row on the box's bottom (see below for how far apart). The front row's logo no bigger than its row
   // has room for; every other one smaller the further back it is.
-  const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
+  const rFront = frontRadius(box, n);
   // (On the horizon itself — the back row's foot on its line — its wall standing up over the foot of what's on the
   // back wall, which is fine.)
   const dB = 0;
@@ -159,11 +193,10 @@ export function FloorRace({
   // Every wall starts on one of the floor's own grid lines running back to the horizon, on the left, and the most points
   // reach the same line mirrored on the right — so the walls are measured by the floor and narrow toward the back with
   // it. The outermost pair that's on the screen at the front row, both its ends (a phone's floor laid back less for a
-  // wider pair to show there, see PHONE_LEAGUE_TILT). (Too narrow a floor for any: its width there instead.)
-  const half = W / 2 - box.left;
-  const reach = Math.min(half - 2, box.width - half - rFront - 2);
+  // wider pair to show there, see flattestRaceTilt). (Too narrow a floor for any: its width there instead.)
+  const reach = raceReach(W, box, rFront);
   const frontScale = floorScale(dBottom, tilt);
-  const line = Math.floor(reach / frontScale / GRID_PX - 0.5);
+  const line = Math.floor(reach / frontScale / GRID_PX - 0.5 + 1e-6);
   const dF = dBottom;
   // The rows apart in the floor's depth by as much as their walls are tall there: further apart toward the back (where
   // the floor's seen closed up) and closer toward the front — evenly apart in -ln(P - d sin) — so the walls overlap the

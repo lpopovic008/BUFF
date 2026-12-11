@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { HORIZON_SHARE, PHONE_LEAGUE_TILT } from "@/lib/grid-room";
+import { FLOOR_TILT, HORIZON_SHARE } from "@/lib/grid-room";
 import { createFloorTiltStore } from "@/lib/floor-tilt";
 import { FloorGrid } from "@/components/FloorGrid";
 import { FloorReflection } from "@/components/FloorReflection";
@@ -22,7 +22,7 @@ import { PageView, usePublishPageViews } from "@/lib/page-views";
 import { CloseButton, FLOOR_ACTIONS, FloorAction, floorButtonRow, FloorPager } from "@/components/LeagueRoomFloor";
 import type { MatchupSide } from "@/components/MatchupGraph";
 import { PayoutStage } from "@/components/LeagueRoomPayouts";
-import { FloorRace, type FloorRunner } from "@/components/FloorRace";
+import { FloorRace, flattestRaceTilt, type FloorRunner } from "@/components/FloorRace";
 import { playSound } from "@/lib/sound";
 import { LeagueTeamOption, useLeagueTeams } from "@/hooks/useLeagueTeams";
 import type { ResolvedMatchupGame } from "@/hooks/useLeagueMatchupCarousel";
@@ -61,8 +61,8 @@ const OVER_HORIZON = "0.5rem";
 /** A phone's League Room's horizon (a share of the room's height): raised a little from the other rooms' (WALL_SHARE, 0.8),
  * for more of the floor under it for the week's race — the lineups and the bench over it alike. */
 const PHONE_LINEUP_SHARE = 0.76;
-/** A phone's League Room floor, laid back less than the rest (see PHONE_LEAGUE_TILT), for its grid to draw. */
-const PHONE_TILT = createFloorTiltStore(PHONE_LEAGUE_TILT);
+/** How far a phone's League Room floor is laid back (see PhoneRoom), for its grid to draw. */
+const PHONE_TILT = createFloorTiltStore(FLOOR_TILT);
 /** How far down the phone's tab bar the top of its lit (grown) icon is (px): its 64px row, the 22px icon grown 1.65×. */
 const TAB_ICON_TOP = 13;
 // What of the floor's kept clear at the room's bottom, under the floor's buttons (px).
@@ -483,6 +483,11 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
   const raceBox = room
     ? { top: raceTop, height: Math.max(0, room.height - tabBar + TAB_ICON_TOP - 2 - raceTop), left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX }
     : { top: 0, height: 0, left: 0, width: 0 };
+  // The floor (the lineups' and the bench's alike) laid back as flat as it'll go with the race's front row still whole
+  // on the screen, both ends of its wall — looked down on no more than that (see flattestRaceTilt).
+  const teamCount = race.runners.length || rooms[index].official.standings.length;
+  const tilt = room ? flattestRaceTilt(room, raceBox, lineupShare, teamCount) : FLOOR_TILT;
+  useLayoutEffect(() => PHONE_TILT.set(tilt), [tilt]);
   const toPage = useCallback((next: number) => (next === 0 ? close() : pick(FLOOR_ACTIONS[next - 1].id)), [close, pick]);
   // Its views, for the tab bar to show flowing out of the League's own icon (see TabBar).
   usePublishPageViews("/league", PHONE_PAGE_VIEWS, action ?? "lineups", (id) => (id === "lineups" ? close() : pick(id as FloorAction)));
@@ -586,7 +591,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
                 label="Every team's score this week"
                 room={room}
                 share={lineupShare}
-                tilt={PHONE_LEAGUE_TILT}
+                tilt={tilt}
                 box={raceBox}
                 onPick={() => {}}
               />
@@ -624,7 +629,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
             atBottom
             pans
             from={lineupShare}
-            fromTilt={PHONE_LEAGUE_TILT}
+            fromTilt={tilt}
             onClose={close}
             onAway={onFloorAway}
             onWall={onPayoutWall}
