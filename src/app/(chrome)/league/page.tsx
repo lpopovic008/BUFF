@@ -505,6 +505,8 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
         },
         floor: { top: room.height * HORIZON_SHARE + PANEL_GAP_PX, bottom: room.height - tabBar - PANEL_GAP_PX, left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX },
         room,
+        // Reflected in the floor at its foot, as everything standing over the horizon is.
+        reflect: true,
       }
     : null;
   // A player's card: his own stage, the lineups stepping aside — under the horizon where it is, not raised for it.
@@ -519,6 +521,7 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
         floor: { top: room.height * lineupShare + PANEL_GAP_PX, bottom: room.height - tabBar - PANEL_GAP_PX, left: PANEL_GAP_PX, width: room.width - 2 * PANEL_GAP_PX },
         room,
         share: lineupShare,
+        reflect: true,
       }
     : null;
   const cardStage = room
@@ -568,7 +571,9 @@ function PhoneRoom({ rooms, leagues, index, week, currentWeek, userId, onPick, r
           </div>
         </div>
       </div>
-      <div ref={setReflections} className={`pointer-events-none fixed inset-0 will-change-transform transition-opacity duration-300 ${fullStage ? "opacity-0" : ""}`} />
+      {/* The lineups' reflections — put away while something else stands over the horizon in front of them (a stage, the
+          write-ups), which has its own. */}
+      <div ref={setReflections} className={`pointer-events-none fixed inset-0 will-change-transform transition-opacity duration-300 ${fullStage || writeups ? "opacity-0" : ""}`} />
       {slot
         ? createPortal(<LeagueSwitcher leagues={leagues} selectedId={leagues[index].leagueId} onSelect={onPick} bar={setBar} track={setNames} />, slot)
         : null}
@@ -1250,6 +1255,8 @@ function PhoneHistory({ open, leagueId, bottom, onClose }: { open: boolean; leag
         </div>
         <ScrollThumb source={list} />
       </div>
+      {/* Reflected in the floor at its foot, as everything standing over the horizon is. */}
+      <FloorReflection source={list} className="pb-6" />
     </div>
   );
 }

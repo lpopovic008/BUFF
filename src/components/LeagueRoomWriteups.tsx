@@ -11,6 +11,7 @@ import { GraphicCopyMenu } from "@/app/(chrome)/recap/GraphicCopyMenu";
 import { recapWeekFor } from "@/lib/sleeper";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { LIST_MOVE, useListScroll } from "@/hooks/useListScroll";
+import { FloorReflection } from "@/components/FloorReflection";
 import { useRecapWriteup } from "@/app/(chrome)/recap/useRecapWriteup";
 import { RecapEditor } from "@/app/(chrome)/recap/RecapEditor";
 import { RecapContents } from "@/app/(chrome)/recap/RecapContents";
@@ -344,6 +345,10 @@ function PanelBody({ leagueId, currentWeek, top, bottom, left, width, className 
             <ScrollThumb source={list} />
           </div>
         </section>
+      </div>
+      {/* Reflected in the floor at its foot, as the columns and the room's other views are — there as it's up. */}
+      <div className={`transition-opacity ease-out ${up ? "opacity-100" : "opacity-0"}`} style={{ transitionDuration: `${RISE_MS}ms` }}>
+        <FloorReflection source={list} className="pb-6" />
       </div>
       {contentsSlot && contentsProps && ready ? createPortal(<RecapContents {...contentsProps} room scroller={list} />, contentsSlot) : null}
       {/* Its parts out on the floor, the one on screen picked. */}
