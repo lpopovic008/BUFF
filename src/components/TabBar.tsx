@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon, LeagueRoomIcon, SwapIcon, TrendIcon, UserIcon } from "@/components/ui/Icon";
 import { useProMember } from "@/lib/billing";
 import { NEON_STOPS } from "@/lib/neon";
-import { usePageViews } from "@/lib/page-views";
+import { PageViews, usePageViews } from "@/lib/page-views";
 
 /**
  * The app's pages, in order, and whether each is the one at `pathname` — the phone's tab bar and the header's tabs
@@ -43,9 +43,10 @@ const NEON_ID = "tabbar-neon";
  * On a phone, the app's pages along the bottom of the screen: Profile & settings,
  * League, Home, Values and Trades — wider, the header has them (see NavBar), Home
  * there the logo. On a page with views of its own (the League's, the Trades', see
- * PageViews), each of them flows out of the page's icon to its right, the page's own
- * icon standing for the view it opens on — all of them in one pill, joined to it — the
- * one that's up grown as a page is.
+ * PageViews), its button fans its other views out over it in a half circle (see
+ * ViewFan) — at once when it's gone to, and at a press when it's up; pressed again, it
+ * puts up the view it opens on, and a view picked from the fan is put up, the fan
+ * folding back into the button either way.
  * It publishes its height as --tabbar-h, so the page leaves room for it under its end.
  */
 export function TabBar() {
@@ -70,6 +71,34 @@ export function TabBar() {
   const tabs = appPages(pathname, true);
   const pageViews = usePageViews();
   const neon = (on: boolean) => (on && member ? { stroke: `url(#${NEON_ID})` } : {});
+  // The page whose views are fanned out over its button, if any — and the one to fan out once it's up, gone to from
+  // another page by its button.
+  const [fan, setFan] = useState<string | null>(null);
+  const [fanOnArrival, setFanOnArrival] = useState<string | null>(null);
+  useEffect(() => {
+    if (!fanOnArrival || pageViews?.parent !== fanOnArrival) return;
+    queueMicrotask(() => {
+      setFan(fanOnArrival);
+      setFanOnArrival(null);
+    });
+  }, [pageViews, fanOnArrival]);
+  // Folded away by a press anywhere off the bar, or Escape, and on leaving the page.
+  useEffect(() => {
+    if (!fan) return;
+    const off = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setFan(null);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFan(null);
+    };
+    document.addEventListener("pointerdown", off, true);
+    window.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", off, true);
+      window.removeEventListener("keydown", key);
+    };
+  }, [fan]);
+  const fanShown = fan !== null && pageViews?.parent === fan ? fan : null;
   return (
     <nav
       ref={ref}
@@ -93,77 +122,135 @@ export function TabBar() {
           </defs>
         </svg>
       ) : null}
-      {/* The buttons spread evenly across the screen, a page's views each as wide as a page's button. */}
+      {/* The buttons spread evenly across the screen. */}
       <div className="flex h-16">
-        {tabs.map(({ href, label, icon: Icon, active }, i) => {
+        {tabs.map(({ href, label, icon: Icon, active }) => {
           const sub = active && pageViews?.parent === href ? pageViews : null;
-          if (!sub) {
-            return (
-              <Link key={href} href={href} aria-label={label} title={label} aria-current={active ? "page" : undefined} className={tabClass(active)}>
+          const fanOpen = sub !== null && fanShown === href;
+          return (
+            <div key={href} className="relative flex h-full min-w-0 flex-1">
+              <Link
+                href={href}
+                aria-label={label}
+                title={label}
+                aria-current={active ? "page" : undefined}
+                aria-expanded={sub ? fanOpen : undefined}
+                onClick={(e) => {
+                  if (sub) {
+                    // On the page already: its views fanned out — or, fanned out, the view it opens on, and folded away.
+                    e.preventDefault();
+                    if (fanOpen) {
+                      sub.pick(sub.views[0].id);
+                      setFan(null);
+                    } else setFan(href);
+                  } else if (!active) {
+                    // Off to it: its views fanned out once it's up, if it has any.
+                    setFanOnArrival(href);
+                  }
+                }}
+                className={tabClass(active)}
+              >
                 <span className={iconClass(active)}>
                   <Icon width={22} height={22} {...neon(active)} />
                 </span>
               </Link>
-            );
-          }
-          const [own, ...rest] = sub.views;
-          const ownUp = sub.active === own.id;
-          return (
-            // The page and its views, growing out to the right of it as they come.
-            <div
-              key={href}
-              role="group"
-              aria-label={`${label}: views`}
-              className="relative flex h-full min-w-0 animate-[tab-group_0.35s_ease-out] motion-reduce:animate-none"
-              style={{ flex: `${sub.views.length} 1 0%` }}
-            >
-              {/* The pill joining them: the page's icon at its left end, its views along it. The whole width of their
-                  columns, and as tall as an end's round has to be to take in the icon at that end grown (its column's
-                  middle near the round's own, the grown icon well inside it) — but a hair in from the screen's edge, where
-                  the group meets it, so the round shows whole. */}
-              <span
-                aria-hidden
-                className={`pointer-events-none absolute ${i === 0 ? "left-1" : "left-0"} ${i === tabs.length - 1 ? "right-1" : "right-0"} top-1/2 h-12 -translate-y-1/2 rounded-full border border-ink-primary/25 bg-ink-primary/[0.06]`}
-              />
-              <Link
-                href={href}
-                aria-label={`${label}: ${own.label}`}
-                title={own.label}
-                aria-current={ownUp ? "page" : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  sub.pick(own.id);
-                }}
-                className={tabClass(ownUp)}
-              >
-                <span className={iconClass(ownUp)}>
-                  <Icon width={22} height={22} {...neon(ownUp)} />
-                </span>
-              </Link>
-              {rest.map((v, k) => {
-                const up = sub.active === v.id;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    aria-label={v.label}
-                    title={v.label}
-                    aria-current={up ? "page" : undefined}
-                    onClick={() => sub.pick(v.id)}
-                    className={`${tabClass(up)} animate-[tab-sprout_0.35s_ease-out_both] motion-reduce:animate-none`}
-                    // (Each a moment after the one before, flowing out of the page's icon.)
-                    style={{ animationDelay: `${k * 45}ms` }}
-                  >
-                    <span className={iconClass(up)}>
-                      <v.icon width={19} height={19} {...neon(up)} />
-                    </span>
-                  </button>
-                );
-              })}
+              {sub ? <ViewFan views={sub} open={fanOpen} onPicked={() => setFan(null)} neon={neon} /> : null}
             </div>
           );
         })}
       </div>
     </nav>
+  );
+}
+
+/** How far from its button's middle a fan's views stand (px), and how far up the half circle's middle is lifted off it. */
+const FAN_RADIUS = 80;
+const FAN_LIFT = 18;
+/** The half circle's ends, short of level (degrees), so the views at them sit over the bar, not on its other buttons. */
+const FAN_END = 12;
+/** Room kept between a view and the screen's side (px): its own half width and a little more. */
+const FAN_SIDE = 28;
+/** How long after the one before each view shoots out (ms), and how long it takes. */
+const FAN_STAGGER = 35;
+const FAN_MS = 170;
+
+/** Where along the half circle (degrees, 0 at the right, 180 at the left) each of `count` views stands, for a button
+ * whose middle is `cx` across a screen `width` wide: spread evenly over as much of it as stays on the screen. */
+function fanAngles(count: number, cx: number, width: number): number[] {
+  const deg = (r: number) => (r * 180) / Math.PI;
+  const lo = Math.max(FAN_END, deg(Math.acos(Math.max(-1, Math.min(1, (width - FAN_SIDE - cx) / FAN_RADIUS)))));
+  const hi = Math.min(180 - FAN_END, deg(Math.acos(Math.max(-1, Math.min(1, (FAN_SIDE - cx) / FAN_RADIUS)))));
+  if (count === 1) return [(lo + hi) / 2];
+  // From the left end round to the right, in the views' order.
+  return Array.from({ length: count }, (_, k) => hi - ((hi - lo) * k) / (count - 1));
+}
+
+/**
+ * A page's other views (all but the one it opens on, which its button stands for), fanned out over its button in a
+ * half circle when `open` — each shooting out of the button in turn, very quickly — and folded back into it, all at
+ * once, when not. The one that's up drawn in full ink.
+ */
+function ViewFan({
+  views,
+  open,
+  onPicked,
+  neon,
+}: {
+  views: PageViews;
+  open: boolean;
+  onPicked: () => void;
+  neon: (on: boolean) => { stroke?: string };
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ cx: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const anchor = ref.current?.parentElement;
+    if (!anchor) return;
+    const place = () => {
+      const r = anchor.getBoundingClientRect();
+      setAt({ cx: r.left + r.width / 2, width: window.innerWidth });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, []);
+  const others = views.views.slice(1);
+  const angles = at ? fanAngles(others.length, at.cx, at.width) : others.map(() => 90);
+  return (
+    <div ref={ref} role="group" aria-label="Views" className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
+      {others.map((v, k) => {
+        const up = views.active === v.id;
+        const t = (angles[k] * Math.PI) / 180;
+        const [dx, dy] = [FAN_RADIUS * Math.cos(t), -FAN_LIFT - FAN_RADIUS * Math.sin(t)];
+        return (
+          <button
+            key={v.id}
+            type="button"
+            aria-label={v.label}
+            title={v.label}
+            aria-current={up ? "page" : undefined}
+            tabIndex={open ? 0 : -1}
+            aria-hidden={!open}
+            onClick={() => {
+              views.pick(v.id);
+              onPicked();
+            }}
+            className={`absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full border border-ink-primary/25 bg-page/70 backdrop-blur-[3px] transition-[transform,opacity] ease-out [-webkit-tap-highlight-color:transparent] motion-reduce:transition-none ${
+              open ? "pointer-events-auto opacity-100" : "opacity-0"
+            } ${up ? "text-ink-primary" : "text-ink-secondary"}`}
+            style={{
+              transform: open ? `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))` : "translate(-50%, -50%) scale(0.3)",
+              transitionDuration: `${open ? FAN_MS : FAN_MS * 0.8}ms`,
+              // Out one at a time, in order; back in all together.
+              transitionDelay: open ? `${k * FAN_STAGGER}ms` : "0ms",
+            }}
+          >
+            <span className={`flex transition-transform ${up ? "scale-125" : ""}`}>
+              <v.icon width={20} height={20} {...neon(up)} />
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
