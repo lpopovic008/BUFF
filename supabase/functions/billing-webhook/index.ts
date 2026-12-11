@@ -8,7 +8,7 @@
 //
 // "Verify JWT" must be off: the processors send no user's token (the deploy workflow passes --no-verify-jwt).
 
-import { adminClient, paypalSigned, revokePayPal, revokeStripe, stripeSigned, syncPayPal, syncStripe } from "../_shared/billing.ts";
+import { adminClient, grantStripePass, paypalSigned, revokePayPal, revokePayPalPass, revokeStripe, stripeSigned, syncPayPal, syncStripe } from "../_shared/billing.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
@@ -20,7 +20,10 @@ Deno.serve(async (req) => {
       if (!(await stripeSigned(payload, req.headers.get("Stripe-Signature")))) return new Response("Bad signature", { status: 400 });
       const event = JSON.parse(payload) as { type: string; data: { object: Record<string, unknown> } };
       const object = event.data.object;
-      if (event.type === "checkout.session.completed" && typeof object.subscription === "string") {
+      if (event.type === "checkout.session.completed" && object.mode === "payment" && typeof object.id === "string") {
+        // A pass, bought once by card.
+        await grantStripePass(db, object.id);
+      } else if (event.type === "checkout.session.completed" && typeof object.subscription === "string") {
         await syncStripe(db, object.subscription, typeof object.client_reference_id === "string" ? object.client_reference_id : undefined);
       } else if (event.type.startsWith("customer.subscription.") && typeof object.id === "string") {
         await syncStripe(db, object.id);
@@ -38,6 +41,13 @@ Deno.serve(async (req) => {
       if (event.event_type === "PAYMENT.SALE.REFUNDED") {
         // A payment refunded: what it paid for isn't paid any more, so Pro ends now.
         if (typeof event.resource.sale_id === "string") await revokePayPal(db, event.resource.sale_id);
+        return new Response("ok");
+      }
+      if (event.event_type === "PAYMENT.CAPTURE.REFUNDED") {
+        // A pass's payment refunded: the capture it was is the refund's "up" link's last part.
+        const links = Array.isArray(event.resource.links) ? (event.resource.links as { rel?: string; href?: string }[]) : [];
+        const up = links.find((l) => l.rel === "up")?.href?.split("/").pop();
+        if (up) await revokePayPalPass(db, up);
         return new Response("ok");
       }
       const id = event.event_type.startsWith("BILLING.SUBSCRIPTION.")

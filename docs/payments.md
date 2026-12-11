@@ -94,6 +94,7 @@ Use **Sandbox** first.
      - `BILLING.SUBSCRIPTION.EXPIRED`
      - `PAYMENT.SALE.COMPLETED`
      - `PAYMENT.SALE.REFUNDED`
+     - `PAYMENT.CAPTURE.REFUNDED` (a Season or Lifetime Pass refunded)
 
    Copy the webhook's **ID**.
 4. **Supabase secrets:** add these under **Edge Functions → Secrets**:
@@ -113,6 +114,13 @@ Use **Sandbox** first.
 
    Without it, first-timers paying with PayPal start at $5 straight away (the pop-up says so), and the free week is
    by card only.
+
+7. **Passes:** besides monthly, the pop-up sells a **Season Pass** ($20 once, Pro to the end of the coming February:
+   bought from March on, next February's; in January or February, this one's) and a **Lifetime Pass** ($100 once, Pro
+   for good). Nothing to set up for either: the billing function sets the price itself, by card (Stripe Checkout) and
+   with PayPal (a one-time order). Prices live in `PASS_PRICES`, in `src/lib/pro.ts` and
+   `supabase/functions/_shared/billing.ts` (keep the two the same). Someone on monthly who's still renewing cancels
+   first, then buys a pass.
 
 ## 5. Deploy and switch on
 

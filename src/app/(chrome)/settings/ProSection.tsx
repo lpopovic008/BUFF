@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PRO_PRICE, TRIAL_DAYS, payMethods, subscriptionLine } from "@/lib/pro";
+import { PASS_PRICES, PRO_PRICE, TRIAL_DAYS, lastDay, passOf, payMethods, seasonEnd, subscriptionLine, type PassKind } from "@/lib/pro";
 import {
   activatePayPal,
   cancelSubscription,
+  capturePayPalPass,
+  createPayPalPass,
   openCardPortal,
   refreshSubscription,
   resumeSubscription,
   startCardCheckout,
+  startPassCheckout,
   useProAccess,
 } from "@/lib/billing";
 import { openExternal, useIsNativeApp } from "@/lib/native";
@@ -44,8 +47,9 @@ export function ProSection() {
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [welcome, setWelcome] = useState(false);
-  // The ways to pay, in a window of their own (see Get started).
+  // The ways to pay, in a window of their own (see Get started) — for the plan picked in it.
   const [choosing, setChoosing] = useState(false);
+  const [plan, setPlan] = useState<"monthly" | PassKind>("monthly");
 
   // Back from Stripe's checkout: thanked, and read again for a few seconds while its word reaches the app.
   useEffect(() => {
@@ -121,7 +125,8 @@ export function ProSection() {
                 Keep my subscription
               </button>
             ) : null}
-            {sub.provider !== "comp" && sub.status !== "canceling" ? (
+            {/* (A pass is paid once: nothing to cancel, it just runs out.) */}
+            {sub.provider !== "comp" && sub.status !== "canceling" && !passOf(sub) ? (
               confirming ? (
                 <span className="flex flex-wrap items-center gap-3">
                   <span className="text-xs text-ink-secondary">Cancel? You keep Pro until it runs out.</span>
@@ -172,20 +177,57 @@ export function ProSection() {
               </button>
               {/* Every way to pay, in one window: card (Stripe's checkout page) and PayPal (its own buttons). */}
               <Popup title="Commish Pro" open={choosing} onClose={() => setChoosing(false)}>
+                {/* Monthly, or a pass bought once. */}
+                <div role="radiogroup" aria-label="Plan" className="flex flex-col gap-1.5">
+                  {(["monthly", "season", "lifetime"] as const).map((id) => {
+                    const on = plan === id;
+                    const [name, price, note] =
+                      id === "monthly"
+                        ? ["Monthly", `$${PRO_PRICE}/month`, firstTimer ? `First ${TRIAL_DAYS} days free` : "Cancel any time"]
+                        : id === "season"
+                          ? ["Season Pass", `$${PASS_PRICES.season} once`, `Pro through ${lastDay(seasonEnd())}`]
+                          : ["Lifetime", `$${PASS_PRICES.lifetime} once`, "Pro for good"];
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => {
+                          setPlan(id);
+                          setError(null);
+                        }}
+                        className={`flex items-baseline justify-between gap-2 border px-2.5 py-1.5 text-left transition-colors ${
+                          on ? "border-ink-primary text-ink-primary" : "border-ink-primary/15 text-ink-secondary hover:border-ink-primary/40"
+                        }`}
+                      >
+                        <span className="flex flex-col">
+                          <span className="text-sm font-bold">{name}</span>
+                          <span className="text-[0.625rem] text-ink-muted">{note}</span>
+                        </span>
+                        <span className="text-sm font-bold">{price}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <p className="text-xs text-ink-secondary">
-                  {firstTimer
-                    ? `Free for ${TRIAL_DAYS} days, then $${PRO_PRICE} a month, tax included. Cancel in one tap before then and you pay nothing.`
-                    : `$${PRO_PRICE} a month, tax included. Cancel any time in one tap.`}
+                  {plan === "season"
+                    ? `$${PASS_PRICES.season} once, tax included. Pro through ${lastDay(seasonEnd())}, and nothing renews.`
+                    : plan === "lifetime"
+                      ? `$${PASS_PRICES.lifetime} once, tax included. Pro for good, and nothing renews.`
+                      : firstTimer
+                        ? `Free for ${TRIAL_DAYS} days, then $${PRO_PRICE} a month, tax included. Cancel in one tap before then and you pay nothing.`
+                        : `$${PRO_PRICE} a month, tax included. Cancel any time in one tap.`}
                 </p>
                 {methods.includes("stripe") ? (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => run(startCardCheckout)}
+                    onClick={() => run(plan === "monthly" ? startCardCheckout : () => startPassCheckout(plan))}
                     className="flex h-[35px] w-full items-center justify-center gap-2 bg-[#635bff] text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     <StripeMark />
-                    {firstTimer ? "Start free week by card" : "Pay by card"}
+                    {plan === "monthly" && firstTimer ? "Start free week by card" : "Pay by card"}
                   </button>
                 ) : null}
                 {methods.includes("stripe") && methods.includes("paypal") && paypalReady() ? (
@@ -195,7 +237,20 @@ export function ProSection() {
                     <span className="h-px flex-1 bg-ink-primary/15" />
                   </div>
                 ) : null}
-                {methods.includes("paypal") && userId ? (
+                {methods.includes("paypal") && userId && plan !== "monthly" ? (
+                  <PayPalPass
+                    key={plan}
+                    kind={plan}
+                    onDone={() =>
+                      run(async () => {
+                        setWelcome(true);
+                        setChoosing(false);
+                      })
+                    }
+                    onError={setError}
+                  />
+                ) : null}
+                {methods.includes("paypal") && userId && plan === "monthly" ? (
                   <PayPalSubscribe
                     userId={userId}
                     planId={paypalTrial ? PAYPAL_TRIAL_PLAN : undefined}
@@ -207,7 +262,7 @@ export function ProSection() {
                     onError={setError}
                   />
                 ) : null}
-                {firstTimer && !paypalTrial && methods.includes("paypal") && methods.includes("stripe") && paypalReady() ? (
+                {plan === "monthly" && firstTimer && !paypalTrial && methods.includes("paypal") && methods.includes("stripe") && paypalReady() ? (
                   <p className="text-[0.625rem] text-ink-muted">With PayPal, the ${PRO_PRICE} starts today; the free week&rsquo;s by card.</p>
                 ) : null}
                 {error ? <p className="text-xs font-bold text-status-critical">{error}</p> : null}
@@ -309,6 +364,77 @@ function loadPayPal(clientId: string): Promise<PayPalSdk> {
     document.head.appendChild(script);
   });
   return paypalScript;
+}
+
+/** PayPal's script for paying once (a pass's order, not a subscription): a second copy of it, under a name of its own
+ * so as not to clash with the subscription one's. */
+let paypalOrdersScript: Promise<PayPalOrdersSdk> | null = null;
+type PayPalOrdersSdk = {
+  Buttons: (options: {
+    style?: Record<string, string | number | boolean>;
+    createOrder: () => Promise<string>;
+    onApprove: (data: { orderID?: string }) => Promise<void>;
+    onError?: (err: unknown) => void;
+  }) => PayPalButtons;
+};
+function loadPayPalOrders(clientId: string): Promise<PayPalOrdersSdk> {
+  paypalOrdersScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&intent=capture&currency=USD`;
+    script.dataset.namespace = "paypalOrders";
+    script.onload = () => {
+      const sdk = (window as unknown as { paypalOrders?: PayPalOrdersSdk }).paypalOrders;
+      if (sdk) resolve(sdk);
+      else reject(new Error(PAYPAL_BLOCKED));
+    };
+    script.onerror = () => {
+      paypalOrdersScript = null;
+      reject(new Error(PAYPAL_BLOCKED));
+    };
+    document.head.appendChild(script);
+  });
+  return paypalOrdersScript;
+}
+
+/** PayPal's own buttons for a pass, paid once: its order made by the billing function (which sets the price), and
+ * taken and saved there once approved. */
+function PayPalPass({ kind, onDone, onError }: { kind: PassKind; onDone: () => void; onError: (e: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const clientId = (process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ?? "").trim();
+  useEffect(() => {
+    if (!clientId || !box.current) return;
+    let buttons: PayPalButtons | null = null;
+    let live = true;
+    loadPayPalOrders(clientId)
+      .then((sdk) => {
+        if (!live || !box.current) return;
+        buttons = sdk.Buttons({
+          style: { layout: "horizontal", color: "black", shape: "rect", label: "pay", height: 35, tagline: false },
+          createOrder: async () => (await createPayPalPass(kind)).id,
+          onApprove: async (data) => {
+            if (!data.orderID) return;
+            try {
+              await capturePayPalPass(data.orderID);
+              onDone();
+            } catch (e) {
+              onError(e instanceof Error ? e.message : "Couldn't finish the PayPal payment.");
+            }
+          },
+          onError: () => onError("PayPal couldn't finish. Nothing was charged."),
+        });
+        void buttons.render(box.current);
+      })
+      .catch((e) => onError(e instanceof Error ? e.message : PAYPAL_BLOCKED));
+    return () => {
+      live = false;
+      buttons?.close?.();
+    };
+    // (The callbacks are the section's own, the same for its life.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, kind]);
+  if (!clientId) return null;
+  // (Light, as PayPal's own page is — see PayPalSubscribe.)
+  return <div ref={box} data-no-reflect className="w-full" style={{ colorScheme: "light" }} />;
 }
 
 /** PayPal's own subscribe button: the $5 plan, for this account — checked with PayPal by the billing function once approved. */

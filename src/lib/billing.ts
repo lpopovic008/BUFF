@@ -7,7 +7,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { useSession } from "@/lib/auth";
-import { hasPro, paymentsOn, type Subscription } from "@/lib/pro";
+import { hasPro, paymentsOn, type PassKind, type Subscription } from "@/lib/pro";
 
 /** Asks the billing function to do `action`; its answer, or the reason it couldn't. */
 async function billing<T>(action: string, extra: Record<string, unknown> = {}): Promise<T> {
@@ -27,6 +27,17 @@ export async function startCardCheckout(): Promise<void> {
   const { url } = await billing<{ url: string }>("stripe-checkout", { returnUrl: here() });
   window.location.href = url;
 }
+
+/** A pass (season or lifetime), bought once by card: off to Stripe's own checkout page, and back. */
+export async function startPassCheckout(kind: PassKind): Promise<void> {
+  const { url } = await billing<{ url: string }>("stripe-pass", { kind, returnUrl: here() });
+  window.location.href = url;
+}
+
+/** A pass bought with PayPal: its order made (the price set by the billing function, not here), then taken once it's
+ * approved — Pro saved there and then. */
+export const createPayPalPass = (kind: PassKind) => billing<{ id: string }>("paypal-pass-create", { kind });
+export const capturePayPalPass = (id: string) => billing<{ ok: true }>("paypal-pass-capture", { id });
 
 export async function openCardPortal(): Promise<void> {
   const { url } = await billing<{ url: string }>("stripe-portal", { returnUrl: here() });
@@ -50,7 +61,7 @@ const set = (next: State) => {
 /** Reads the account's subscription afresh (after a purchase, a cancellation, or signing in as someone else). */
 export async function refreshSubscription(userId: string | null = state.userId): Promise<void> {
   if (!userId || !supabaseConfigured) return set({ userId, sub: null, loaded: true });
-  const { data } = await supabase.from("subscriptions").select("provider, status, current_period_end").eq("user_id", userId).maybeSingle();
+  const { data } = await supabase.from("subscriptions").select("provider, status, current_period_end, external_id").eq("user_id", userId).maybeSingle();
   if (state.userId === userId || state.userId === null) set({ userId, sub: (data as Subscription | null) ?? null, loaded: true });
 }
 

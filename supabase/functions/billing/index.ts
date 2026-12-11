@@ -3,6 +3,9 @@
 //
 //   stripe-checkout { returnUrl }  → { url }  Stripe's own checkout page, $5/month (a first-timer's first week free),
 //                                              back to returnUrl after.
+//   stripe-pass     { kind, returnUrl } → { url }  Stripe's checkout for a pass ("season" or "lifetime"), paid once.
+//   paypal-pass-create  { kind }   → { id }   A PayPal order for a pass, its price set here.
+//   paypal-pass-capture { id }     → { ok }   That order, approved in PayPal's button: checked, taken and saved.
 //   stripe-portal   { returnUrl }  → { url }  Stripe's page for their card and invoices.
 //   paypal-activate { id }         → { ok }   The PayPal subscription they just approved (in PayPal's own button),
 //                                              checked with PayPal — that it's ours, active and theirs — and saved.
@@ -11,7 +14,7 @@
 //
 // "Verify JWT" stays on: the caller sends a signed-in user's token.
 
-import { adminClient, env, paypal, stripe, syncPayPal, syncStripe } from "../_shared/billing.ts";
+import { adminClient, capturePayPalPass, env, isPass, PASS_NAMES, PASS_PRICES, passBlocked, paypal, stripe, syncPayPal, syncStripe } from "../_shared/billing.ts";
 
 /** How long a first-timer's free trial lasts (days) — as the app says it (see pro.ts' TRIAL_DAYS). */
 const TRIAL_DAYS = 7;
@@ -84,6 +87,52 @@ Deno.serve(async (req) => {
         });
         return reply({ url: session.url });
       }
+      case "stripe-pass": {
+        const back = returnTo(body.returnUrl);
+        if (!back) return reply({ error: "Bad return page" }, 400);
+        if (!isPass(body.kind)) return reply({ error: "Which pass?" }, 400);
+        if (!env("STRIPE_SECRET_KEY")) return reply({ error: "Card payments aren't set up yet." }, 503);
+        const blocked = passBlocked(mine, body.kind);
+        if (blocked) return reply({ error: blocked }, 400);
+        const done = new URL(back);
+        done.searchParams.set("pro", "welcome");
+        const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
+          mode: "payment",
+          line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: PASS_PRICES[body.kind] * 100, product_data: { name: PASS_NAMES[body.kind] } } } },
+          success_url: done.toString(),
+          cancel_url: back,
+          client_reference_id: user.id,
+          metadata: { user_id: user.id, pass: body.kind },
+          // A customer either way — theirs from before, or a new one — so a refund finds them (see revokeStripe).
+          ...(mine?.stripe_customer ? { customer: mine.stripe_customer } : { customer_creation: "always" }),
+          payment_intent_data: { metadata: { user_id: user.id, pass: body.kind } },
+          allow_promotion_codes: true,
+        });
+        return reply({ url: session.url });
+      }
+      case "paypal-pass-create": {
+        if (!isPass(body.kind)) return reply({ error: "Which pass?" }, 400);
+        const blocked = passBlocked(mine, body.kind);
+        if (blocked) return reply({ error: blocked }, 400);
+        const order = await paypal<{ id: string }>("POST", "/v2/checkout/orders", {
+          intent: "CAPTURE",
+          purchase_units: [
+            {
+              reference_id: body.kind,
+              custom_id: user.id,
+              description: PASS_NAMES[body.kind],
+              amount: { currency_code: "USD", value: PASS_PRICES[body.kind].toFixed(2) },
+            },
+          ],
+          payment_source: { paypal: { experience_context: { shipping_preference: "NO_SHIPPING", user_action: "PAY_NOW" } } },
+        });
+        return reply({ id: order.id });
+      }
+      case "paypal-pass-capture": {
+        if (typeof body.id !== "string") return reply({ error: "No order" }, 400);
+        const why = await capturePayPalPass(db, body.id, user.id);
+        return why ? reply({ error: why }, 400) : reply({ ok: true });
+      }
       case "stripe-portal": {
         const back = returnTo(body.returnUrl);
         if (!back || !mine?.stripe_customer) return reply({ error: "No card on file" }, 400);
@@ -106,6 +155,8 @@ Deno.serve(async (req) => {
       }
       case "cancel": {
         if (!mine || mine.status === "canceled") return reply({ ok: true });
+        // (A pass has nothing to cancel: it was paid once, and just runs out.)
+        if (typeof mine.external_id === "string" && isPass(mine.external_id.split(":")[0])) return reply({ ok: true });
         if (mine.provider === "stripe" && mine.external_id) {
           await stripe("POST", `subscriptions/${mine.external_id}`, { cancel_at_period_end: true });
           await syncStripe(db, mine.external_id, user.id);

@@ -40,6 +40,42 @@ export async function saveSubscription(db: SupabaseClient, row: SubscriptionRow)
   if (error) throw new Error(error.message);
 }
 
+// ---------- Passes ----------
+// Pro bought once (see src/lib/pro.ts, which says the same for the app): a Season Pass to the end of the coming
+// February, or a Lifetime Pass for good. Its row's external_id starts with its kind ("season:…", "lifetime:…").
+
+export type PassKind = "season" | "lifetime";
+/** What each costs, once (US dollars). */
+export const PASS_PRICES: Record<PassKind, number> = { season: 20, lifetime: 100 };
+export const PASS_NAMES: Record<PassKind, string> = { season: "Commish Pro Season Pass", lifetime: "Commish Pro Lifetime Pass" };
+export const isPass = (kind: unknown): kind is PassKind => kind === "season" || kind === "lifetime";
+export const passOf = (externalId: string | null | undefined): PassKind | null => {
+  const kind = externalId?.split(":")[0];
+  return isPass(kind) ? kind : null;
+};
+
+/** The end of the coming February for a Season Pass bought at `when`: midday March 1st (UTC). */
+export function seasonEnd(when = Date.now()): string {
+  const d = new Date(when);
+  const year = d.getUTCMonth() >= 2 ? d.getUTCFullYear() + 1 : d.getUTCFullYear();
+  return new Date(Date.UTC(year, 2, 1, 12)).toISOString();
+}
+
+/**
+ * Why `kind` can't be bought by someone whose row is `mine`, or null if it can: not over a monthly subscription still
+ * renewing (cancel it first), nor anything that already covers as long (a lifetime, or this season's pass).
+ */
+export function passBlocked(mine: { provider: string; status: string; current_period_end: string | null; external_id?: string | null } | null, kind: PassKind): string | null {
+  if (!mine || mine.status === "canceled") return null;
+  const pass = passOf(mine.external_id);
+  if (mine.provider === "comp" || pass === "lifetime") return "You already have Pro for good.";
+  const ends = mine.current_period_end ? new Date(mine.current_period_end).getTime() : 0;
+  if (ends <= Date.now()) return null;
+  if (!pass && (mine.status === "active" || mine.status === "past_due")) return "Cancel your monthly subscription first (Settings → Commish Pro), then buy a pass.";
+  if (kind === "season" && ends >= new Date(seasonEnd()).getTime()) return "You already have Pro through this season.";
+  return null;
+}
+
 // ---------- Stripe ----------
 
 /** Flattens nested params into Stripe's form encoding: { a: { b: 1 } } → "a[b]=1". */
@@ -113,7 +149,8 @@ export async function syncStripe(db: SupabaseClient, subscriptionId: string, use
 export async function revokeStripe(db: SupabaseClient, customer: string): Promise<void> {
   const { data: row } = await db.from("subscriptions").select("user_id, provider, external_id").eq("stripe_customer", customer).maybeSingle();
   if (!row || row.provider !== "stripe") return;
-  if (row.external_id) {
+  // (A pass is no subscription at Stripe: nothing there to cancel, only its Pro to end.)
+  if (row.external_id && !passOf(row.external_id)) {
     const sub = await stripe<StripeSubscription>("GET", `subscriptions/${row.external_id}`);
     if (sub.status !== "canceled" && sub.status !== "incomplete_expired") await stripe("DELETE", `subscriptions/${row.external_id}`);
   }
@@ -124,6 +161,33 @@ export async function revokeStripe(db: SupabaseClient, customer: string): Promis
     current_period_end: new Date().toISOString(),
     stripe_customer: customer,
     external_id: row.external_id,
+  });
+}
+
+/**
+ * A pass bought by card (Stripe Checkout, `sessionId`): read fresh from Stripe and, paid, saved — to the end of the
+ * coming February from the day it was bought, or for good.
+ */
+export async function grantStripePass(db: SupabaseClient, sessionId: string): Promise<void> {
+  const session = await stripe<{
+    id: string;
+    mode: string;
+    payment_status: string;
+    created: number;
+    customer: string | null;
+    client_reference_id: string | null;
+    metadata?: Record<string, string>;
+  }>("GET", `checkout/sessions/${sessionId}`);
+  const kind = session.metadata?.pass;
+  const user = session.client_reference_id ?? session.metadata?.user_id;
+  if (session.mode !== "payment" || session.payment_status !== "paid" || !isPass(kind) || !user) return;
+  await saveSubscription(db, {
+    user_id: user,
+    provider: "stripe",
+    status: "active",
+    current_period_end: kind === "season" ? seasonEnd(session.created * 1000) : null,
+    stripe_customer: session.customer,
+    external_id: `${kind}:${session.id}`,
   });
 }
 
@@ -224,6 +288,39 @@ export async function revokePayPal(db: SupabaseClient, saleId: string): Promise<
     await paypal("POST", `/v1/billing/subscriptions/${id}/cancel`, { reason: "Payment refunded" });
   }
   await saveSubscription(db, { user_id: user, provider: "paypal", status: "canceled", current_period_end: new Date().toISOString(), external_id: id });
+}
+
+/**
+ * A pass bought with PayPal (its order, `orderId`): checked — theirs, the pass's price, in dollars — and taken (unless
+ * it already has been), then saved, its capture's id after its kind. Returns why not, if it couldn't be.
+ */
+export async function capturePayPalPass(db: SupabaseClient, orderId: string, userId: string): Promise<string | null> {
+  type Unit = { reference_id?: string; custom_id?: string; amount?: { currency_code: string; value: string }; payments?: { captures?: { id: string; status: string }[] } };
+  let order = await paypal<{ status: string; purchase_units?: Unit[] }>("GET", `/v2/checkout/orders/${encodeURIComponent(orderId)}`);
+  const unit = order.purchase_units?.[0];
+  const kind = unit?.reference_id;
+  if (!unit || !isPass(kind) || unit.custom_id !== userId) return "That isn't your Commish Pro pass.";
+  if (unit.amount?.currency_code !== "USD" || Number(unit.amount.value) !== PASS_PRICES[kind]) return "That pass's price isn't right.";
+  if (order.status === "APPROVED") order = await paypal("POST", `/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {});
+  const capture = order.purchase_units?.[0]?.payments?.captures?.[0];
+  if (order.status !== "COMPLETED" || !capture || capture.status !== "COMPLETED") return "PayPal didn't finish the payment. Nothing was charged.";
+  await saveSubscription(db, {
+    user_id: userId,
+    provider: "paypal",
+    status: "active",
+    current_period_end: kind === "season" ? seasonEnd() : null,
+    external_id: `${kind}:${capture.id}`,
+  });
+  return null;
+}
+
+/** A PayPal pass's payment refunded (`captureId`, the payment): its Pro ends now. */
+export async function revokePayPalPass(db: SupabaseClient, captureId: string): Promise<void> {
+  const { data: rows } = await db.from("subscriptions").select("user_id, external_id").eq("provider", "paypal").like("external_id", `%:${captureId}`);
+  for (const row of rows ?? []) {
+    if (!passOf(row.external_id)) continue;
+    await saveSubscription(db, { user_id: row.user_id, provider: "paypal", status: "canceled", current_period_end: new Date().toISOString(), external_id: row.external_id });
+  }
 }
 
 /** Whether a webhook's body is PayPal's own: asked of PayPal itself, with the webhook's id. */
