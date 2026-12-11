@@ -195,9 +195,28 @@ function fanAngles(count: number, cx: number, width: number): number[] {
   return Array.from({ length: count }, (_, k) => middle + span / 2 - step * k);
 }
 
+/** How far the bubble round a fan's views reaches either side of the half circle they stand on (px): their icons in it
+ * with room round them. */
+const FAN_BUBBLE = 20;
+/** The box the bubble's drawn in, round the button's middle (px): wide and tall enough for the whole half circle. */
+const BUBBLE_BOX = { left: -(FAN_RADIUS + FAN_BUBBLE + 4), top: -(FAN_LIFT + FAN_RADIUS + FAN_BUBBLE + 4), width: 2 * (FAN_RADIUS + FAN_BUBBLE + 4), height: FAN_LIFT + FAN_RADIUS + 2 * FAN_BUBBLE + 8 };
+
+/** The outline of one bubble bent along the half circle from angle `from` round to `to` (degrees, as fanAngles gives
+ * them), round at both ends — in BUBBLE_BOX's own px. */
+function bubblePath(from: number, to: number): string {
+  const at = (deg: number, r: number) => {
+    const t = (deg * Math.PI) / 180;
+    return `${(r * Math.cos(t) - BUBBLE_BOX.left).toFixed(2)} ${(-FAN_LIFT - r * Math.sin(t) - BUBBLE_BOX.top).toFixed(2)}`;
+  };
+  const [outer, inner, end] = [FAN_RADIUS + FAN_BUBBLE, FAN_RADIUS - FAN_BUBBLE, FAN_BUBBLE];
+  const large = from - to > 180 ? 1 : 0;
+  // Over the top from the left end to the right, round the right end, back under, and round the left end.
+  return `M${at(from, outer)}A${outer} ${outer} 0 ${large} 1 ${at(to, outer)}A${end} ${end} 0 0 1 ${at(to, inner)}A${inner} ${inner} 0 ${large} 0 ${at(from, inner)}A${end} ${end} 0 0 1 ${at(from, outer)}Z`;
+}
+
 /**
  * A page's other views (all but the one it opens on, which its button stands for), fanned out over its button in a
- * half circle when `open` — each shooting out of the button in turn, very quickly — and folded back into it, all at
+ * half circle when `open`, in one bubble bent along it — each shooting out of the button in turn, very quickly — and folded back into it, all at
  * once, when not. The one that's up drawn in full ink.
  */
 function ViewFan({
@@ -226,8 +245,28 @@ function ViewFan({
   }, []);
   const others = views.views.slice(1);
   const angles = at ? fanAngles(others.length, at.cx, at.width) : others.map(() => 90);
+  const bubble = others.length > 0 ? bubblePath(angles[0], angles[others.length - 1]) : null;
   return (
     <div ref={ref} role="group" aria-label="Views" className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
+      {/* All of them in one bubble, bent along the half circle: the bar's glass, blurring what's behind — growing out of
+          the button with them, and back into it. */}
+      {bubble ? (
+        <div
+          aria-hidden
+          className={`absolute transition-[transform,opacity] ease-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`}
+          style={{
+            ...BUBBLE_BOX,
+            transformOrigin: `${-BUBBLE_BOX.left}px ${-BUBBLE_BOX.top}px`,
+            transform: open ? "none" : "scale(0.3)",
+            transitionDuration: `${open ? FAN_MS + FAN_STAGGER * (others.length - 1) : FAN_MS * 0.8}ms`,
+          }}
+        >
+          <div className="absolute inset-0 bg-page/70 backdrop-blur-[3px]" style={{ clipPath: `path("${bubble}")` }} />
+          <svg className="absolute inset-0 h-full w-full overflow-visible">
+            <path d={bubble} fill="none" className="stroke-ink-primary/25" strokeWidth={1} />
+          </svg>
+        </div>
+      ) : null}
       {others.map((v, k) => {
         const up = views.active === v.id;
         const t = (angles[k] * Math.PI) / 180;
@@ -245,7 +284,7 @@ function ViewFan({
               views.pick(v.id);
               onPicked();
             }}
-            // Just its icon — no bubble round it — set off from whatever's behind by a halo of the page's color.
+            // Just its icon, in the bubble they share, set off from whatever's behind by a halo of the page's color.
             className={`absolute left-0 top-0 flex h-9 w-9 items-center justify-center transition-[transform,opacity] ease-out [-webkit-tap-highlight-color:transparent] [filter:drop-shadow(0_0_2px_var(--page))_drop-shadow(0_0_4px_var(--page))] motion-reduce:transition-none ${
               open ? "pointer-events-auto opacity-100" : "opacity-0"
             } ${up ? "text-ink-primary" : "text-ink-secondary"}`}
