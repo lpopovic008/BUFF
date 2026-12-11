@@ -23,11 +23,11 @@ export interface FloorRunner {
 const LEAST_RACE_POINTS = 1;
 /** How long a logo takes to move up to a new score (ms) — and, coming in, to run from the back up to its score. */
 const MOVE_MS = 900;
-/** How strongly a bar's still-to-come part is drawn, on toward its projected total past its logo. */
-const AHEAD_OPACITY = 0.35;
-/** How strongly a wall's sheet of color shows, where it's scored and on ahead of its logo. */
+/** How strongly a wall's still-to-come part — a line on the floor in its path — is drawn, on toward its projected total
+ * past its logo. */
+const AHEAD_OPACITY = 0.6;
+/** How strongly a wall's sheet of color shows, where it's scored. */
 const WALL_OPACITY = 0.38;
-const WALL_AHEAD_OPACITY = 0.1;
 /** How tall a wall stands for the gap back to the row behind it: just short of it, so no wall (or logo) overlaps the
  * row behind. */
 const WALL_REACH = 0.95;
@@ -101,14 +101,14 @@ function useFloorColor(): string {
  * Every team's score as a wall of light standing on the room's floor, left to right: each team a row across the floor,
  * the one projected the most (its score, till the projections are in) at the back, by the horizon, on down to the one
  * projected the least at the front (on a phone, only the PHONE_ROWS projected the most) — laid on the floor as its own
- * lines are, closing up toward the back and each smaller the further back it is. A team's wall stands on its row's line, as tall as its logo,
- * from one of the floor's own grid lines on the left (the outermost that fits) as far as it's scored: a see-through
- * sheet in its logo's main color (its second, where the main one would be lost on the floor) with glowing edges —
- * yours, for a Commish Pro member, in the neon's pink, cyan and green instead — its logo at its end; then, faint and
- * dashed, on as far as its projected total (what's still to come). The most any team's projected (or has scored past
- * it) reaches the same grid line mirrored on the right, so every wall's measured by the floor and narrows toward the
- * back with it. Each is a button (the arrow keys move along them). `box` is where it's drawn on the screen, in a room
- * `room` big whose horizon is `share` of the way down.
+ * lines are, closing up toward the back and each smaller the further back it is. A team's wall stands on its row's
+ * line, as tall as its logo, from one of the floor's own grid lines on the left (the outermost that fits) as far as
+ * it's scored: a see-through sheet in its logo's main color (its second, where the main one would be lost on the floor)
+ * with glowing edges — yours, for a Commish Pro member, in the neon's pink, cyan and green instead — its logo at its
+ * end; then, just a line on the floor in its path, on as far as its projected total (what's still to come). The most
+ * any team's projected (or has scored past it) reaches the same grid line mirrored on the right, so every wall's
+ * measured by the floor and narrows toward the back with it. Each is a button (the arrow keys move along them). `box`
+ * is where it's drawn on the screen, in a room `room` big whose horizon is `share` of the way down.
  */
 export function FloorRace({
   runners,
@@ -214,10 +214,10 @@ export function FloorRace({
     const [xEnd] = at(aOf(Math.max(p, shownProjected.get(runner.key) ?? 0)), d);
     const top = base - 2 * r;
     const wall = (from: number, to: number) => pts([[from, base], [to, base], [to, top], [from, top]]);
-    // What's scored, a lit wall standing on the row's line from the grid line to its logo; what's still to come, a
-    // faint one on from there to its projected total.
+    // What's scored, a lit wall standing on the row's line from the grid line to its logo; what's still to come, just a
+    // line on the floor in its path, on from there to its projected total.
     const scored = xP > x0 ? { body: wall(x0, xP), x0, xP } : null;
-    const ahead = xEnd > xP ? { body: wall(xP, xEnd), xEnd } : null;
+    const ahead = xEnd > xP ? { from: xP, xEnd } : null;
     const neon = member && !!runner.mine;
     const color = neon
       ? `url(#${id}-neon-ring)`
@@ -288,16 +288,7 @@ export function FloorRace({
           {/* Its wall: a see-through sheet of its color with lit edges — bright where it's scored, faint on ahead. */}
           <g aria-hidden fill={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color} stroke={l.trail ? `url(#${id}-neon-trail${l.i})` : l.color}>
             {l.ahead ? (
-              <>
-                <polygon points={l.ahead.body} fillOpacity={WALL_AHEAD_OPACITY} stroke="none" />
-                <polyline
-                  points={`${l.scored ? l.scored.xP : l.x0},${l.top} ${l.ahead.xEnd},${l.top} ${l.ahead.xEnd},${l.base}`}
-                  fill="none"
-                  strokeOpacity={AHEAD_OPACITY}
-                  strokeWidth={1}
-                  strokeDasharray="3 3"
-                />
-              </>
+              <line x1={l.ahead.from} y1={l.base} x2={l.ahead.xEnd} y2={l.base} strokeOpacity={AHEAD_OPACITY} strokeWidth={1.5} strokeLinecap="round" />
             ) : null}
             {l.scored ? (
               <>
