@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { floorDepth, floorPoint, floorScale, FLOOR_TILT, GRID_PX, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
+import { floorDepth, floorPoint, floorScale, floorY, FLOOR_TILT, GRID_PX, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
 import { colorOnFloor, logoColor } from "@/lib/logo-color";
 import { useProMember } from "@/lib/billing";
 
@@ -28,8 +28,14 @@ const AHEAD_OPACITY = 0.35;
 /** How strongly a wall's sheet of color shows, where it's scored and on ahead of its logo. */
 const WALL_OPACITY = 0.38;
 const WALL_AHEAD_OPACITY = 0.1;
-/** How much of the floor's depth the front row may be brought back by, for a wider pair of grid lines to measure by. */
+/** How tall a wall stands for the gap back to the row behind it: about two gaps — its logo still big enough to read,
+ * the wall overlapping only the row just behind. */
+const WALL_REACH = 2;
+/** How much of the floor's depth a phone's front row could be brought back by, for a pair of grid lines to fit there
+ * (the walls then measured by the pair one further out, see FloorRace). */
 const FRONT_GIVE = 0.4;
+/** A floor narrower than this (px) is a phone's (the tab bar's, not the header's, see TabBar). */
+const PHONE_FLOOR_PX = 744;
 const SIN = Math.sin((FLOOR_TILT * Math.PI) / 180);
 
 /** Each team's points (or projected total) as shown: eased to it as it changes, from nothing at first (the race run in). */
@@ -143,9 +149,9 @@ export function FloorRace({
     .sort((a, b) => b.by - a.by || a.i - b.i)
     .forEach(({ i }, row) => rowOf.set(i, row));
 
-  // The rows, laid on the floor as its own lines are: evenly apart in its depth, from a back row whose wall still
-  // stands clear of the horizon to a front row on the box's bottom — so they close up toward the back, as the floor's
-  // grid does. The front row's logo as big as its row has room for; every other one smaller the further back it is.
+  // The rows, laid on the floor from a back row whose wall still stands clear of the horizon to a front row on the
+  // box's bottom (see below for how far apart). The front row's logo as big as its row has room for; every other one
+  // smaller the further back it is.
   const rFront = Math.max(6, Math.min(18, (box.height / n) * 0.9));
   const dB = floorDepth(box.top + rFront, H, share);
   const dBottom = floorDepth(box.top + box.height - 2, H, share);
@@ -155,21 +161,35 @@ export function FloorRace({
   // FRONT_GIVE of the floor) where that lets a wider pair in. (Too narrow a floor for any: its width there instead.)
   const half = W / 2 - box.left;
   const reach = Math.min(half - 2, box.width - half - rFront - 2);
-  let line = -1;
-  let dF = dBottom;
-  for (let k = Math.floor(reach / GRID_PX - 0.5); k >= 0; k--) {
-    const s = reach / ((k + 0.5) * GRID_PX);
-    if (s <= 1) continue;
-    // How far back the front row stands for that pair to be on the screen there (where the floor's that much bigger).
-    const d = Math.min(dBottom, (PERSPECTIVE_PX * (1 - 1 / s)) / SIN);
-    if (d >= dBottom - FRONT_GIVE * (dBottom - dB)) {
-      line = k;
-      dF = d;
-      break;
+  // The outermost pair of grid lines on the screen at the front row, with the front row brought back by up to `give` of
+  // the floor's depth (where the floor's that much less spread) — -1 for none.
+  const widest = (give: number) => {
+    for (let k = Math.floor(reach / GRID_PX - 0.5); k >= 0; k--) {
+      const s = reach / ((k + 0.5) * GRID_PX);
+      if (s <= 1) continue;
+      if (Math.min(dBottom, (PERSPECTIVE_PX * (1 - 1 / s)) / SIN) >= dBottom - give * (dBottom - dB)) return k;
     }
-  }
-  const step = Math.max(0, dF - dB) / n;
+    return -1;
+  };
+  // From tablet width up, the outermost pair on the screen at the box's bottom. On a phone's narrow floor, one pair
+  // further out than would fit even with the front row brought back a little (FRONT_GIVE): the walls longer for it,
+  // though in the rows toward the front, where the floor's spread wider, they start (and the longest end) past the
+  // screen's sides. Either way the front row on the box's bottom, the rows the whole floor's depth to spread over.
+  const phone = box.width < PHONE_FLOOR_PX;
+  const fitted = widest(phone ? FRONT_GIVE : 0);
+  const line = fitted >= 0 && phone ? fitted + 1 : fitted;
+  const dF = dBottom;
+  // The rows apart in the floor's depth by as much as their walls are tall there: further apart toward the back (where
+  // the floor's seen closed up) and closer toward the front — evenly apart in -ln(P - d sin) — so the walls overlap the
+  // rows behind them alike, front to back, rather than piling up at the back.
+  const spread = (d: number) => -Math.log(PERSPECTIVE_PX - d * SIN);
+  const depthAt = (q: number) => (PERSPECTIVE_PX - Math.exp(-q)) / SIN;
+  const [qB, qF] = [spread(dB), spread(dF)];
   const sF = floorScale(dF);
+  // Each row's logo — and so its wall — as tall as about two gaps back to the rows behind it (see WALL_REACH), the front
+  // row's gap setting them all (the gaps grow with the logos toward the front, see above), and no taller than before.
+  const rowY = (row: number) => floorY(depthAt(qB + ((qF - qB) * (row + 1)) / n), H, share);
+  const rRow = n > 1 ? Math.max(3, Math.min(rFront, ((rowY(n - 1) - rowY(n - 2)) * WALL_REACH) / 2)) : rFront;
   const [a0, a1] =
     line >= 0
       ? [-(line + 0.5) * GRID_PX, (line + 0.5) * GRID_PX]
@@ -179,8 +199,8 @@ export function FloorRace({
   const lanes = runners.map((runner, i) => {
     const row = rowOf.get(i) ?? i;
     // Its row's line in the floor, its logo's size there, and its wall as tall as the logo.
-    const d = dB + step * (row + 1);
-    const r = Math.max(3, (rFront * floorScale(d)) / sF);
+    const d = depthAt(qB + ((qF - qB) * (row + 1)) / n);
+    const r = Math.max(2.5, (rRow * floorScale(d)) / sF);
     const p = Math.max(0, shown.get(runner.key) ?? 0);
     const [x0, base] = at(a0, d);
     const [xP] = at(aOf(p), d);
