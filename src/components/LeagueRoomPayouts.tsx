@@ -9,6 +9,8 @@ import { FloorTitle } from "@/components/LeagueRoomStages";
 import { PayoutLegend, PayoutTotals, boardData } from "@/components/MoneyBoard";
 import { FloorRows, PAYOUT_CUBE_MOST, PayoutBoard } from "@/components/PayoutBoard";
 import { PayoutGraphs } from "@/components/PayoutGraphs";
+import { PayoutWall } from "@/components/PayoutWall";
+import { useLeagueTeams } from "@/hooks/useLeagueTeams";
 import { useAsItStands } from "@/hooks/useAsItStands";
 import { FLOOR_TILT, floorDepth, floorScale, GRID_PX, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
 import { finishedWeeksOnly, loadLeagueSeason, LeagueSeason, startingPlan } from "@/lib/league-money";
@@ -61,9 +63,10 @@ const FLAT_OPEN_MS = 1600;
 const FLAT_CLOSE_MS = 900;
 const FLAT_FOOT_GAP = 4;
 const FLAT_CUBE_SHARE = 0.75;
-/** What's on the room's floor: each payout a cube (see PayoutBoard), or each team's winnings so far a line graph on a
- * plane of its own (see PayoutGraphs). The cubes are put away for now, kept to come back. */
-const FLAT_SHOWS: "cubes" | "graphs" = "graphs";
+/** What the payouts put in the room: each payout a cube in a table on the floor (see PayoutBoard); each team's winnings
+ * so far a line graph on a plane of its own (see PayoutGraphs); or the weeks' cubes on the back wall, each team's bar
+ * on the floor and the rules in the right-hand column (see PayoutWall). The others kept to come back to. */
+const FLAT_SHOWS: "cubes" | "graphs" | "wall" = "wall";
 /** The graphs: the back row's foot just in front of the horizon (floor px), and how tall the front row's plane stands
  * for the most anyone's won, a share of how much of the screen the floor takes. */
 const GRAPH_BACK = 4;
@@ -167,6 +170,7 @@ function PayoutStageInner({
   from = HORIZON_SHARE,
   fromTilt = FLOOR_TILT,
   flat = false,
+  side,
 }: {
   open: boolean;
   leagueId: string;
@@ -193,6 +197,8 @@ function PayoutStageInner({
   fromTilt?: number;
   /** Left on the room's own floor, as it lies (see FlatPayouts): the cubes all that's on it, the whole of it theirs. */
   flat?: boolean;
+  /** The right-hand column of the back wall (screen px), where the rules go with the weeks on the wall. */
+  side?: { left: number; width: number };
 }) {
   const { shown, plan, ledger, ready, onPlanChange } = usePayouts(leagueId, open);
 
@@ -228,7 +234,9 @@ function PayoutStageInner({
   if (!drawn) return null;
   const data = shown && plan && ledger ? { season: shown, plan, ledger, onPlanChange } : null;
   if (flat)
-    return <FlatPayouts p={p} open={open} room={room} title={title} floor={floor} share={from} tilt={fromTilt} currentWeek={currentWeek} data={data} />;
+    return (
+      <FlatPayouts p={p} open={open} leagueId={leagueId} room={room} title={title} floor={floor} side={side} share={from} tilt={fromTilt} currentWeek={currentWeek} data={data} />
+    );
   return (
     <FloorPayouts
       p={p}
@@ -261,9 +269,11 @@ type PayoutData = { season: LeagueSeason; plan: PayoutPlan; ledger: ReturnType<t
 function FlatPayouts({
   p,
   open,
+  leagueId,
   room,
   title,
   floor,
+  side,
   share,
   tilt,
   currentWeek,
@@ -271,9 +281,11 @@ function FlatPayouts({
 }: {
   p: number;
   open: boolean;
+  leagueId: string;
   room: { width: number; height: number };
   title: { top: string; left: number; width: number };
   floor: { bottom: number; left: number; width: number };
+  side?: { left: number; width: number };
   share: number;
   tilt: number;
   currentWeek: number | null;
@@ -338,12 +350,37 @@ function FlatPayouts({
     [tilt, horizon, RW]
   );
   const graphHeight = (GRAPH_FRONT_SHARE * Math.max(0, floor.bottom - horizon)) / front.s;
+  // The weeks on the wall: each team's logo over its column, and how far back the floor is at a point on the screen.
+  const wall = FLAT_SHOWS === "wall";
+  const teams = useLeagueTeams(wall ? leagueId : null);
+  const logos = useMemo(() => new Map((teams ?? []).map((t) => [t.rosterId, t.avatar])), [teams]);
+  const depthAt = useCallback((y: number) => Math.max(0, floorDepth(y, RH, share, tilt)), [RH, share, tilt]);
+  // The rules: with the weeks on the wall, in the right-hand column; else in the middle one, under the title.
+  const rulesBox = wall && side ? side : { left: title.left, width: title.width };
 
   return (
     <>
+      {data && board && wall ? (
+        <PayoutWall
+          rows={board.rows}
+          weeks={board.weeks}
+          hasSeason={board.hasSeason}
+          regularSeasonWeeks={data.season.results.regularSeasonWeeks}
+          logos={logos}
+          wall={title}
+          room={room}
+          horizon={horizon}
+          project={floorPoint}
+          depthAt={depthAt}
+          front={front.d}
+          foot={floor.bottom}
+          rise={rise}
+          labels={labels}
+        />
+      ) : null}
       {/* In front of the back wall: the back row's cubes (or graphs) stand up over the horizon. */}
       <svg className="pointer-events-none fixed inset-0 z-[1] h-full w-full" aria-hidden={!data || undefined}>
-        {data && board && FLAT_SHOWS === "graphs" ? (
+        {wall ? null : data && board && FLAT_SHOWS === "graphs" ? (
           <PayoutGraphs
             rows={board.rows}
             weeks={board.weeks}
@@ -375,15 +412,15 @@ function FlatPayouts({
           className={`fixed z-[7] flex flex-col gap-4 overflow-y-auto overscroll-contain ${live ? "" : "pointer-events-none"}`}
           style={{
             top: title.top,
-            left: title.left,
-            width: title.width,
+            left: rulesBox.left,
+            width: rulesBox.width,
             maxHeight: `calc(${horizon - 2 * WALL_INFO_GAP}px - (${title.top}))`,
             opacity: labels,
             transform: `translateY(${(1 - labels) * 8}px)`,
           }}
           inert={!live}
         >
-          <PayoutLegend ledger={data.ledger} plan={data.plan} regularSeasonWeeks={data.season.results.regularSeasonWeeks} />
+          <PayoutLegend ledger={data.ledger} plan={data.plan} regularSeasonWeeks={data.season.results.regularSeasonWeeks} narrow={wall && !!side} />
           <div className="border-t border-grid pt-3">
             <PayoutTotals season={data.season} plan={data.plan} ledger={data.ledger} stacked={stacked} onStack={FLAT_SHOWS === "cubes" ? () => setStacked((s) => !s) : undefined} onPlanChange={data.onPlanChange} />
           </div>

@@ -1196,8 +1196,9 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
               title={{ top: `calc(${UNDER_HEADER})`, left: middleBox.left, width: middleBox.width }}
               floor={{ bottom: room.height - 12, left: 16, width: room.width - 32 }}
               back
-              // On the room's floor as it lies on every other view, the cubes across the whole of it.
+              // On the room's floor as it lies on every other view; the rules in the right-hand column.
               flat
+              side={sideBox ? { left: sideBox.left, width: sideBox.width } : undefined}
               onClose={close}
               onAway={onFloorAway}
               onWall={onPayoutWall}

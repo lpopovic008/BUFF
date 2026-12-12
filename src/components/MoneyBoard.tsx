@@ -140,10 +140,21 @@ export function boardData({
 }
 
 /** The legend: each rule, with what one of its cubes is worth, under when it pays. */
-export function PayoutLegend({ ledger, plan, regularSeasonWeeks }: { ledger: PlanLedger; plan: PayoutPlan; regularSeasonWeeks: number }) {
+export function PayoutLegend({
+  ledger,
+  plan,
+  regularSeasonWeeks,
+  narrow = false,
+}: {
+  ledger: PlanLedger;
+  plan: PayoutPlan;
+  regularSeasonWeeks: number;
+  /** In a narrow column: its groups one under another, not side by side. */
+  narrow?: boolean;
+}) {
   if (!plan.rules.length) return <p className="text-xs text-ink-secondary">No payout rules yet. Use Edit rules below to set them up.</p>;
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-3">
+    <div className={`grid grid-cols-1 gap-x-6 gap-y-3 ${narrow ? "" : "md:grid-cols-3"}`}>
       {RULE_GROUPS.map((group) => {
         const rules = plan.rules.filter((r) => ruleGroup(r, regularSeasonWeeks) === group);
         return (
