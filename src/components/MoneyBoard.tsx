@@ -181,7 +181,8 @@ export function PayoutTotals({
   plan: PayoutPlan;
   ledger: PlanLedger;
   stacked: boolean;
-  onStack: () => void;
+  /** Stacks (or spreads) the board's cubes — no Stack button without it (nothing to stack). */
+  onStack?: () => void;
   onPlanChange: (plan: PayoutPlan) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -210,14 +211,16 @@ export function PayoutTotals({
         </dl>
         {/* Stack (or spread) the board's cubes, over the button that edits its rules. */}
         <div className="flex flex-col items-stretch gap-2">
-          <button
-            type="button"
-            onClick={onStack}
-            aria-pressed={stacked}
-            className="border border-[var(--map-tag)] px-3 py-1.5 text-sm font-semibold text-ink-primary hover:opacity-90"
-          >
-            {stacked ? "Spread" : "Stack"}
-          </button>
+          {onStack ? (
+            <button
+              type="button"
+              onClick={onStack}
+              aria-pressed={stacked}
+              className="border border-[var(--map-tag)] px-3 py-1.5 text-sm font-semibold text-ink-primary hover:opacity-90"
+            >
+              {stacked ? "Spread" : "Stack"}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setEditing((e) => !e)}
