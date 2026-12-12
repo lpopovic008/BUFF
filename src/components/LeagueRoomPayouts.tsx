@@ -54,15 +54,12 @@ const HORIZON_UNDER_WALL = 6;
 const HEADINGS_UNDER_HORIZON = 10;
 const WALL_INFO_MOST = 0.34;
 
-/** Left on the room's own floor (see FlatPayouts): how long the cubes take to rise (ms), and to go; the room left between
- * the horizon and the back row's tallest cube, and under the front row (px); how far a row's tallest cubes may reach
- * up over the row behind it's feet (a share of their height); the most a board px is drawn (screen px). */
+/** Left on the room's own floor (see FlatPayouts): how long the cubes take to rise (ms), and to go; the room left under
+ * the front row (px); and how much of a week's square its biggest cube takes across. */
 const FLAT_OPEN_MS = 1600;
 const FLAT_CLOSE_MS = 900;
-const FLAT_HORIZON_GAP = 6;
 const FLAT_FOOT_GAP = 4;
-const FLAT_OVERLAP = 0.45;
-const FLAT_MOST_SCALE = 1.4;
+const FLAT_CUBE_SHARE = 0.75;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -247,41 +244,11 @@ function PayoutStageInner({
 type PayoutData = { season: LeagueSeason; plan: PayoutPlan; ledger: ReturnType<typeof computePlanLedger>; onPlanChange: (plan: PayoutPlan) => void };
 
 /**
- * Where each of `count` rows of cubes stands on the room's floor (its horizon `share` of the way down a screen `height`
- * px tall, laid back `tilt`), from just under the horizon to `foot`: each row's front line (screen y), and how big a board
- * px is drawn across them all (`scale`) — as big as lets the rows, their tallest cubes `tallest` board px, fill the floor
- * from back to front without standing over each other more than a little. Seen from above as the floor is, a row's cube
- * shows its front and its top, more of its top the nearer it is.
- */
-export function flatRows(count: number, height: number, share: number, tilt: number, foot: number, tallest: number): { scale: number; ys: number[] } {
-  const a = (tilt * Math.PI) / 180;
-  const horizon = height * share;
-  const scaleAt = (y: number) => floorScale(Math.max(0, floorDepth(y, height, share, tilt)), tilt);
-  // How much of the screen a row's tallest cube takes, front and top, with its front on screen y `y`.
-  const takes = (y: number, scale: number) => tallest * scale * (Math.sin(a) + Math.cos(a) * scaleAt(y));
-  const place = (scale: number) => {
-    const ys: number[] = [];
-    let behind = horizon + FLAT_HORIZON_GAP;
-    for (let i = 0; i < count; i++) {
-      const reach = i === 0 ? 1 : 1 - FLAT_OVERLAP;
-      let y = behind + takes(behind, scale) * reach;
-      for (let n = 0; n < 8; n++) y = behind + takes(y, scale) * reach;
-      ys.push(y);
-      behind = y;
-    }
-    return ys;
-  };
-  let [lo, hi] = [0.2, FLAT_MOST_SCALE];
-  if ((place(hi).at(-1) ?? 0) <= foot) lo = hi;
-  else for (let n = 0; n < 30; n++) [lo, hi] = (place((lo + hi) / 2).at(-1) ?? 0) <= foot ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2];
-  return { scale: lo, ys: place(lo) };
-}
-
-/**
  * The payouts left on the room's own floor, as it lies on every other view (desktop): its grid the room's, nothing
- * swung up. Only the cubes are on it — no team names, no headings, no totals or nets — a row of them for each team,
- * across the whole of the floor, the rows from just under the horizon to its foot; the legend, the totals and the
- * rules' editor on the back wall under the title.
+ * swung up. Only the cubes are on it — no team names, no headings, no totals or nets — a row of them for each team, laid
+ * out as a table on the floor: as wide as the floor shows at its foot (where it's widest on the screen, the floor's sides
+ * out of sight further forward), narrowing back to the horizon, its back row right at the back of the floor, its cubes
+ * standing up in front of the back wall. The legend, the totals and the rules' editor on the back wall under the title.
  */
 function FlatPayouts({
   p,
@@ -324,33 +291,39 @@ function FlatPayouts({
   const onLayout = useCallback((_w: number, _d: number, over: number) => setTallest((was) => (over > 0 && Math.abs(was - over) > 0.01 ? over : was)), []);
   const count = board?.rows.length ?? 0;
   const horizon = RH * share;
-  const { scale, ys } = useMemo(() => flatRows(count, RH, share, tilt, floor.bottom - FLAT_FOOT_GAP, tallest), [count, RH, share, tilt, floor.bottom, tallest]);
-  // Each board px across the floor, the board as wide as the floor (and no more than `scale`, where its weeks need it wider).
+  // The table's front row on the floor's foot, as wide (floor px) as the floor shows there.
+  const front = useMemo(() => {
+    const d = Math.max(0, floorDepth(floor.bottom - FLAT_FOOT_GAP, RH, share, tilt));
+    const s = floorScale(d, tilt);
+    return { d, s, width: floor.width / s, shift: (floor.left + floor.width / 2 - RW / 2) / s };
+  }, [floor.bottom, floor.width, floor.left, RH, RW, share, tilt]);
+  // The board's own width, for its biggest cubes to take FLAT_CUBE_SHARE of a week's square.
+  const columns = board ? board.weeks.length + (board.hasSeason ? 1.5 : 0) : 1;
+  const boardWidth = (columns * PAYOUT_CUBE_MOST) / FLAT_CUBE_SHARE;
+  // Each board px `k` floor px, the board as wide as the table; each row's cubes with their fronts on its line, the
+  // lines evenly back from the floor's foot to where the back row's tallest cube has its back at the horizon.
   const projector = useCallback(
     (bw: number, _depth: number, rows: FloorRows) => {
       const pose: Pose = { tilt, P: PERSPECTIVE_PX, hinge: horizon };
-      const across = floor.width / bw;
-      // Each row's cubes drawn as they'd stand on the floor at its line, as big as `across` there.
-      const at = ys.map((y) => {
-        const d = Math.max(0, floorDepth(y, RH, share, tilt));
-        return { d, s: floorScale(d, tilt) };
-      });
+      const k = front.width / bw;
+      const back = Math.min(front.d, tallest * k);
+      const lineOf = (i: number) => (count > 1 ? back + ((front.d - back) * i) / (count - 1) : front.d);
       return (x: number, y: number, h = 0): [number, number, number] => {
-        const i = Math.min(ys.length - 1, Math.max(0, Math.floor((y - rows.headerDepth) / rows.rowDepth)));
-        const front = rows.headerDepth + (i + rows.front) * rows.rowDepth;
-        const { d, s } = at[i] ?? { d: 0, s: 1 };
-        const k = across / s;
-        const [sx, sy, sc] = seen(pose, RW, (floor.left + x * across - RW / 2) / s, d + (y - front) * k, h * k);
+        const i = Math.min(Math.max(0, count - 1), Math.max(0, Math.floor((y - rows.headerDepth) / rows.rowDepth)));
+        const line = rows.headerDepth + (i + rows.front) * rows.rowDepth;
+        const [sx, sy, sc] = seen(pose, RW, (x - bw / 2) * k + front.shift, lineOf(i) + (y - line) * k, h * k);
         return [sx, sy, sc * k];
       };
     },
-    [tilt, horizon, floor.width, floor.left, ys, RH, RW, share]
+    [tilt, horizon, front, tallest, count, RW]
   );
-  const cameraX = useCallback((bw: number) => (RW / 2 - floor.left) / (floor.width / bw), [RW, floor.left, floor.width]);
+  // The board x straight ahead of you.
+  const cameraX = useCallback((bw: number) => bw / 2 - front.shift / (front.width / bw), [front]);
 
   return (
     <>
-      <svg className="pointer-events-none fixed inset-0 h-full w-full" style={{ zIndex: -1 }} aria-hidden={!data || undefined}>
+      {/* In front of the back wall: the back row's cubes stand up over the horizon. */}
+      <svg className="pointer-events-none fixed inset-0 z-[1] h-full w-full" aria-hidden={!data || undefined}>
         {data && board ? (
           <PayoutBoard
             rows={board.rows}
@@ -358,7 +331,7 @@ function FlatPayouts({
             regularSeasonWeeks={data.season.results.regularSeasonWeeks}
             hasSeason={board.hasSeason}
             stacked={stacked}
-            onFloor={{ width: floor.width / scale, projector, cameraX, rise, labels, onLayout, bare: true }}
+            onFloor={{ width: boardWidth, projector, cameraX, rise, labels, onLayout, bare: true }}
           />
         ) : null}
       </svg>
