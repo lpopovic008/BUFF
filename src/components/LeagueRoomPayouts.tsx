@@ -67,7 +67,7 @@ const FLAT_SHOWS: "cubes" | "graphs" = "graphs";
 /** The graphs: the back row's foot just in front of the horizon (floor px), and how tall the front row's plane stands
  * for the most anyone's won, a share of how much of the screen the floor takes. */
 const GRAPH_BACK = 4;
-const GRAPH_FRONT_SHARE = 0.8;
+const GRAPH_FRONT_SHARE = 1.6;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
