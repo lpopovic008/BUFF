@@ -25,14 +25,13 @@ const CUBE_DEPTH = 0.3;
 const CUBE_FONT = 11;
 const CHAR_EM = 0.56;
 const FACE_PAD = 3;
-/** The bars: their width, a share of the column at the back of the floor, and how tall they stand (floor px); how far
- * from the horizon's hinge the back of them is. */
-const BAR_FILL = 0.5;
-const BAR_TALL = 12;
+/** The bars: how far from the horizon's hinge the back of them is (floor px). */
 const BAR_BACK = 2;
-/** Room kept under a bar's end for its total, and from the screen's sides (px). */
-const TOTAL_ROOM = 30;
+/** Room kept under a bar's end, and from the screen's sides (px). */
+const TOTAL_ROOM = 6;
 const SIDE_ROOM = 8;
+/** The total on a bar's end: its most size there (px). */
+const TOTAL_FONT = 18;
 /** How faint the teams not picked out are. */
 const DIM = 0.3;
 
@@ -127,20 +126,25 @@ export function PayoutWall({
 
   // The bars: each team's payouts end to end, the longest reaching the floor's foot.
   const totals = rows.map((r) => cellsOf(r).reduce((s, c) => s + (c.pending ? 0 : c.amount), 0));
-  const barW = colW * BAR_FILL;
+  // Each bar as big across as the smallest cube on the wall, and as tall — that cube drawn out along the floor (floor px,
+  // the wall's own px at the floor's back).
+  const sides = rows.flatMap((r) => cellsOf(r).flatMap((c, k) => (!c.pending && c.amount > 0 ? [sideOf(c.amount, k)] : [])));
+  const barW = sides.length ? Math.min(...sides) : most / 2;
+  const BAR_TALL = barW;
   // As long as lets the longest reach as near as it can: the floor's foot, its total under it, or where it'd leave the
   // screen's side as it spreads out toward you.
   const nearest = Math.min(front, depthAt(foot - TOTAL_ROOM));
   const reachOf = (j: number) => {
     const out = Math.abs(columnX(j) - RW / 2) + barW / 2;
-    if (out <= 0) return nearest;
-    // Where the floor's magnified enough for its outer edge to reach the side: P / (P - d sin) = (RW/2 - room) / out.
-    const want = (RW / 2 - SIDE_ROOM) / out;
-    if (want <= 1) return BAR_BACK;
-    let [lo, hi] = [0, nearest];
+    // Whether the bar's outer edge — its top's, raised off the floor, spreading out the most — is still on the screen
+    // with its end `d` back from the hinge.
+    const onScreen = (d: number) => Math.abs(project(out, d, BAR_TALL)[0] - RW / 2) <= RW / 2 - SIDE_ROOM;
+    if (onScreen(nearest)) return nearest;
+    if (!onScreen(BAR_BACK)) return BAR_BACK;
+    let [lo, hi] = [BAR_BACK, nearest];
     for (let i = 0; i < 30; i++) {
       const mid = (lo + hi) / 2;
-      if (project(0, mid, 0)[2] <= want) lo = mid;
+      if (onScreen(mid)) lo = mid;
       else hi = mid;
     }
     return lo;
@@ -217,20 +221,22 @@ export function PayoutWall({
           </g>
         );
       });
-    const [tx, ty, ts] = project(across, d, 0);
-    const grow = Math.min(1.6, Math.max(1, ts * 0.6));
+    // The total on the bar's near end, its face: as big as fits on it.
+    const [tx, ty, ts] = project(across, d, h / 2);
+    const face = barW * ts;
+    const totalSize = Math.min(TOTAL_FONT, h * ts * 0.5, (face - 2 * FACE_PAD * ts) / (money(totals[j]).length * CHAR_EM));
     return (
       <g key={r.key} style={{ opacity: shade(r.key), transition: "opacity 150ms" }}>
         {pieces}
         {totals[j] > 0 ? (
           <text
             x={tx}
-            y={ty + 4 + 9 * grow}
-            fontSize={11 * grow}
+            y={ty}
+            fontSize={Math.max(5, totalSize)}
             textAnchor="middle"
             dominantBaseline="central"
             className="tabular-nums"
-            style={{ fill: "var(--ink-primary)", fontWeight: 700, opacity: labels, stroke: "var(--page)", strokeWidth: 3, paintOrder: "stroke", strokeLinejoin: "round" }}
+            style={{ fill: "var(--map-tag-ink)", fontWeight: 700, opacity: labels }}
           >
             {money(totals[j])}
           </text>
