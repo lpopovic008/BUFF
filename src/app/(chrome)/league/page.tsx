@@ -1125,8 +1125,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
         </div>
       </div>
       {/* Each column's reflection: what's at its foot, in the floor. */}
-      {/* The side columns' too, but not while the payouts have the room looking down at the floor. */}
-      <div className={`transition-opacity duration-300 ${floorAway ? "opacity-0" : ""}`}>
+      {/* The side columns' too, but not while the payouts' cubes have the floor. */}
+      <div className={`transition-opacity duration-300 ${floorAway || action === "payouts" ? "opacity-0" : ""}`}>
         <FloorReflection source={leagueColumn} className="pb-2" style={columnPad} />
         <FloorReflection source={matchupColumn} className="pb-2" style={columnPad} />
       </div>
@@ -1196,7 +1196,8 @@ function DesktopRoom({ rooms, leagues, index, week, currentWeek, userId, onPick,
               title={{ top: `calc(${UNDER_HEADER})`, left: middleBox.left, width: middleBox.width }}
               floor={{ bottom: room.height - 12, left: 16, width: room.width - 32 }}
               back
-              atBottom
+              // On the room's floor as it lies on every other view, the cubes across the whole of it.
+              flat
               onClose={close}
               onAway={onFloorAway}
               onWall={onPayoutWall}

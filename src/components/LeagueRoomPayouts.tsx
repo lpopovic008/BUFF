@@ -7,9 +7,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { FAR_OPACITY, FULL_DEPTH_SHARE, HORIZON_OPACITY, LINE_OPACITY } from "@/components/FloorGrid";
 import { FloorTitle } from "@/components/LeagueRoomStages";
 import { PayoutLegend, PayoutTotals, boardData } from "@/components/MoneyBoard";
-import { PayoutBoard } from "@/components/PayoutBoard";
+import { FloorRows, PAYOUT_CUBE_MOST, PayoutBoard } from "@/components/PayoutBoard";
 import { useAsItStands } from "@/hooks/useAsItStands";
-import { FLOOR_TILT, GRID_PX, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
+import { FLOOR_TILT, floorDepth, floorScale, GRID_PX, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
 import { finishedWeeksOnly, loadLeagueSeason, LeagueSeason, startingPlan } from "@/lib/league-money";
 import { savePayoutPlan } from "@/lib/localStore";
 import { computePlanLedger, PayoutPlan } from "@/lib/payout-plan";
@@ -53,6 +53,16 @@ const WALL_INFO_GAP = 10;
 const HORIZON_UNDER_WALL = 6;
 const HEADINGS_UNDER_HORIZON = 10;
 const WALL_INFO_MOST = 0.34;
+
+/** Left on the room's own floor (see FlatPayouts): how long the cubes take to rise (ms), and to go; the room left between
+ * the horizon and the back row's tallest cube, and under the front row (px); how far a row's tallest cubes may reach
+ * up over the row behind it's feet (a share of their height); the most a board px is drawn (screen px). */
+const FLAT_OPEN_MS = 1600;
+const FLAT_CLOSE_MS = 900;
+const FLAT_HORIZON_GAP = 6;
+const FLAT_FOOT_GAP = 4;
+const FLAT_OVERLAP = 0.45;
+const FLAT_MOST_SCALE = 1.4;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -151,6 +161,7 @@ function PayoutStageInner({
   onWall,
   from = HORIZON_SHARE,
   fromTilt = FLOOR_TILT,
+  flat = false,
 }: {
   open: boolean;
   leagueId: string;
@@ -175,6 +186,8 @@ function PayoutStageInner({
   from?: number;
   /** How far the room's floor is laid back to start from (and goes back to), in degrees. */
   fromTilt?: number;
+  /** Left on the room's own floor, as it lies (see FlatPayouts): the cubes all that's on it, the whole of it theirs. */
+  flat?: boolean;
 }) {
   const { shown, plan, ledger, ready, onPlanChange } = usePayouts(leagueId, open);
 
@@ -182,11 +195,12 @@ function PayoutStageInner({
   const [p, setP] = useState(0);
   const now = useRef(0);
   useEffect(() => {
-    const target = open ? (ready ? 1 : LOOKED) : 0;
+    // (Left on the room's floor, nothing to look down at: it waits where it starts until the payouts have loaded.)
+    const target = open ? (ready ? 1 : flat ? 0.001 : LOOKED) : 0;
     const from = now.current;
     if (from === target) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const ms = reduce ? 1 : (target > from ? OPEN_MS : CLOSE_MS) * Math.abs(target - from);
+    const ms = reduce ? 1 : (target > from ? (flat ? FLAT_OPEN_MS : OPEN_MS) : flat ? FLAT_CLOSE_MS : CLOSE_MS) * Math.abs(target - from);
     let raf = 0;
     let start: number | null = null;
     const tick = (t: number) => {
@@ -198,14 +212,18 @@ function PayoutStageInner({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [open, ready]);
+  }, [open, ready, flat]);
   const drawn = open || p > 0;
+  // (Left on the room's floor, its grid stays.)
   useEffect(() => {
-    onAway(drawn);
-  }, [drawn, onAway]);
+    onAway(drawn && !flat);
+  }, [drawn, flat, onAway]);
   useEffect(() => () => onAway(false), [onAway]);
 
   if (!drawn) return null;
+  const data = shown && plan && ledger ? { season: shown, plan, ledger, onPlanChange } : null;
+  if (flat)
+    return <FlatPayouts p={p} open={open} room={room} title={title} floor={floor} share={from} tilt={fromTilt} currentWeek={currentWeek} data={data} />;
   return (
     <FloorPayouts
       p={p}
@@ -221,8 +239,156 @@ function PayoutStageInner({
       from={from}
       fromTilt={fromTilt}
       currentWeek={currentWeek}
-      data={shown && plan && ledger ? { season: shown, plan, ledger, onPlanChange } : null}
+      data={data}
     />
+  );
+}
+
+type PayoutData = { season: LeagueSeason; plan: PayoutPlan; ledger: ReturnType<typeof computePlanLedger>; onPlanChange: (plan: PayoutPlan) => void };
+
+/**
+ * Where each of `count` rows of cubes stands on the room's floor (its horizon `share` of the way down a screen `height`
+ * px tall, laid back `tilt`), from just under the horizon to `foot`: each row's front line (screen y), and how big a board
+ * px is drawn across them all (`scale`) — as big as lets the rows, their tallest cubes `tallest` board px, fill the floor
+ * from back to front without standing over each other more than a little. Seen from above as the floor is, a row's cube
+ * shows its front and its top, more of its top the nearer it is.
+ */
+export function flatRows(count: number, height: number, share: number, tilt: number, foot: number, tallest: number): { scale: number; ys: number[] } {
+  const a = (tilt * Math.PI) / 180;
+  const horizon = height * share;
+  const scaleAt = (y: number) => floorScale(Math.max(0, floorDepth(y, height, share, tilt)), tilt);
+  // How much of the screen a row's tallest cube takes, front and top, with its front on screen y `y`.
+  const takes = (y: number, scale: number) => tallest * scale * (Math.sin(a) + Math.cos(a) * scaleAt(y));
+  const place = (scale: number) => {
+    const ys: number[] = [];
+    let behind = horizon + FLAT_HORIZON_GAP;
+    for (let i = 0; i < count; i++) {
+      const reach = i === 0 ? 1 : 1 - FLAT_OVERLAP;
+      let y = behind + takes(behind, scale) * reach;
+      for (let n = 0; n < 8; n++) y = behind + takes(y, scale) * reach;
+      ys.push(y);
+      behind = y;
+    }
+    return ys;
+  };
+  let [lo, hi] = [0.2, FLAT_MOST_SCALE];
+  if ((place(hi).at(-1) ?? 0) <= foot) lo = hi;
+  else for (let n = 0; n < 30; n++) [lo, hi] = (place((lo + hi) / 2).at(-1) ?? 0) <= foot ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2];
+  return { scale: lo, ys: place(lo) };
+}
+
+/**
+ * The payouts left on the room's own floor, as it lies on every other view (desktop): its grid the room's, nothing
+ * swung up. Only the cubes are on it — no team names, no headings, no totals or nets — a row of them for each team,
+ * across the whole of the floor, the rows from just under the horizon to its foot; the legend, the totals and the
+ * rules' editor on the back wall under the title.
+ */
+function FlatPayouts({
+  p,
+  open,
+  room,
+  title,
+  floor,
+  share,
+  tilt,
+  currentWeek,
+  data,
+}: {
+  p: number;
+  open: boolean;
+  room: { width: number; height: number };
+  title: { top: string; left: number; width: number };
+  floor: { bottom: number; left: number; width: number };
+  share: number;
+  tilt: number;
+  currentWeek: number | null;
+  data: PayoutData | null;
+}) {
+  const { width: RW, height: RH } = room;
+  const rise = easeInOut(clamp01(p / 0.7));
+  const labels = clamp01((p - 0.5) / 0.5);
+  const live = labels > 0.5;
+  const [stacked, setStacked] = useState(false);
+  const board = data
+    ? boardData({
+        ledger: data.ledger,
+        plan: data.plan,
+        lastWeek: data.season.results.lastWeek,
+        currentWeek,
+        finishedThrough: data.season.finishedThrough,
+        teamNames: data.season.teamNames,
+      })
+    : null;
+  // Its tallest cube, once it's laid out (board px).
+  const [tallest, setTallest] = useState(PAYOUT_CUBE_MOST);
+  const onLayout = useCallback((_w: number, _d: number, over: number) => setTallest((was) => (over > 0 && Math.abs(was - over) > 0.01 ? over : was)), []);
+  const count = board?.rows.length ?? 0;
+  const horizon = RH * share;
+  const { scale, ys } = useMemo(() => flatRows(count, RH, share, tilt, floor.bottom - FLAT_FOOT_GAP, tallest), [count, RH, share, tilt, floor.bottom, tallest]);
+  // Each board px across the floor, the board as wide as the floor (and no more than `scale`, where its weeks need it wider).
+  const projector = useCallback(
+    (bw: number, _depth: number, rows: FloorRows) => {
+      const pose: Pose = { tilt, P: PERSPECTIVE_PX, hinge: horizon };
+      const across = floor.width / bw;
+      // Each row's cubes drawn as they'd stand on the floor at its line, as big as `across` there.
+      const at = ys.map((y) => {
+        const d = Math.max(0, floorDepth(y, RH, share, tilt));
+        return { d, s: floorScale(d, tilt) };
+      });
+      return (x: number, y: number, h = 0): [number, number, number] => {
+        const i = Math.min(ys.length - 1, Math.max(0, Math.floor((y - rows.headerDepth) / rows.rowDepth)));
+        const front = rows.headerDepth + (i + rows.front) * rows.rowDepth;
+        const { d, s } = at[i] ?? { d: 0, s: 1 };
+        const k = across / s;
+        const [sx, sy, sc] = seen(pose, RW, (floor.left + x * across - RW / 2) / s, d + (y - front) * k, h * k);
+        return [sx, sy, sc * k];
+      };
+    },
+    [tilt, horizon, floor.width, floor.left, ys, RH, RW, share]
+  );
+  const cameraX = useCallback((bw: number) => (RW / 2 - floor.left) / (floor.width / bw), [RW, floor.left, floor.width]);
+
+  return (
+    <>
+      <svg className="pointer-events-none fixed inset-0 h-full w-full" style={{ zIndex: -1 }} aria-hidden={!data || undefined}>
+        {data && board ? (
+          <PayoutBoard
+            rows={board.rows}
+            weeks={board.weeks}
+            regularSeasonWeeks={data.season.results.regularSeasonWeeks}
+            hasSeason={board.hasSeason}
+            stacked={stacked}
+            onFloor={{ width: floor.width / scale, projector, cameraX, rise, labels, onLayout, bare: true }}
+          />
+        ) : null}
+      </svg>
+      {/* The legend, the totals and the rules' editor on the back wall under the title, down to just over the horizon,
+          scrolling within it past what fits. */}
+      {data ? (
+        <div
+          data-floor-ui
+          className={`fixed z-[7] flex flex-col gap-4 overflow-y-auto overscroll-contain ${live ? "" : "pointer-events-none"}`}
+          style={{
+            top: title.top,
+            left: title.left,
+            width: title.width,
+            maxHeight: `calc(${horizon - 2 * WALL_INFO_GAP}px - (${title.top}))`,
+            opacity: labels,
+            transform: `translateY(${(1 - labels) * 8}px)`,
+          }}
+          inert={!live}
+        >
+          <PayoutLegend ledger={data.ledger} plan={data.plan} regularSeasonWeeks={data.season.results.regularSeasonWeeks} />
+          <div className="border-t border-grid pt-3">
+            <PayoutTotals season={data.season} plan={data.plan} ledger={data.ledger} stacked={stacked} onStack={() => setStacked((s) => !s)} onPlanChange={data.onPlanChange} />
+          </div>
+        </div>
+      ) : open ? (
+        <p className="fixed z-[6] text-sm text-ink-secondary" style={{ top: title.top, left: title.left, width: title.width }}>
+          Loading payouts…
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -255,7 +421,7 @@ function FloorPayouts({
   from: number;
   fromTilt: number;
   currentWeek: number | null;
-  data: { season: LeagueSeason; plan: PayoutPlan; ledger: ReturnType<typeof computePlanLedger>; onPlanChange: (plan: PayoutPlan) => void } | null;
+  data: PayoutData | null;
 }) {
   const id = useId().replace(/:/g, "");
   const { width: RW, height: RH } = room;

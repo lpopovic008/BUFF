@@ -131,13 +131,29 @@ type Stretch = "regular" | "playoffs" | "season";
  */
 export interface BoardOnFloor {
   width: number;
-  projector: (width: number, depth: number) => BoardProjector;
+  /** Given, besides the board's size, where its rows lie along it (board px): the header strip's depth, each row's
+   * depth, and how far into its row (a share of it) each row's cubes have their fronts. */
+  projector: (width: number, depth: number, rows: FloorRows) => BoardProjector;
   cameraX: (width: number) => number;
   rise: number;
   labels: number;
-  /** Told the board's width and depth, and how high its headings stand up off the back of it, in its own px, as they change. */
+  /** Told the board's width and depth, and how high its headings stand up off the back of it, in its own px, as they change
+   * (`bare`: how tall its tallest cube is, instead). */
   onLayout?: (width: number, depth: number, over: number) => void;
+  /** Only the cubes (and the dots where none stands): no team names, no headings, no totals or nets, nothing of the
+   * board's own drawn on the floor — each cube's amount on its front. */
+  bare?: boolean;
 }
+
+/** Where a board's rows lie along it, in its own px (see BoardOnFloor's `projector`). */
+export interface FloorRows {
+  headerDepth: number;
+  rowDepth: number;
+  front: number;
+}
+
+/** The biggest a cube's side can be (board px). */
+export const PAYOUT_CUBE_MOST = ROW_DEPTH - 2 * CUBE_GAP;
 
 /** On the floor, a little ball where a cube would stand, floating at the middle of where it would be: its radius (board px). */
 const DOT_R = 1.6;
@@ -289,18 +305,24 @@ export function PayoutBoard({
   const minWeek = Math.ceil(Math.max(MIN_WEEK, needs("regular"), needs("playoffs")));
   const seasonCol = hasSeason ? Math.ceil(Math.max(SEASON_COL, needs("season"))) : 0;
 
-  const moneyCols = seasonCol + TOTAL_COL + NET_COL;
-  const minWidth = managerCol + weeks.length * minWeek + moneyCols;
+  // Bare, no manager column, total or net: the weeks and the season's awards all the way across.
+  const bare = !!onFloor?.bare;
+  const nameCol = bare ? 0 : managerCol;
+  const moneyCols = seasonCol + (bare ? 0 : TOTAL_COL + NET_COL);
+  const minWidth = nameCol + weeks.length * minWeek + moneyCols;
   const W = Math.max(width, minWidth);
-  const weekCol = (W - managerCol - moneyCols) / Math.max(1, weeks.length);
-  const weekX = (i: number) => managerCol + i * weekCol;
-  const seasonX = managerCol + weeks.length * weekCol;
+  const weekCol = (W - nameCol - moneyCols) / Math.max(1, weeks.length);
+  const weekX = (i: number) => nameCol + i * weekCol;
+  const seasonX = nameCol + weeks.length * weekCol;
   const totalX = seasonX + seasonCol;
   const netX = totalX + TOTAL_COL;
   const rowDepth = onFloor ? FLOOR_ROW_DEPTH : ROW_DEPTH;
-  const headerDepth = onFloor ? HEADER_DEPTH + FLOOR_HEADER_GAP : HEADER_DEPTH;
+  const headerDepth = bare ? 0 : onFloor ? HEADER_DEPTH + FLOOR_HEADER_GAP : HEADER_DEPTH;
   const depth = headerDepth + rows.length * rowDepth;
-  const project = onFloor ? onFloor.projector(W, depth) : boardProjector(W, depth, TILT);
+  // On the floor, every cube's front face on its row's line — where its team's name stands — so its amount reads in
+  // line with the name; in a box of its own, each in the middle of its row.
+  const FRONT = 0.78;
+  const project = onFloor ? onFloor.projector(W, depth, { headerDepth, rowDepth, front: FRONT }) : boardProjector(W, depth, TILT);
   const rise = onFloor ? 1 : ownRise;
   /** The paper the board lies on: the room's floor, or its card. */
   const paper = onFloor ? "var(--page)" : "var(--color-surface-raised)";
@@ -337,9 +359,6 @@ export function PayoutBoard({
   const grow = stage(stack, 0.3, 0.66);
   const close = stage(stack, 0.63, 1);
   // Where each cube is now: its middle, its length across, its depth and its height.
-  // On the floor, every cube's front face on its row's line — where its team's name stands — so its amount reads in
-  // line with the name; in a box of its own, each in the middle of its row.
-  const FRONT = 0.78;
   const frontY = (i: number) => rowY(i) + rowDepth * FRONT;
   const geometry = paid.map((cells, i) => {
     const y = onFloor ? frontY(i) : rowY(i) + rowDepth / 2;
@@ -422,7 +441,7 @@ export function PayoutBoard({
   // hide them — the stretches' names over them.
   const headLift = onFloor ? sunk + 4 : 0;
   const stretchLift = onFloor ? headLift + 20 : 0;
-  const over = onFloor ? stretchLift + 14 : 0;
+  const over = bare ? sunk : onFloor ? stretchLift + 14 : 0;
   const onLayout = onFloor?.onLayout;
   useEffect(() => {
     if (width > 0) onLayout?.(W, depth, over);
@@ -503,6 +522,15 @@ export function PayoutBoard({
     props: React.SVGProps<SVGTextElement>
   ) => {
     if (!onFloor) return label(p.x, p.y, bottom + h, text, size, props);
+    if (bare) {
+      // Upright on its front face, in the middle of it.
+      const [fx, fy, fs] = project(p.x, p.y + p.d / 2, bottom + h / 2);
+      return (
+        <text x={fx} y={fy} fontSize={Math.min(size, h * 0.62) * fs} dominantBaseline="central" {...props}>
+          {text}
+        </text>
+      );
+    }
     const [sx, sy, s] = project(p.x, p.y, bottom + h);
     // How far down the screen a px back to front across the top shows here.
     const across = Math.max(0.05, project(p.x, p.y + 1, bottom + h)[1] - sy);
@@ -645,10 +673,10 @@ export function PayoutBoard({
     );
     return width > 0 ? (
       <g role="img" aria-label="Payouts by week for each manager: every payout a cube on its square, its face as big as the amount">
-        <g style={{ opacity: clamp01(onFloor.rise * 3) }}>{floor}</g>
+        {bare ? null : <g style={{ opacity: clamp01(onFloor.rise * 3) }}>{floor}</g>}
         <g style={{ fill: "var(--color-ink-muted)", opacity: onFloor.rise * (1 - grow) }}>{dots}</g>
         {standing}
-        {overlay}
+        {bare ? null : overlay}
       </g>
     ) : null;
   }
