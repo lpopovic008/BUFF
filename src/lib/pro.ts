@@ -7,6 +7,9 @@ export const PRO_PRICE = 5;
 /** A first-timer's free trial (days): the card or PayPal taken at the start, the first charge when it's up — nothing,
  * if they cancel before (see the billing function, and PayPal's trial plan in docs/payments.md). */
 export const TRIAL_DAYS = 7;
+/** How many player graphs on the home page are shown in full without Pro (see PointsGraphGrid): the rest are up, but
+ * blurred, "Pro" over them. With Pro, all of them (up to four). */
+export const FREE_GRAPHS = 1;
 
 export type PayMethod = "stripe" | "paypal";
 

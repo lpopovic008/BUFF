@@ -40,6 +40,8 @@ import { topFacing } from "@/lib/auto-graphs";
 import { setHeaderWeek } from "@/lib/header-week";
 import { getHomeView, GraphPick, saveHomeView, TrackedLeague, visibleLeagues } from "@/lib/localStore";
 import { TABLET_UP } from "@/lib/layout";
+import { useProAccess } from "@/lib/billing";
+import { FREE_GRAPHS } from "@/lib/pro";
 
 interface LoadedLeague {
   tracked: TrackedLeague;
@@ -224,6 +226,8 @@ export default function DashboardPage() {
   };
   // The players whose points-over-time graphs are up in place of the map (tapped in the starters list), up to four — for that week.
   // Kept on this browser, so they're still up after a reload until closed.
+  // Without Commish Pro, only the first is shown in full (see FREE_GRAPHS).
+  const { pro } = useProAccess();
   const [graphPicks, setGraphPicksState] = useState<{ week: number | null; picks: GraphPick[] }>(() => ({ week: null, picks: [] }));
   const setGraphPicks = (next: { week: number | null; picks: GraphPick[] }) => {
     setGraphPicksState(next);
@@ -638,12 +642,13 @@ export default function DashboardPage() {
     // The latest of them to kick off.
     const kickoffOf = (label: string) => Math.max(...weekGames.filter((g) => kickoffBlockLabel(g) === label).map((g) => Date.parse(g.kickoff) || 0));
     const block = fresh.reduce((a, b) => (kickoffOf(b) > kickoffOf(a) ? b : a));
-    const picks = topFacing(listedGames, new Set(weekGames.filter((g) => kickoffBlockLabel(g) === block).map((g) => g.id)), MAX_GRAPHS);
+    // (Without Pro, only as many as are shown in full: none put up just to be blurred.)
+    const picks = topFacing(listedGames, new Set(weekGames.filter((g) => kickoffBlockLabel(g) === block).map((g) => g.id)), pro ? MAX_GRAPHS : FREE_GRAPHS);
     // (Not till your lineups are in.)
     if (picks.length === 0) return;
     markDone();
     queueMicrotask(() => setGraphPicks({ week: shownWeek, picks: picks.map((p) => ({ ...p, auto: true })) }));
-  }, [shownWeek, week, weekGames, listedGames, graphFor]);
+  }, [shownWeek, week, weekGames, listedGames, graphFor, pro]);
 
   // A graph put up on its own comes down as soon as its game's over (the map back once none's left); one tapped open
   // stays up till it's closed.
@@ -828,6 +833,8 @@ export default function DashboardPage() {
         }))}
         onClose={unpickGraph}
         onCursorPlay={setSpotlight}
+        // Without Pro, the first shown in full; any more, blurred, "Pro" over them (see FREE_GRAPHS).
+        shown={pro ? MAX_GRAPHS : FREE_GRAPHS}
       />
     ) : null;
   // The Red Zone, your starters' plays as they happen.

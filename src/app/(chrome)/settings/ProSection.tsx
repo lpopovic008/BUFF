@@ -23,7 +23,13 @@ const BUTTON = "bg-[var(--map-tag)] px-3 py-1.5 text-xs font-bold uppercase trac
 const QUIET = "text-xs font-bold uppercase tracking-wide text-ink-muted underline decoration-dotted hover:text-ink-primary disabled:opacity-40";
 
 /** What Pro unlocks, as the section lists it. */
-const PERKS = ["AI-written recaps", "Every export theme, and exports split for group chats", "Payouts: rules, ledger and the payouts view", "The neon look around the app"];
+const PERKS = [
+  "AI-written recaps",
+  "Up to 4 player graphs on the home page",
+  "Every export theme, and exports split for group chats",
+  "Payouts: rules, ledger and the payouts view",
+  "The neon look around the app",
+];
 /** What it doesn't come with, beside them. */
 const NOT_INCLUDED = [
   `No tax: $${PRO_PRICE} flat per month`,

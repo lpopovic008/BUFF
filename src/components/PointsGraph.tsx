@@ -5,6 +5,7 @@ import { GroupedStarter } from "@/lib/my-starters";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { LeagueLegendEntry, LeagueMark } from "./LeagueMark";
+import { ProBadge } from "./ProBadge";
 import { halftimeSpan, pacePieces, periodStarts, pointsTimeline } from "@/lib/live-play-points";
 import { gameBreak } from "@/lib/nfl-schedule";
 import { useGamePlays, withScoreboardPlay } from "@/hooks/useRedZoneFeed";
@@ -566,11 +567,15 @@ export function PointsGraphGrid({
   graphs,
   onClose,
   onCursorPlay,
+  shown = Infinity,
 }: {
   graphs: GraphedPlayer[];
   onClose: (playerId: string) => void;
   /** Told the play by the (one, full) graph's cursor — see PointsGraph. */
   onCursorPlay?: (play: { gameId: string; playId: string } | null) => void;
+  /** How many are shown in full (see FREE_GRAPHS): those after are up, but blurred, "Pro" outlined over their middle
+   * and a × to take them down. */
+  shown?: number;
 }) {
   return (
     <div
@@ -578,19 +583,38 @@ export function PointsGraphGrid({
         graphs.length === 1 ? "grid-cols-1 grid-rows-1" : graphs.length === 2 ? "grid-cols-2 grid-rows-1" : "grid-cols-2 grid-rows-2"
       }`}
     >
-      {graphs.map(({ player, game, scoring, leagues }) => (
-        <div key={`${game.id}-${player.playerId}`} className="min-h-0 min-w-0">
-          <PointsGraph
-            player={player}
-            game={game}
-            scoring={scoring}
-            leagues={leagues}
-            compact={graphs.length > 1}
-            onClose={() => onClose(player.playerId)}
-            onCursorPlay={graphs.length > 1 ? undefined : onCursorPlay}
-          />
-        </div>
-      ))}
+      {graphs.map(({ player, game, scoring, leagues }, i) => {
+        const locked = i >= shown;
+        return (
+          <div key={`${game.id}-${player.playerId}`} className="relative min-h-0 min-w-0">
+            <div className={locked ? "pointer-events-none h-full select-none opacity-70 blur-[3px]" : "h-full"} aria-hidden={locked || undefined} inert={locked}>
+              <PointsGraph
+                player={player}
+                game={game}
+                scoring={scoring}
+                leagues={leagues}
+                compact={graphs.length > 1}
+                onClose={() => onClose(player.playerId)}
+                onCursorPlay={graphs.length > 1 || locked ? undefined : onCursorPlay}
+              />
+            </div>
+            {locked ? (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <ProBadge className="px-1.5 py-0.5 text-xs" />
+                <button
+                  type="button"
+                  onClick={() => onClose(player.playerId)}
+                  aria-label={`Take ${player.name}'s graph down`}
+                  title="Take this graph down"
+                  className="absolute right-0 top-0 cursor-pointer px-1 text-base leading-none text-ink-muted transition-opacity hover:opacity-70"
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
