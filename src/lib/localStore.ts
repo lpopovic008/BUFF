@@ -635,6 +635,8 @@ export interface ValuesView {
   order: { key: string | null; asc: boolean };
   query: string;
   pickedId: string;
+  /** Which weeks the stats are over (see WeekSpan in season-stats.ts): "season", "last4", "w5-9"... */
+  weeks: string;
 }
 
 export const DEFAULT_VALUES_VIEW: ValuesView = {
@@ -647,6 +649,7 @@ export const DEFAULT_VALUES_VIEW: ValuesView = {
   order: { key: null, asc: false },
   query: "",
   pickedId: "all",
+  weeks: "season",
 };
 
 export function getValuesView(): ValuesView {

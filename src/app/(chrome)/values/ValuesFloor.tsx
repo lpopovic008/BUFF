@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import { SearchIcon } from "@/components/ui/Icon";
+import { Select, SelectOption } from "@/components/ui/Dropdown";
+import { RECENT_SPANS } from "@/lib/season-stats";
 
 /** One of a column's values, as its list on the floor shows it: shown in the table (ticked), or hidden. */
 export interface FloorOption {
@@ -48,6 +50,13 @@ export interface FloorLeague {
   neon: boolean;
 }
 
+/** Which weeks the stats are over (see WeekSpan), the season `throughWeek` weeks along, and picking others. */
+export interface FloorWeeks {
+  span: string;
+  throughWeek: number;
+  onSpan: (span: string) => void;
+}
+
 /** Every element the floor's own: a tap anywhere else puts the picked column down (see ValuesFloor's `onClose`). */
 export const FLOOR_ATTR = "data-values-floor";
 
@@ -86,6 +95,52 @@ function Toggle({ label, on, off, isOn, onSet }: { label: string; on: string; of
       >
         {isOn ? on : off}
       </button>
+    </Plate>
+  );
+}
+
+/** The plates' words: small, bold, upper case. */
+const PLATE_TEXT = "whitespace-nowrap px-2 py-1 text-[0.625rem] font-extrabold uppercase tracking-wide text-ink-primary";
+
+/**
+ * Which weeks the stats are over, on a plate: the season, the last few weeks, or from a week — and, from one, to
+ * another (the same: that week alone).
+ */
+function WeekPicker({ weeks: { span, throughWeek, onSpan } }: { weeks: FloorWeeks }) {
+  const range = /^w(\d+)-(\d+)$/.exec(span);
+  const from = range ? Number(range[1]) : null;
+  const to = range ? Number(range[2]) : null;
+  const all = Array.from({ length: throughWeek }, (_, i) => i + 1);
+  const starts: SelectOption<string>[] = [
+    { value: "season", label: "Season" },
+    ...RECENT_SPANS.filter((n) => n < throughWeek).map((n) => ({ value: `last${n}`, label: `Last ${n} wks` })),
+    ...all.map((w) => ({ value: `w${w}`, label: `Wk ${w}`, group: "From week" })),
+  ];
+  return (
+    <Plate className="pointer-events-auto">
+      <div className="flex items-center">
+        <Select<string>
+          aria-label="Which weeks the stats are over"
+          value={from !== null ? `w${from}` : span}
+          options={starts}
+          onChange={(v) => onSpan(v.startsWith("w") ? `${v}-${v.slice(1)}` : v)}
+          className={`${PLATE_TEXT} hover:bg-ink-primary/10`}
+          align="center"
+        />
+        {from !== null && to !== null ? (
+          <>
+            <span className="text-[0.625rem] font-extrabold text-ink-muted">–</span>
+            <Select<number>
+              aria-label="To week"
+              value={to}
+              options={all.filter((w) => w >= from).map((w) => ({ value: w, label: `Wk ${w}` }))}
+              onChange={(w) => onSpan(`w${from}-${w}`)}
+              className={`${PLATE_TEXT} hover:bg-ink-primary/10`}
+              align="center"
+            />
+          </>
+        ) : null}
+      </div>
     </Plate>
   );
 }
@@ -171,6 +226,7 @@ export function ValuesFloor({
   query,
   onQuery,
   league,
+  weeks = null,
   column,
   onClose,
   filters,
@@ -181,6 +237,8 @@ export function ValuesFloor({
   query: string;
   onQuery: (query: string) => void;
   league: FloorLeague | null;
+  /** Which weeks the stats are over, and picking others — none until there's a season's worth to pick from. */
+  weeks?: FloorWeeks | null;
   column: FloorColumn | null;
   /** The column put down (no longer picked) — none where it's always up (a league's positions). */
   onClose?: () => void;
@@ -324,11 +382,16 @@ export function ValuesFloor({
             </div>
           ) : null}
         </div>
-        {league ? (
-          <div ref={setScoring} role="group" aria-label="What the values are for" className="relative flex justify-center gap-1.5">
-            <Toggle label="League" on="Dynasty" off="Redraft" isOn={league.dynasty} onSet={league.onDynasty} />
-            <Toggle label="QB" on="SF" off="1QB" isOn={league.superflex} onSet={league.onSuperflex} />
-            <Toggle label="TE" on="TE+" off="Std" isOn={league.tep} onSet={league.onTep} />
+        {league || weeks ? (
+          <div ref={setScoring} role="group" aria-label="What the values and stats are for" className="relative flex flex-wrap justify-center gap-1.5">
+            {league ? (
+              <>
+                <Toggle label="League" on="Dynasty" off="Redraft" isOn={league.dynasty} onSet={league.onDynasty} />
+                <Toggle label="QB" on="SF" off="1QB" isOn={league.superflex} onSet={league.onSuperflex} />
+                <Toggle label="TE" on="TE+" off="Std" isOn={league.tep} onSet={league.onTep} />
+              </>
+            ) : null}
+            {weeks ? <WeekPicker weeks={weeks} /> : null}
           </div>
         ) : null}
       </div>

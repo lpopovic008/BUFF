@@ -34,8 +34,13 @@ export const sortsUp = (key: string) => key === "rank" || key === "pos" || key =
 const COLUMNS: { id: string; positions?: string[]; primary?: string }[] = [
   { id: "ppg" },
   { id: "pts" },
+  { id: "ppsnap" },
   { id: "gp" },
   { id: "snaps" },
+  { id: "ppo", positions: ["RB", "WR", "TE"] },
+  { id: "opg", positions: ["RB", "WR", "TE"] },
+  { id: "ppt", positions: ["RB", "WR", "TE"] },
+  { id: "pptgt", positions: ["RB", "WR", "TE"], primary: "WR" },
   { id: "apg", primary: "RB" },
   { id: "rypg", primary: "RB" },
   { id: "ypc", primary: "RB" },

@@ -19,7 +19,7 @@ import { loadPlayerIdIndex } from "@/lib/players";
 import { normalizeName } from "@/lib/name-match";
 import { RoomCard, RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
 import { getNFLState } from "@/lib/sleeper";
-import { formatStat, loadSeasonStats, offeredMetrics, SeasonStats, StatMetric } from "@/lib/season-stats";
+import { formatStat, loadSeasonStats, loadWeeklyStats, offeredMetrics, SeasonStats, StatMetric, statsForWeeks, weekRange, weekSpanLabel, WeeklyStats } from "@/lib/season-stats";
 import { MonitorPlayer, Reason } from "@/lib/trade-monitor";
 import { useProMember } from "@/lib/billing";
 import { FloorColumn, FloorFilterOn, FloorRange, ValuesFloor } from "./ValuesFloor";
@@ -165,8 +165,8 @@ export default function ValuesPage() {
   // each column's values hidden, and each number column's range (by the column's key: see columnFilter); what's
   // searched for; the table sorted by a stat, or by one of the player's own columns (rank, position, name, team) —
   // or, with neither, by value — and which way; and every player, or one of your leagues (by league id).
-  const { listType, leagueFormat, tep, hidden, ranges, query, sortBy, order, pickedId } = useValuesView();
-  const [setListType, setLeagueFormat, setTep, setHidden, setRanges, setQuery, setSortBy, setOrder, setPickedId] = useMemo(
+  const { listType, leagueFormat, tep, hidden, ranges, query, sortBy, order, pickedId, weeks } = useValuesView();
+  const [setListType, setLeagueFormat, setTep, setHidden, setRanges, setQuery, setSortBy, setOrder, setPickedId, setWeeks] = useMemo(
     () =>
       [
         valuesViewSetter("listType"),
@@ -178,6 +178,7 @@ export default function ValuesPage() {
         valuesViewSetter("sortBy"),
         valuesViewSetter("order"),
         valuesViewSetter("pickedId"),
+        valuesViewSetter("weeks"),
       ] as const,
     []
   );
@@ -211,17 +212,40 @@ export default function ValuesPage() {
   const idOf = (player: PlayerValue) => idIndex.get(`${SLEEPER_POSITION[player.position] ?? player.position}-${normalizeName(player.name)}`) ?? null;
 
   // Every player's season so far, for the stat filters — fetched once they're on the page.
-  const [stats, setStats] = useState<SeasonStats | null | undefined>(undefined);
+  const [seasonStats, setSeasonStats] = useState<SeasonStats | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     void loadSeasonStats().then((s) => {
-      if (!cancelled) setStats(s);
+      if (!cancelled) setSeasonStats(s);
     });
     return () => {
       cancelled = true;
     };
   }, []);
-  const metrics = useMemo(() => (stats ? offeredMetrics(stats) : []), [stats]);
+  // The weeks the stats are over: the whole season, or a span of it — each week's stats fetched once one's picked,
+  // and summed over it.
+  const throughWeek = seasonStats?.throughWeek ?? null;
+  const span = weekRange(weeks, throughWeek);
+  const spanned = span !== null;
+  const [weekly, setWeekly] = useState<WeeklyStats | null | undefined>(undefined);
+  useEffect(() => {
+    if (!spanned) return;
+    let cancelled = false;
+    void loadWeeklyStats().then((w) => {
+      if (!cancelled) setWeekly(w);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [spanned]);
+  const spanFrom = span?.from ?? null;
+  const spanTo = span?.to ?? null;
+  const stats = useMemo(
+    () => (spanFrom !== null && spanTo !== null && weekly ? statsForWeeks(weekly, spanFrom, spanTo) : seasonStats),
+    [spanFrom, spanTo, weekly, seasonStats]
+  );
+  // (The stats offered are the season's: a span of weeks has the same ones.)
+  const metrics = useMemo(() => (seasonStats ? offeredMetrics(seasonStats) : []), [seasonStats]);
   const metricOf = (id: string) => metrics.find((m) => m.id === id);
   const sortMetric = sortBy ? (metricOf(sortBy) ?? null) : null;
   // The stat a league's lists show: the one sorted by, else the first one kept to a range.
@@ -440,8 +464,17 @@ export default function ValuesPage() {
           };
         })()
       : null;
-  // What's filtered on, each to take off from the floor.
+  // What's filtered on, each to take off from the floor — the weeks the stats are over first, where they aren't the season's.
   const filtersOn: FloorFilterOn[] = [
+    ...(span
+      ? [
+          {
+            key: "weeks",
+            label: weekly === null ? `${weekSpanLabel(weeks, throughWeek)}: not ready yet` : weekSpanLabel(weeks, throughWeek),
+            onClear: () => setWeeks("season"),
+          },
+        ]
+      : []),
     ...Object.entries(hidden).map(([key, off]) => ({
       key: `hide-${key}`,
       label: `${columnFilter(key, metrics)?.label ?? key}: ${off.length} hidden`,
@@ -521,6 +554,7 @@ export default function ValuesPage() {
                     neon: lit === "neon",
                   }
             }
+            weeks={throughWeek ? { span: span ? weeks : "season", throughWeek, onSpan: setWeeks } : null}
             column={floorColumn}
             onClose={picked ? undefined : () => setPickedColumn(null)}
             filters={filtersOn}

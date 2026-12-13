@@ -44,6 +44,97 @@ export function readSeasonStats(file: SeasonStatsFile): SeasonStats {
   return { season: file.season, throughWeek: file.throughWeek, byPlayer };
 }
 
+/** The file of each week's stats as written: each week's rows by player, in `keys`' order (trailing zeros left off). */
+export interface WeeklyStatsFile {
+  updatedAt: string | null;
+  season: string | null;
+  throughWeek: number | null;
+  keys: string[];
+  weeks: Record<string, Record<string, number[]>>;
+}
+
+/** Each week's stats, by player — those who played that week. */
+export interface WeeklyStats {
+  season: string | null;
+  throughWeek: number | null;
+  weeks: Map<number, Map<string, SeasonTotals>>;
+}
+
+let weeklyLoad: Promise<WeeklyStats | null> | null = null;
+
+/** Each week's stats — fetched once, the first time a span of weeks is asked for; null where there aren't any yet. */
+export function loadWeeklyStats(): Promise<WeeklyStats | null> {
+  weeklyLoad ??= fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/data/weekly-stats.json`)
+    .then((res) => (res.ok ? (res.json() as Promise<WeeklyStatsFile>) : null))
+    .then((file) => (file ? readWeeklyStats(file) : null))
+    .catch(() => null);
+  return weeklyLoad;
+}
+
+/** The file's rows as each week's totals by player. */
+export function readWeeklyStats(file: WeeklyStatsFile): WeeklyStats {
+  const weeks = new Map<number, Map<string, SeasonTotals>>();
+  for (const [week, players] of Object.entries(file.weeks)) {
+    const byPlayer = new Map<string, SeasonTotals>();
+    for (const [id, row] of Object.entries(players)) {
+      const totals: SeasonTotals = {};
+      file.keys.forEach((key, i) => (totals[key] = row[i] ?? 0));
+      byPlayer.set(id, totals);
+    }
+    weeks.set(Number(week), byPlayer);
+  }
+  return { season: file.season, throughWeek: file.throughWeek, weeks };
+}
+
+/** Every player's totals over weeks `from` to `to` (both counted), as a season's are — every stat worked out from them. */
+export function statsForWeeks(weekly: WeeklyStats, from: number, to: number): SeasonStats {
+  const byPlayer = new Map<string, SeasonTotals>();
+  for (const [week, players] of weekly.weeks) {
+    if (week < from || week > to) continue;
+    for (const [id, totals] of players) {
+      const sum = byPlayer.get(id) ?? {};
+      for (const [key, v] of Object.entries(totals)) sum[key] = (sum[key] ?? 0) + v;
+      byPlayer.set(id, sum);
+    }
+  }
+  return { season: weekly.season, throughWeek: Math.min(to, weekly.throughWeek ?? to), byPlayer };
+}
+
+/**
+ * Which weeks the Values page's stats are over, as it's kept: the whole season ("season"), the last few played
+ * ("last4"), or weeks `a` to `b` ("w5-9", "w7-7" for week 7 alone).
+ */
+export type WeekSpan = string;
+
+/** The spans offered before picking weeks of one's own: the last few played. */
+export const RECENT_SPANS = [3, 4, 6];
+
+/** The weeks `span` covers, with the season `throughWeek` weeks along — null for the whole of it (or a span it can't be). */
+export function weekRange(span: WeekSpan, throughWeek: number | null): { from: number; to: number } | null {
+  if (!throughWeek || throughWeek < 1) return null;
+  const last = /^last(\d+)$/.exec(span);
+  if (last) {
+    const n = Number(last[1]);
+    return n >= throughWeek ? null : { from: throughWeek - n + 1, to: throughWeek };
+  }
+  const weeks = /^w(\d+)-(\d+)$/.exec(span);
+  if (weeks) {
+    const from = Math.max(1, Math.min(Number(weeks[1]), throughWeek));
+    const to = Math.max(from, Math.min(Number(weeks[2]), throughWeek));
+    return from === 1 && to === throughWeek ? null : { from, to };
+  }
+  return null;
+}
+
+/** A span as it reads: "Last 4 weeks", "Week 7", "Weeks 5–9" — the whole season, "Season". */
+export function weekSpanLabel(span: WeekSpan, throughWeek: number | null): string {
+  const range = weekRange(span, throughWeek);
+  if (!range) return "Season";
+  const last = /^last(\d+)$/.exec(span);
+  if (last) return `Last ${last[1]} weeks`;
+  return range.from === range.to ? `Week ${range.from}` : `Weeks ${range.from}–${range.to}`;
+}
+
 /** How a stat's shown: to a decimal, a whole number, or a percentage. */
 type StatFormat = "decimal" | "whole" | "percent";
 
@@ -66,6 +157,8 @@ const get = (t: SeasonTotals, key: string) => t[key] ?? 0;
 const per = (a: number, b: number) => (b > 0 ? a / b : null);
 const perGame = (key: string) => (t: SeasonTotals) => per(get(t, key), get(t, "gp"));
 const touches = (t: SeasonTotals) => get(t, "rush_att") + get(t, "rec");
+/** A player's chances with the ball: every carry and every target, caught or not. */
+const opportunities = (t: SeasonTotals) => get(t, "rush_att") + get(t, "rec_tgt");
 const scrimmage = (t: SeasonTotals) => get(t, "rush_yd") + get(t, "rec_yd");
 const metric = (m: StatMetric) => m;
 
@@ -74,6 +167,18 @@ export const STAT_METRICS: StatMetric[] = [
   metric({ id: "ppg", label: "Fantasy points a game (PPR)", short: "PPG", group: "Fantasy", format: "decimal", needs: ["pts_ppr"], of: perGame("pts_ppr") }),
   metric({ id: "pts", label: "Fantasy points (PPR)", short: "PTS", group: "Fantasy", format: "whole", needs: ["pts_ppr"], of: (t) => get(t, "pts_ppr") }),
   metric({ id: "ppt", label: "Fantasy points a touch", short: "PTS/TCH", group: "Fantasy", format: "decimal", needs: ["pts_ppr", "rush_att", "rec"], of: (t) => per(get(t, "pts_ppr"), touches(t)) }),
+  metric({
+    id: "ppo",
+    label: "Fantasy points an opportunity (a carry or a target)",
+    short: "PTS/OPP",
+    group: "Fantasy",
+    format: "decimal",
+    needs: ["pts_ppr", "rush_att", "rec_tgt"],
+    of: (t) => per(get(t, "pts_ppr"), opportunities(t)),
+  }),
+  metric({ id: "pptgt", label: "Fantasy points a target", short: "PTS/TGT", group: "Fantasy", format: "decimal", needs: ["pts_ppr", "rec_tgt"], of: (t) => per(get(t, "pts_ppr"), get(t, "rec_tgt")) }),
+  metric({ id: "ppsnap", label: "Fantasy points a snap", short: "PTS/SNAP", group: "Fantasy", format: "decimal", needs: ["pts_ppr", "off_snp"], of: (t) => per(get(t, "pts_ppr"), get(t, "off_snp")) }),
+  metric({ id: "opg", label: "Opportunities a game (carries and targets)", short: "OPP/G", group: "Usage", format: "decimal", needs: ["rush_att", "rec_tgt"], of: (t) => per(opportunities(t), get(t, "gp")) }),
   metric({ id: "gp", label: "Games played", short: "GP", group: "Usage", format: "whole", needs: ["gp"], of: (t) => get(t, "gp") }),
   metric({ id: "snaps", label: "Snap share", short: "SNAP%", group: "Usage", format: "percent", needs: ["off_snp", "tm_off_snp"], of: (t) => per(get(t, "off_snp"), get(t, "tm_off_snp")) }),
   metric({ id: "tpg", label: "Touches a game", short: "TCH/G", group: "Usage", format: "decimal", needs: ["rush_att", "rec"], of: (t) => per(touches(t), get(t, "gp")) }),

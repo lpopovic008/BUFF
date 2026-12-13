@@ -27,6 +27,9 @@
  * carry, targets a game...): fetched by the page when it needs them, not
  * bundled into the app as player-stats.json is.
  *
+ * And the same raw stats week by week, to public/data/weekly-stats.json — for the Values page's weeks (the last four,
+ * week 7, weeks 5 to 9...), which it sums itself: fetched only once a span of weeks is picked.
+ *
  * Sums every completed week of the season (1 through the current week — a
  * player's still-in-progress or future week simply has no `gp`/points in
  * that week's entry, so it naturally doesn't contribute).
@@ -45,6 +48,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 const PROBE = process.argv.includes("--probe");
 const OUT_PATH = path.join(process.cwd(), "src", "data", "player-stats.json");
 const SEASON_OUT_PATH = path.join(process.cwd(), "public", "data", "season-stats.json");
+const WEEKLY_OUT_PATH = path.join(process.cwd(), "public", "data", "weekly-stats.json");
 
 /**
  * The raw stats summed over the season for each player (Sleeper's keys) — what the Values page's stat filters are
@@ -153,6 +157,8 @@ async function main() {
 
   const byPlayer = new Map<string, PlayerStatLine>();
   const seasonTotals = new Map<string, number[]>();
+  // Each week's raw stats, by player — those who played that week.
+  const weekly = new Map<number, Map<string, number[]>>();
   const allowed = new Map<string, DefenseAllowedLine>();
   // Each defense's games, as the weeks it faced anyone.
   const defenseWeeks = new Map<string, Set<number>>();
@@ -183,11 +189,18 @@ async function main() {
       existing.ptsStd += entry.stats.pts_std ?? 0;
       byPlayer.set(entry.player_id, existing);
       const totals = seasonTotals.get(entry.player_id) ?? SEASON_KEYS.map(() => 0);
+      const thisWeek = weekly.get(week) ?? new Map<string, number[]>();
+      const row = thisWeek.get(entry.player_id) ?? SEASON_KEYS.map(() => 0);
       SEASON_KEYS.forEach((key, i) => {
         const v = entry.stats![key];
-        if (typeof v === "number" && Number.isFinite(v)) totals[i] += v;
+        if (typeof v === "number" && Number.isFinite(v)) {
+          totals[i] += v;
+          row[i] += v;
+        }
       });
       seasonTotals.set(entry.player_id, totals);
+      thisWeek.set(entry.player_id, row);
+      weekly.set(week, thisWeek);
 
       const defense = entry.opponent;
       if (defense && position) {
@@ -238,6 +251,26 @@ async function main() {
   await fs.mkdir(path.dirname(SEASON_OUT_PATH), { recursive: true });
   await fs.writeFile(SEASON_OUT_PATH, JSON.stringify(seasonFile) + "\n");
   console.log(`Wrote ${path.relative(process.cwd(), SEASON_OUT_PATH)} (${seasonTotals.size} players)`);
+
+  // Each week's rows in SEASON_KEYS' order, trailing zeros left off (most players have no passing, say) to keep it small.
+  const trim = (row: number[]) => {
+    const out = row.map(round);
+    while (out.length && out[out.length - 1] === 0) out.pop();
+    return out;
+  };
+  const weeklyFile = {
+    updatedAt: snapshot.updatedAt,
+    season,
+    throughWeek: snapshot.throughWeek,
+    keys: SEASON_KEYS,
+    weeks: Object.fromEntries(
+      [...weekly.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([week, players]) => [String(week), Object.fromEntries([...players.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, row]) => [id, trim(row)]))])
+    ),
+  };
+  await fs.writeFile(WEEKLY_OUT_PATH, JSON.stringify(weeklyFile) + "\n");
+  console.log(`Wrote ${path.relative(process.cwd(), WEEKLY_OUT_PATH)} (${weekly.size} weeks)`);
 }
 
 main().catch((err) => {
