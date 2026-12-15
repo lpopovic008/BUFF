@@ -480,7 +480,9 @@ export function buildLeagueMatchups(
     list.push(m);
     byMatchupId.set(id, list);
   }
-  return Array.from(byMatchupId.entries()).map(([matchupId, teams]) => ({
+  // (The games first, then any team without one: on a bye, or out of the playoffs.)
+  const entries = Array.from(byMatchupId.entries()).sort(([, a], [, b]) => Number(a.length < 2) - Number(b.length < 2));
+  return entries.map(([matchupId, teams]) => ({
     matchupId,
     teams: teams.map((m) => ({
       rosterId: m.roster_id,

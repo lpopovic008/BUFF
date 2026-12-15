@@ -8,6 +8,8 @@
 
 import { defaultSeason } from "./app-defaults";
 import { siteAnswer } from "./sites";
+import { siteOf } from "./sites/ids";
+import { pairByBracket } from "./playoff-matchups";
 
 const BASE = "https://api.sleeper.app/v1";
 
@@ -225,6 +227,11 @@ export async function getLeagueUsers(leagueId: string): Promise<SleeperLeagueUse
 }
 
 /** A week's matchups. Live views pass a short `ttlSeconds` (see LIVE_TTL_SECONDS) so each tick of the live clock gets new points. */
+/**
+ * A league's matchups for a week. In a playoff week, a Sleeper league's are paired as its brackets have them (see
+ * pairByBracket): each team with its opponent in a winners or losers bracket game that week, and every other team with
+ * no game — not as Sleeper pairs teams that are out of it. (Another site's are its own games already.)
+ */
 export async function getMatchups(
   leagueId: string,
   week: number,
@@ -234,7 +241,12 @@ export async function getMatchups(
     `/league/${leagueId}/matchups/${week}`,
     ttlSeconds
   );
-  return matchups ?? [];
+  if (!matchups?.length || siteOf(leagueId) !== "sleeper") return matchups ?? [];
+  const league = await getLeague(leagueId).catch(() => null);
+  const startWeek = Number(league?.settings?.playoff_week_start) || 0;
+  if (!league || startWeek < 1 || week < startWeek) return matchups;
+  const [winners, losers] = await Promise.all([getWinnersBracket(leagueId).catch(() => []), getLosersBracket(leagueId).catch(() => [])]);
+  return pairByBracket(matchups, week, startWeek, Number(league.settings.playoff_round_type) || 0, winners, losers);
 }
 
 export async function getTransactions(
