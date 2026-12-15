@@ -14,7 +14,7 @@ import {
   getWinnersBracket,
 } from "./sleeper";
 import { combinePoints, displayManagerName } from "./format";
-import { bracketPart, PlayoffBracket, playoffBracket, seedTeams } from "./playoff-bracket";
+import { bracketPart, mergePlacements, PlayoffBracket, playoffBracket, seedTeams } from "./playoff-bracket";
 import { resolvePlayerNames, resolvePlayers } from "./players";
 
 export interface StandingsRow {
@@ -568,9 +568,9 @@ export interface WeekRecapData {
   transactionSummaries: string[];
   /** The winners bracket's games for 1st as they stood this week (see playoffBracket) — none in a league without playoffs. */
   playoffs: PlayoffBracket | null;
-  /** The winners bracket's other games: for 3rd and 5th place, and those that lead to them (see bracketPart). */
+  /** Every place between 1st and last, from both brackets: the 3rd, 5th and 7th place games and those leading to them. */
   midBracket?: PlayoffBracket | null;
-  /** The losers bracket the teams that missed the playoffs play out. */
+  /** The losers bracket's way to last place, its losers moving on (see bracketPart). */
   losersBracket?: PlayoffBracket | null;
 }
 
@@ -684,10 +684,12 @@ export async function computeWeekRecap(leagueId: string, week: number): Promise<
       },
       pointsOf: (rosterId, w) => pairOf(rosterId, w)?.points ?? null,
     });
-    const whole = read("winners", winners);
-    playoffs = bracketPart(whole, "title");
-    midBracket = bracketPart(whole, "placement");
-    losersBracket = read("losers", losers);
+    // Winners: the games for 1st. Mid: every place between 1st and last, from both brackets (3rd, 5th, 7th…). Losers:
+    // the way to last place, its losers moving on.
+    const [top, bottom] = [read("winners", winners), read("losers", losers)];
+    playoffs = bracketPart(top, "main");
+    midBracket = mergePlacements(bracketPart(top, "placement"), bracketPart(bottom, "placement"));
+    losersBracket = bracketPart(bottom, "main");
   }
 
   return {

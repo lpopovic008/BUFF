@@ -1223,6 +1223,10 @@
 .recap-neon .rn-bracket-lost {
   opacity: 0.5;
 }
+/* The losers bracket: the loser moves on, its points in red. */
+.recap-neon .rn-bracket-toilet .rn-bracket-won .rn-bracket-points {
+  color: var(--rn-loss);
+}
 .recap-neon .rn-bracket-tbd {
   color: var(--rn-muted);
   font-style: italic;
