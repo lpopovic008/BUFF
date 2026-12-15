@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { REFLECTION_REACH_PX } from "@/lib/reflection";
 import { createPortal } from "react-dom";
 import { FLOOR_TILT, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
@@ -398,9 +399,10 @@ function FloorButtonsDrawn({
       aria-hidden={hidden || undefined}
     >
       <defs>
-        <linearGradient id={`${fade}-g`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={reflectTop} y2={reflectBottom}>
+        {/* Gone as far down the floor as every reflection is (see reflection.ts), however tall the buttons. */}
+        <linearGradient id={`${fade}-g`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={reflectTop} y2={reflectTop + REFLECTION_REACH_PX}>
           <stop offset="0" stopColor="white" stopOpacity="0.3" />
-          <stop offset="0.75" stopColor="white" stopOpacity="0" />
+          <stop offset="1" stopColor="white" stopOpacity="0" />
         </linearGradient>
         <mask id={fade} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
           <rect x="0" y={reflectTop} width={width} height={Math.max(0, reflectBottom - reflectTop)} fill={`url(#${fade}-g)`} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { REFLECTION_REACH_PX } from "@/lib/reflection";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { floorDepth, floorPoint, floorScale, HORIZON_SHARE } from "@/lib/grid-room";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
@@ -225,7 +226,7 @@ export function FloorBars({
           <stop offset="0" stopColor="var(--ink-primary)" stopOpacity="0.16" />
           <stop offset="1" stopColor="var(--ink-primary)" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={`${id}-fade`} gradientUnits="userSpaceOnUse" x1="0" y1={yF} x2="0" y2={yF + tallest * 0.45}>
+        <linearGradient id={`${id}-fade`} gradientUnits="userSpaceOnUse" x1="0" y1={yF} x2="0" y2={yF + REFLECTION_REACH_PX}>
           <stop offset="0" stopColor="white" stopOpacity="1" />
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </linearGradient>

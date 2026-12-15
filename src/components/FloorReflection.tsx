@@ -2,9 +2,10 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { LIST_MOVE, listPosition } from "@/hooks/useListScroll";
+import { REFLECTION_REACH_PX } from "@/lib/reflection";
 
-/** How far down the floor a reflection reaches, and how strong it is at its top. */
-const REACH = "5rem";
+/** How far down the floor a reflection reaches (as every reflection does, see reflection.ts), and how strong it is at its top. */
+const REACH = `${REFLECTION_REACH_PX}px`;
 const STRENGTH = 0.2;
 /**
  * Changes to what it reflects are copied together, at most this often (ms) — and not while it's being scrolled, until

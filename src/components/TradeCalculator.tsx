@@ -528,7 +528,9 @@ export function TradeCalculator({
 
   // Each player's projected points for the rest of the season (see useRestOfSeason).
   const ros = useRestOfSeason(monitor.season, monitor.lastWeek, monitor.scoring);
-  const rosOf = (p: Piece) => (p.player && ros ? (ros.get(baseId(p.id)) ?? 0) : null);
+  const rosOf = (p: Piece) => (p.player && ros ? (ros.points.get(baseId(p.id)) ?? 0) : null);
+  // And a week of it, of the weeks left.
+  const perWeek = (points: number | null) => (points != null && ros && ros.weeks > 0 ? points / ros.weeks : null);
   const value = (id: string) => pieceOf(id)?.value ?? 0;
   const indexOfKey = (key: number) => sides.findIndex((s) => s.key === key);
   // Every side weighed, one pair of sides at a time (see weighTrades).
@@ -537,33 +539,36 @@ export function TradeCalculator({
     sides.flatMap((s, i) => s.gives.flatMap((g) => (g.to === null ? [] : [{ value: value(g.id), from: i, to: indexOfKey(g.to) }])))
   );
 
-  // What's in it, on the room's floor where there's one: each side's pieces, its added value stood behind them, and the
-  // points it's projected to gain for the rest of the season with the players it gets, less those it gives up.
+  // What's in it, on the room's floor where there's one: each side's pieces, with their projected points for the rest
+  // of the season, and those together.
   const toFloor = useContext(TradeCalcFloorContext);
-  const floorKey = JSON.stringify([names, sides.map((s) => s.gives), tallies.map((t) => t.added), !!ros]);
+  const floorKey = JSON.stringify([names, sides.map((s) => s.gives), !!ros]);
   useEffect(() => {
     if (!toFloor) return;
-    const asPiece = (p: Piece): CalcPiece => ({ id: p.id, playerId: p.player ? baseId(p.id) : undefined, label: p.label, position: p.position, value: p.value, ros: rosOf(p) });
+    const asPiece = (p: Piece): CalcPiece => ({
+      id: p.id,
+      playerId: p.player ? baseId(p.id) : undefined,
+      label: p.label,
+      position: p.position,
+      value: p.value,
+      ros: rosOf(p),
+      rosWeek: perWeek(rosOf(p)),
+    });
     // What each side gets: the other's, between two; among more, every other side's sent its way.
     const getsOf = (i: number) =>
       sides.flatMap((o, j) => (j === i ? [] : piecesOf(o).filter((p) => (many ? o.gives.find((g) => g.id === p.id)?.to === sides[i].key : true))));
-    const points = (i: number) => {
-      if (!ros) return null;
-      const sum = (list: Piece[]) => list.reduce((t, p) => t + (rosOf(p) ?? 0), 0);
-      return sum(getsOf(i)) - sum(piecesOf(sides[i]));
-    };
+    // A side's players' projected points together.
+    const points = (i: number) => (ros ? piecesOf(sides[i]).reduce((t, p) => t + (rosOf(p) ?? 0), 0) : null);
     toFloor(
       any
         ? {
-            sides: sides.map((s, i) => {
-              const extra: CalcPiece[] = tallies[i].added > 0 ? [{ id: `adjust-${s.key}`, label: `+${grade(tallies[i].added)}`, position: "ADJ", value: tallies[i].added }] : [];
-              return {
-                title: many ? names[i] : "",
-                pieces: [...piecesOf(s).map(asPiece), ...extra],
-                gets: many ? getsOf(i).map(asPiece) : undefined,
-                points: points(i),
-              };
-            }),
+            sides: sides.map((s, i) => ({
+              title: many ? names[i] : "",
+              pieces: piecesOf(s).map(asPiece),
+              gets: many ? getsOf(i).map(asPiece) : undefined,
+              points: points(i),
+              pointsWeek: perWeek(points(i)),
+            })),
           }
         : null
     );

@@ -1,6 +1,7 @@
 "use client";
 
 import { PickFigure } from "@/components/ui/Icon";
+import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
 import { createContext, useId, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
 import { floorDepth, floorPoint, floorScale, floorY, GRID_PX } from "@/lib/grid-room";
@@ -93,8 +94,6 @@ const FACE_SEEN_HEIGHT = 0.75;
  * much of a photo's width (less the higher up the floor the one behind stands, none once it's clear above). */
 const FACE_HEAD_SHARE = 0.4;
 
-/** A photo's reflection in the floor: strongest at its foot, gone a little way down. */
-export const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
 /** A photo's edges faded away, so the player stands free of its picture's own background (as on his card, see PlayerDossier). */
 export const PHOTO_FADE = "radial-gradient(ellipse 72% 78% at 50% 46%, #000 62%, transparent 100%)";
 /** How wide a screen has to be for the trades either side of the one shown to be drawn beside it (px): a laptop's. */
@@ -410,7 +409,8 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
       </div>
       {/* Its reflection: the same turned over about its foot, fading away from it. */}
       <div className="absolute bottom-0 left-0" style={{ transform: "translateX(-50%) scaleY(-1)", transformOrigin: "bottom center" }}>
-        <div style={{ maskImage: REFLECTION_FADE, WebkitMaskImage: REFLECTION_FADE }}>
+        {/* (Gone as far down the floor as every reflection is, at this face's size: see reflection.ts.) */}
+        <div style={{ maskImage: reflectionFade(REFLECTION_REACH_PX * scale), WebkitMaskImage: reflectionFade(REFLECTION_REACH_PX * scale) }}>
           {face(true)}
         </div>
       </div>
@@ -513,7 +513,7 @@ function FloorTimeline({
       <>
       <svg className="absolute inset-0 h-full w-full overflow-visible">
         <defs>
-          <linearGradient id={`${id}-fade`} gradientUnits="userSpaceOnUse" x1="0" y1={railY} x2="0" y2={railY + PIN_SHOWN_PX + 6}>
+          <linearGradient id={`${id}-fade`} gradientUnits="userSpaceOnUse" x1="0" y1={railY} x2="0" y2={railY + REFLECTION_REACH_PX}>
             <stop offset="0" stopColor="white" stopOpacity="1" />
             <stop offset="1" stopColor="white" stopOpacity="0" />
           </linearGradient>

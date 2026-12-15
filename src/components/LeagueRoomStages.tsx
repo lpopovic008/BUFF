@@ -1,6 +1,7 @@
 "use client";
 
 import { PlayerMarks } from "@/components/PlayerMarks";
+import { reflectionFade } from "@/lib/reflection";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
 import { CloseButton } from "@/components/LeagueRoomFloor";
@@ -267,8 +268,8 @@ const TILT_SIN = Math.sin((FLOOR_TILT * Math.PI) / 180);
 const TILT_COS = Math.cos((FLOOR_TILT * Math.PI) / 180);
 /** How much room under what stands on the floor its reflection's given (a share of its height). */
 const REFLECTION_SHARE = 0.45;
-/** A reflection's fade: faint at the foot of what it reflects, gone most of the way down it — all of it reflected. */
-const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
+/** A reflection's fade: faint at the foot of what it reflects, gone as far down as every reflection is (see reflection.ts). */
+const REFLECTION_FADE = reflectionFade();
 /**
  * How far back on the floor who a player is stands (see PlayerDossier) from the middle of its strip, a share of how tall
  * it stands: shown as big as ever, so it looks bigger, farther away — its top rising past the horizon that far, the
