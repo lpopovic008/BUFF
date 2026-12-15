@@ -249,6 +249,7 @@ function DestinationCircle({ dest, label }: { dest: Destination; label: string }
 
 /** One side of the trade: what it gives, a way out for each piece, KTC's added value it's due, and a search to add more. */
 function Side({
+  footer,
   team,
   pieces,
   pool,
@@ -276,6 +277,8 @@ function Side({
   onAdd: (id: string) => void;
   onRemove: (id: string) => void;
   onOpen: (p: MonitorPlayer) => void;
+  /** Under it all: in a trade among three or more, what it gives against what it gets (see TradeBar). */
+  footer?: React.ReactNode;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -327,6 +330,40 @@ function Side({
           </li>
         ) : null}
       </ul>
+      {footer}
+    </div>
+  );
+}
+
+/**
+ * A side's take, in a trade among three or more: what it gives (its total, at the left) against what it gets (at the
+ * right), a bar split between them — the side's share of what changes hands its way, lit — and how it comes out under it.
+ */
+function TradeBar({ gives, gets, net, fair, you, mineInk }: { gives: number; gets: number; net: number; fair: boolean; you: boolean; mineInk: string }) {
+  const total = gives + gets;
+  return (
+    <div className="flex flex-col gap-1 pt-1">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+        <span className="flex flex-col leading-none">
+          <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Gives</span>
+          <span className="text-base font-extrabold tabular-nums text-ink-primary">{grade(gives)}</span>
+        </span>
+        <div className="flex h-1.5 w-full gap-0.5" aria-hidden>
+          <span className="h-full bg-ink-muted" style={{ width: `${total > 0 ? (gives / total) * 100 : 50}%` }} />
+          <span className="h-full bg-ink-primary" style={{ width: `${total > 0 ? (gets / total) * 100 : 50}%` }} />
+        </div>
+        <span className="flex flex-col items-end leading-none">
+          <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Gets</span>
+          <span className="text-base font-extrabold tabular-nums text-ink-primary">{grade(gets)}</span>
+        </span>
+      </div>
+      <span
+        className={`text-center text-[0.6875rem] font-extrabold uppercase tracking-wide tabular-nums ${
+          fair ? (you ? mineInk : "text-ink-primary") : net > 0 ? (you ? "text-status-good" : "text-ink-primary") : you ? "text-status-critical" : "text-ink-secondary"
+        }`}
+      >
+        {fair ? "Fair" : net > 0 ? `Up ${net}` : `Down ${Math.abs(net)}`}
+      </span>
     </div>
   );
 }
@@ -500,11 +537,21 @@ export function TradeCalculator({
       any
         ? {
             sides: sides.map((s, i) => ({
-              title: gives(names[i]),
+              title: many ? names[i] : gives(names[i]),
               pieces: piecesOf(s).map((p) => {
                 const to = s.gives.find((g) => g.id === p.id)?.to ?? null;
                 return { id: p.id, playerId: p.player ? baseId(p.id) : undefined, label: p.label, position: p.position, value: p.value, to: many ? (nameOfKey(to) ?? "?") : undefined };
               }),
+              // Among three or more, what it gets too: every other side's pieces sent its way.
+              gets: many
+                ? sides.flatMap((o, j) =>
+                    j === i
+                      ? []
+                      : piecesOf(o)
+                          .filter((p) => o.gives.find((g) => g.id === p.id)?.to === s.key)
+                          .map((p) => ({ id: p.id, playerId: p.player ? baseId(p.id) : undefined, label: p.label, position: p.position, value: p.value, from: names[j] }))
+                  )
+                : undefined,
             })),
           }
         : null
@@ -601,6 +648,11 @@ export function TradeCalculator({
             onAdd={(id) => addPiece(i, id)}
             onRemove={(id) => removePiece(i, id)}
             onOpen={onOpen}
+            footer={
+              many && any ? (
+                <TradeBar gives={tallies[i].gives} gets={tallies[i].gets} net={tallies[i].shownNet} fair={tallies[i].fair} you={yours(i)} mineInk={mineInk} />
+              ) : null
+            }
           />
         ))}
       </div>
@@ -650,33 +702,6 @@ export function TradeCalculator({
             </div>
           ) : null}
         </div>
-      ) : null}
-
-      {/* Among three or more: each side's take — what it gets for what it gives, over all its swaps, and how it comes out. */}
-      {any && many ? (
-        <ul className="flex flex-col gap-1 pt-1">
-          {sides.map((side, i) => {
-            const t = tallies[i];
-            const name = names[i];
-            const you = yours(i);
-            return (
-              <li key={side.key} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 text-xs">
-                <span className={`truncate font-bold uppercase ${you ? mineInk : "text-ink-primary"}`}>{name}</span>
-                <span className="tabular-nums text-ink-muted">
-                  gives <span className="font-extrabold text-ink-primary">{grade(t.gives)}</span> · gets{" "}
-                  <span className="font-extrabold text-ink-primary">{grade(t.gets)}</span>
-                </span>
-                <span
-                  className={`w-16 text-right font-extrabold uppercase tabular-nums ${
-                    t.fair ? "text-ink-primary" : t.net > 0 ? (you ? "text-status-good" : "text-ink-primary") : you ? "text-status-critical" : "text-ink-secondary"
-                  }`}
-                >
-                  {t.fair ? "Fair" : t.shownNet > 0 ? `+${t.shownNet}` : `−${Math.abs(t.shownNet)}`}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
       ) : null}
 
       {/* What it does to every roster: each team's rank at each position, where it'd change. */}
