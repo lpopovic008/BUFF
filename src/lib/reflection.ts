@@ -14,41 +14,51 @@ export function reflectionFade(reach = REFLECTION_REACH_PX, strength = 0.35): st
   return `linear-gradient(to top, rgba(0, 0, 0, ${strength}), transparent ${Math.max(1, reach)}px)`;
 }
 
-/**
- * How blurred a reflection is, in bands down from where it meets the floor (px, at full size): sharp at its foot, more
- * and more blurred away from it — very blurred by its top (or as far as it reaches, for one taller than that).
- */
-export const REFLECTION_BLUR_PX = [0, 1.2, 2.6, 4.5, 7] as const;
+/** How many steps a reflection's blur goes up in, and how blurred it is at the last (px, at full size). */
+const BLUR_STEPS = 8;
+const BLUR_MOST_PX = 7;
 
-/** Each blur band's share of the reflection, from its foot, and how far it feathers into the next (a share of a band). */
-function bandStops(k: number): { from: number; to: number; feather: number } {
-  const n = REFLECTION_BLUR_PX.length;
-  return { from: k / n, to: (k + 1) / n, feather: 0.5 / n };
+/**
+ * How blurred a reflection is at each of its steps down from where it meets the floor (px, at full size): sharp at its
+ * foot, a little more at each step — very blurred by its top (or as far as it reaches, for one taller than that).
+ */
+export const REFLECTION_BLUR_PX: readonly number[] = Array.from({ length: BLUR_STEPS }, (_, k) => BLUR_MOST_PX * Math.pow(k / (BLUR_STEPS - 1), 1.3));
+
+/**
+ * How much of step `k`'s blur shows at each point down the reflection (a share of the way down it, and how much): all
+ * of it at its own place, none by the next step's or the last's, in a straight line between — so each point's steps add
+ * up to the whole of it, and one blurs smoothly into the next (drawn added together: see BlurredReflection).
+ */
+export function blurStepStops(k: number): { at: number; weight: number }[] {
+  const last = BLUR_STEPS - 1;
+  const step = 1 / last;
+  if (k === 0) return [{ at: 0, weight: 1 }, { at: step, weight: 0 }];
+  if (k === last) return [{ at: 1 - step, weight: 0 }, { at: 1, weight: 1 }];
+  return [{ at: (k - 1) * step, weight: 0 }, { at: k * step, weight: 1 }, { at: (k + 1) * step, weight: 0 }];
+}
+
+/** A point `at` of the way down a reflection, in CSS: that share of its height, or of `reach` px where it's taller. */
+const along = (at: number, reach: number) => `min(${(at * 100).toFixed(2)}%, ${(at * reach).toFixed(1)}px)`;
+
+/**
+ * The mask showing step `k` of a reflection's blur (see blurStepStops), from its foot (`direction` "to top": a copy
+ * turned over about its foot, its bottom on the floor) — spread over its height, or over `reach` px of it where it's
+ * taller than that (the last step's then on all the way up).
+ */
+export function blurStepMask(k: number, reach: number): string {
+  const stops = blurStepStops(k).map((s) => `rgba(0, 0, 0, ${s.weight}) ${along(s.at, reach)}`);
+  if (k === BLUR_STEPS - 1) stops.push("rgba(0, 0, 0, 1) 100%");
+  return `linear-gradient(to top, ${stops.join(", ")})`;
 }
 
 /**
- * The mask showing blur band `k` of a reflection (see REFLECTION_BLUR_PX), from its foot (`direction` "to top": a copy
- * turned over about its foot, its bottom on the floor; "to bottom": one hanging down from the floor's surface) — spread
- * over the reflection's height, or over `reach` px of it where it's taller than that.
+ * For a reflection blurred by layers laid over it, each blurring what's under it a little more (see
+ * ReflectionBlurOverlay): layer `k`'s blur (px) — enough, with the ones before it, to come to step `k`'s — and its mask,
+ * coming in over the step before its own and on from there, down from the floor's surface (`reach` px down).
  */
-export function blurBandMask(k: number, reach: number, direction: "to top" | "to bottom" = "to top"): string {
-  const n = REFLECTION_BLUR_PX.length;
-  const { from, to, feather } = bandStops(k);
-  const at = (f: number) => `min(${(Math.max(0, f) * 100).toFixed(2)}%, ${(Math.max(0, f) * reach).toFixed(1)}px)`;
-  const start = k === 0 ? "#000 0%" : `transparent ${at(from - feather / 2)}, #000 ${at(from + feather / 2)}`;
-  const end = k === n - 1 ? "#000 100%" : `#000 ${at(to - feather / 2)}, transparent ${at(to + feather / 2)}`;
-  return `linear-gradient(${direction}, ${start}, ${end})`;
-}
-
-/** The same bands for an SVG reflection hanging down from screen y `top` over `span` px: each band's gradient stops
- * (offset along the span, opacity). */
-export function blurBandStops(k: number): { offset: number; opacity: number }[] {
-  const n = REFLECTION_BLUR_PX.length;
-  const { from, to, feather } = bandStops(k);
-  const stops: { offset: number; opacity: number }[] = [];
-  if (k === 0) stops.push({ offset: 0, opacity: 1 });
-  else stops.push({ offset: Math.max(0, from - feather / 2), opacity: 0 }, { offset: from + feather / 2, opacity: 1 });
-  if (k === n - 1) stops.push({ offset: 1, opacity: 1 });
-  else stops.push({ offset: to - feather / 2, opacity: 1 }, { offset: Math.min(1, to + feather / 2), opacity: 0 });
-  return stops;
+export function blurLayer(k: number, reach: number): { blur: number; mask: string } {
+  const step = 1 / (BLUR_STEPS - 1);
+  const blur = Math.sqrt(Math.max(0, REFLECTION_BLUR_PX[k] ** 2 - REFLECTION_BLUR_PX[k - 1] ** 2));
+  const mask = `linear-gradient(to bottom, transparent ${along((k - 1) * step, reach)}, #000 ${along(k * step, reach)}, #000 100%)`;
+  return { blur, mask };
 }

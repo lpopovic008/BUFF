@@ -1,7 +1,63 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { REFLECTION_BLUR_PX, REFLECTION_REACH_PX } from "@/lib/reflection";
+import { blurStepStops, REFLECTION_BLUR_PX, REFLECTION_REACH_PX } from "@/lib/reflection";
+
+/** The most a reflection's blurred (px, at full size). */
+const BLUR_MOST = REFLECTION_BLUR_PX[REFLECTION_BLUR_PX.length - 1];
+/** Each logo's reflection, drawn once and kept: by its image and size. */
+const reflections = new WeakMap<HTMLImageElement, Map<string, { canvas: HTMLCanvasElement; pad: number; width: number; height: number }>>();
+
+/**
+ * An image's reflection, `w` x `h`, turned over and blurred as every reflection is (see REFLECTION_BLUR_PX): each step
+ * of its blur drawn, faded in and out down from its top (where it meets the floor) over its height or as far as a
+ * reflection reaches, and added together — so it blurs smoothly more the farther down it goes. Drawn once for each
+ * image and size (at twice the size, for a sharp screen), with room round it for its blur (`pad`, px).
+ */
+function blurredReflection(img: HTMLImageElement, w: number, h: number) {
+  const key = `${Math.round(w)}x${Math.round(h)}`;
+  let byImage = reflections.get(img);
+  if (!byImage) reflections.set(img, (byImage = new Map()));
+  const kept = byImage.get(key);
+  if (kept) return kept;
+  const span = Math.max(1, Math.min(REFLECTION_REACH_PX, h));
+  const scale = span / REFLECTION_REACH_PX;
+  const pad = Math.ceil(BLUR_MOST * scale * 2) + 2;
+  const [width, height] = [w + 2 * pad, h + 2 * pad];
+  const dpr = 2;
+  const make = () => {
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(width * dpr);
+    c.height = Math.ceil(height * dpr);
+    const x = c.getContext("2d")!;
+    x.scale(dpr, dpr);
+    return { c, x };
+  };
+  const out = make();
+  REFLECTION_BLUR_PX.forEach((blur, k) => {
+    const step = make();
+    step.x.filter = blur > 0 ? `blur(${(blur * scale).toFixed(2)}px)` : "none";
+    // Turned over: its foot at the top.
+    step.x.save();
+    step.x.translate(0, 2 * pad + h);
+    step.x.scale(1, -1);
+    step.x.drawImage(img, pad, pad, w, h);
+    step.x.restore();
+    step.x.filter = "none";
+    // Only its share at each point down it.
+    const fade = step.x.createLinearGradient(0, pad, 0, pad + span);
+    for (const s of blurStepStops(k)) fade.addColorStop(s.at, `rgba(0, 0, 0, ${s.weight})`);
+    step.x.globalCompositeOperation = "destination-in";
+    step.x.fillStyle = fade;
+    step.x.fillRect(0, 0, width, height);
+    // Added to the others.
+    out.x.globalCompositeOperation = "lighter";
+    out.x.drawImage(step.c, 0, 0, width, height);
+  });
+  const made = { canvas: out.c, pad, width, height };
+  byImage.set(key, made);
+  return made;
+}
 import { BallLeg, ballAt, FieldMark, FieldPlace, Flight, flightFor, nextSnap, Point } from "@/lib/ball-flight";
 import { FIELD_WIDE, FieldFloor, FieldSpot, layFields, layFocused, MOST_FIELDS } from "@/lib/field-layout";
 import { FLOOR_TILT, floorAt, floorPoint, floorScale } from "@/lib/grid-room";
@@ -642,23 +698,13 @@ export function FloorFields({
             const top = ly - gap - size.height;
             ctx.globalAlpha = alpha * 0.92;
             ctx.drawImage(img, lx - size.width / 2, top, size.width, size.height);
-            // Its reflection, upside down under its foot, faint — blurred as every reflection is (see
-            // REFLECTION_BLUR_PX): a band at a time down from its foot, each more blurred than the last.
-            const span = Math.min(REFLECTION_REACH_PX, ly - top);
-            const bands = REFLECTION_BLUR_PX.length;
-            REFLECTION_BLUR_PX.forEach((blur, k) => {
-              ctx.save();
-              ctx.beginPath();
-              const from = ly + (span * k) / bands;
-              ctx.rect(lx - size.width, from, size.width * 2, k === bands - 1 ? size.height * 2 : span / bands);
-              ctx.clip();
-              ctx.globalAlpha = alpha * 0.18;
-              ctx.filter = blur > 0 ? `blur(${((blur * span) / REFLECTION_REACH_PX).toFixed(2)}px)` : "none";
-              ctx.translate(0, 2 * ly);
-              ctx.scale(1, -1);
-              ctx.drawImage(img, lx - size.width / 2, top, size.width, size.height);
-              ctx.restore();
-            });
+            // Its reflection, upside down under its foot, faint — blurred as every reflection is, smoothly more
+            // the farther down from its foot (see blurredReflection).
+            const reflection = blurredReflection(img, size.width, size.height);
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.18;
+            ctx.drawImage(reflection.canvas, lx - size.width / 2 - reflection.pad, ly + gap - reflection.pad, reflection.width, reflection.height);
+            ctx.restore();
           }
         }
 
@@ -953,7 +999,7 @@ export function FloorFields({
           ctx.globalAlpha = alpha * fade * 0.18 * Math.max(0, 1 - hgt / 25);
           ctx.save();
           // (Blurred as every reflection is: the farther up off the field it is, the more — see REFLECTION_BLUR_PX.)
-          ctx.filter = `blur(${Math.min(REFLECTION_BLUR_PX[REFLECTION_BLUR_PX.length - 1], (hgt / 25) * REFLECTION_BLUR_PX[REFLECTION_BLUR_PX.length - 1] + girth * 0.1).toFixed(2)}px)`;
+          ctx.filter = `blur(${Math.min(BLUR_MOST, (hgt / 25) * BLUR_MOST + girth * 0.1).toFixed(2)}px)`;
           ctx.translate(gx, 2 * mirror - by);
           ctx.scale(1, -1);
           ctx.rotate(angle);
