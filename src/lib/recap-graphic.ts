@@ -980,9 +980,9 @@ class Layout {
   /**
    * A bracket section (winners, mid or losers) as the editor draws it (see PlayoffBracketView and recap-neon.css's
    * rn-bracket rules, at BRACKET_SCALE): each round a column, its name and weeks over a hairline, its games down it —
-   * spread as the editor spreads them, so the next round's sit between the games that feed them — and the byes in a
-   * dashed box at the foot of the first. In each game the team moving on is lit, its points green (red where losers
-   * move on); the other is faded; a spot with no team yet says where it comes from.
+   * spread as the editor spreads them, so the next round's sit between the games that feed them (byes included, in
+   * their places). In each game the team moving on is lit, its points green (red where losers
+   * move on); the other is faded; a spot with no team yet says where it comes from; a bye's box is dashed.
    */
   bracketCard(title: SectionTitle, bracket: PlayoffBracket) {
     const S = BRACKET_SCALE;
@@ -1001,11 +1001,10 @@ class Layout {
     const lastRound = bracket.rounds.length - 1;
     // A box's height: its note over its lines.
     const boxH = (lines: number, note: boolean) => padY * 2 + (note ? noteH + lineGap : 0) + lines * lineH + (lines - 1) * lineGap;
-    const columns = bracket.rounds.map((round, i) => {
+    const columns = bracket.rounds.map((round) => {
       const boxes = round.games.map((game) => ({ game, h: boxH(2, !!game.note) }));
-      const byes = i === 0 && bracket.byes.length ? boxH(bracket.byes.length, true) : 0;
-      const total = boxes.reduce((sum, b) => sum + b.h, 0) + (byes ? byes + gapY : 0) + gapY * (boxes.length - 1);
-      return { round, boxes, byes, total };
+      const total = boxes.reduce((sum, b) => sum + b.h, 0) + gapY * (boxes.length - 1);
+      return { round, boxes, total };
     });
     const gamesH = Math.max(0, ...columns.map((c) => c.total));
 
@@ -1083,7 +1082,7 @@ class Layout {
         draw(x + padX, ly, colW - padX * 2);
       };
 
-      columns.forEach(({ round, boxes, byes, total }, i) => {
+      columns.forEach(({ round, boxes, total }, i) => {
         const x = inner.x + i * (colW + gapX);
         // Its name and weeks over a hairline (a round named by its weeks doesn't say them twice).
         ctx.textBaseline = "alphabetic";
@@ -1101,17 +1100,14 @@ class Layout {
         ctx.fillStyle = COLOR.hairline;
         ctx.fillRect(x, top + headH - S, colW, S);
         // Its games spread down the column as the editor's are (space around each).
-        const items = boxes.length + (byes ? 1 : 0);
-        const around = (gamesH - total) / items;
+        const around = (gamesH - total) / Math.max(1, boxes.length);
         let y = top + headH + 8 * S + around / 2;
         for (const { game, h: bh } of boxes) {
-          box(x, y, bh, game.note, false, (lx, ly, lw) =>
+          // (A bye's box dashed, as the editor has it.)
+          box(x, y, bh, game.note, !!game.bye, (lx, ly, lw) =>
             game.spots.forEach((spot, k) => line(lx, ly + k * (lineH + lineGap), lw, spot, game, i === lastRound && bracket.advance === "loser"))
           );
           y += bh + gapY + around;
-        }
-        if (byes) {
-          box(x, y, byes, "Byes", true, (lx, ly, lw) => bracket.byes.forEach((t, k) => line(lx, ly + k * (lineH + lineGap), lw, { team: t }, null, false)));
         }
       });
       return h;

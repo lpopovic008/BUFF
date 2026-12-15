@@ -30,6 +30,8 @@ export interface BracketGame {
   note?: string;
   /** The place its winner finishes (or goes on to play for), where it's for one. */
   place?: number;
+  /** No game: its team's bye that round, in its place in the bracket (its other spot "Bye"). */
+  bye?: boolean;
   /**
    * On the bracket's main line ("main": the winners bracket's way to 1st, the losers bracket's way to last — its
    * losers moving on), or for a place between ("placement").
@@ -289,8 +291,9 @@ export function playoffBracket({
         const seed = finalSeed.get(rosterId);
         return { team: seed != null ? atSeed(seed) : null };
       }
-      // (Without where it came from, as another site's bracket has it: its team once the round before was over.)
-      return { team: m.r === 1 || over(m.r - 1) ? teamThen(rosterId, points(rosterId)) : null };
+      // (Without where it came from, as another site's bracket has it: its team once the round before was over — a
+      // seeded spot where the bracket says where the others come from being a bye's, its team from the start.)
+      return { team: sourced || m.r === 1 || over(m.r - 1) ? teamThen(rosterId, points(rosterId)) : null };
     };
     const out: BracketRound[] = [];
     for (let r = 1; r <= rounds; r++) {
@@ -313,6 +316,34 @@ export function playoffBracket({
       const name = kind === "winners" && r === 1 && rounds === 3 && games.filter((g) => g.path === "main").length === 4 ? "Quarterfinals" : roundName(r, rounds, kind === "losers" ? "Final" : "Championship");
       out.push({ round: r, name, weeks, games });
     }
+    // The whole bracket laid out: the main line's games in each round in the order of the games they feed (from the
+    // final's first spot on down), with a bye in the round before for each seeded spot past the first — so each game
+    // sits between the two that feed it, and the byes show in their places. (The other games after them.)
+    const link = kind === "losers" ? "l" : "w";
+    const finalGame = kind === "losers" ? lastGame : bracket.find((m) => mainLine.has(m.m) && m.r === rounds && (m.p == null || m.p === 1));
+    if (sourced && finalGame) {
+      const prefix = kind === "losers" ? "l" : "w";
+      const built = new Map(out.flatMap((r) => r.games).map((g) => [g.id, g]));
+      const placed: BracketGame[][] = out.map(() => []);
+      const visit = (m: BracketMatch, depth = 0) => {
+        const game = built.get(`${prefix}${m.m}`);
+        if (game) placed[m.r - 1].push(game);
+        if (depth > rounds) return;
+        for (const [team, from] of [[m.t1, m.t1_from], [m.t2, m.t2_from]] as const) {
+          const source = from?.[link] != null ? byId.get(from[link]!) : undefined;
+          if (source) visit(source, depth + 1);
+          else if (from == null && m.r > 1 && team != null) {
+            const t = projected ? atSeed(finalSeed.get(team) ?? 0) : teamThen(team);
+            if (t) placed[m.r - 2].push({ id: `${prefix}bye${team}`, spots: [{ team: t }, { team: null, from: "Bye" }], winner: null, bye: true, path: "main" });
+          }
+        }
+      };
+      visit(finalGame);
+      out.forEach((round, i) => {
+        const ids = new Set(placed[i].map((g) => g.id));
+        round.games = [...placed[i], ...round.games.filter((g) => !ids.has(g.id))];
+      });
+    }
     // The byes: the seeded spots past the first round — where the bracket says where each spot comes from, those
     // that come from no game; else (another site's) the second round's teams who didn't play in the first.
     const firstIds = new Set(bracket.filter((m) => m.r === 1).flatMap((m) => [m.t1, m.t2]));
@@ -324,6 +355,10 @@ export function playoffBracket({
       .map((id) => (projected ? atSeed(finalSeed.get(id) ?? 0) : teamThen(id)))
       .filter((t): t is BracketTeam => t !== null)
       .sort((a, b) => a.seed - b.seed);
+    // (Another site's, without where its spots come from: its byes after the first round's games.)
+    if (!sourced && byes.length && out.length) {
+      out[0].games.push(...byes.map((t) => ({ id: `${kind === "losers" ? "l" : "w"}bye${t.rosterId}`, spots: [{ team: t }, { team: null, from: "Bye" }] as [BracketSpot, BracketSpot], winner: null, bye: true, path: "main" as const })));
+    }
     return { kind, projected, standard: false, asOfWeek: week, startWeek, rounds: out, byes };
   }
 
@@ -346,7 +381,11 @@ export function playoffBracket({
     const [a, b] = [order[2 * i], order[2 * i + 1]];
     if (b > n) {
       const t = bySeed(a);
-      if (t) byes.push(t);
+      if (t) {
+        byes.push(t);
+        // Its bye, in its place in the first round.
+        firstGames.push({ id: `pbye${a}`, spots: [{ team: t }, { team: null, from: "Bye" }], winner: null, bye: true });
+      }
       return { team: t };
     }
     firstGames.push({ id: `p${a}-${b}`, spots: [{ team: bySeed(a) }, { team: bySeed(b) }], winner: null });
@@ -429,13 +468,16 @@ export function playoffBracketText(bracket: PlayoffBracket | null, empty: string
     if (i > 0) lines.push("");
     lines.push(round.name === weeks ? weeks : `${round.name} · ${weeks}`);
     for (const g of round.games) {
+      if (g.bye) {
+        lines.push(`${spotText(g.spots[0])} — bye`);
+        continue;
+      }
       // Who moves on (the winner; the loser, on the way to last place) — at the last, who finishes last.
       const on = advancing(bracket, g);
       const team = g.spots.find((s) => s.team && s.team.rosterId === on)?.team;
       const last = bracket.advance === "loser" && i === bracket.rounds.length - 1;
       lines.push(`${g.note ? `${g.note}: ` : ""}${spotText(g.spots[0])} vs ${spotText(g.spots[1])}${team ? ` → ${team.teamName}${last ? " finishes last" : ""}` : ""}`);
     }
-    if (i === 0 && bracket.byes.length) lines.push(`Byes: ${bracket.byes.map((t) => `(${t.seed}) ${t.teamName}`).join(", ")}`);
   });
   return lines.join("\n");
 }

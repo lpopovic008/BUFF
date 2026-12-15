@@ -22,8 +22,9 @@ test("with no bracket of its own yet, the usual one the standings would make, sa
   const b = playoffBracket({ week: 9, startWeek: 15, playoffTeams: 6, seedsThen: standings, bracket: [], pointsOf: () => null })!;
   assert.deepEqual([b.projected, b.standard], [true, true]);
   assert.deepEqual(b.byes.map((t) => t.seed), [1, 2]);
-  assert.deepEqual(seedsOf(b), [[[4, 5], [3, 6]], [[1, "Winner of 4/5"], [2, "Winner of 3/6"]], [["Winner of SF #1", "Winner of SF #2"]]]);
-  assert.match(playoffBracketText(b), /^Round 1 · Week 15\n\(4\) Team 4 vs \(5\) Team 5$/m);
+  // The whole bracket: each top seed's bye in its place in the first round, beside the game its semifinal waits on.
+  assert.deepEqual(seedsOf(b), [[[1, "Bye"], [4, 5], [2, "Bye"], [3, 6]], [[1, "Winner of 4/5"], [2, "Winner of 3/6"]], [["Winner of SF #1", "Winner of SF #2"]]]);
+  assert.match(playoffBracketText(b), /^Round 1 · Week 15\n\(1\) Team 1 — bye\n\(4\) Team 4 vs \(5\) Team 5$/m);
 });
 
 // A league whose commissioner paired the playoffs their own way: 1 v 4 and 2 v 3, no byes, with a 3rd place game.
@@ -68,7 +69,9 @@ test("a bracket's byes and two-week rounds are read from the league's games", ()
   assert.deepEqual(b.rounds.map((r) => r.weeks), [[15, 16], [17, 18], [19, 20]]);
   assert.deepEqual(b.byes.map((t) => t.seed), [1, 2]);
   // Both weeks' points added; the semifinals' spots from the first round's games now known.
-  assert.deepEqual(b.rounds[0].games[0].spots.map((s) => s.team?.points), [100, 100]);
+  assert.deepEqual(b.rounds[0].games[1].spots.map((s) => s.team?.points), [100, 100]);
+  // Laid out whole: each semifinal's bye and first-round game side by side, in the semifinals' order.
+  assert.deepEqual(b.rounds[0].games.map((g) => (g.bye ? `bye ${g.spots[0].team?.seed}` : g.id)), ["bye 1", "w1", "bye 2", "w2"]);
   assert.deepEqual(seedsOf(b)[1], [[1, 5], [2, 3]]);
 });
 

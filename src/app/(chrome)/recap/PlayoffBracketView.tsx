@@ -77,21 +77,13 @@ export function PlayoffBracketView({
             </div>
             <div className="rn-bracket-games">
               {round.games.map((game) => (
-                <div key={game.id} className="rn-bracket-game">
+                <div key={game.id} className={`rn-bracket-game${game.bye ? " rn-bracket-byes" : ""}`}>
                   {game.note ? <span className="rn-bracket-note">{game.note}</span> : null}
                   {game.spots.map((spot, k) => (
                     <TeamLine key={k} spot={spot} game={game} on={advancing(bracket, game)} last={bracket.advance === "loser" && i === bracket.rounds.length - 1} teams={teams} />
                   ))}
                 </div>
               ))}
-              {i === 0 && bracket.byes.length > 0 ? (
-                <div className="rn-bracket-game rn-bracket-byes">
-                  <span className="rn-bracket-note">Byes</span>
-                  {bracket.byes.map((t) => (
-                    <TeamLine key={t.rosterId} spot={{ team: t }} game={{ id: "bye", spots: [{ team: t }, { team: null }], winner: null }} on={null} teams={teams} />
-                  ))}
-                </div>
-              ) : null}
             </div>
           </div>
         ))}
