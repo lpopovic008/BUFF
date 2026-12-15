@@ -1,8 +1,9 @@
-// A league's playoff bracket as it stood at a given week (see playoffBracket), read from the league itself: its own
-// bracket wherever it has one (Sleeper's winners bracket — its pairings, byes and placement games, however the league
-// set them up), its seeds as the league seeds them (division winners first), its rounds as long as its games show.
-// Only where a league has no bracket yet (before its playoffs start) is one made up: the usual one the standings
-// would make — and it says so.
+// A league's playoff brackets as they stood at a given week (see playoffBracket), read from the league itself: its own
+// brackets wherever it has them (Sleeper's winners and losers brackets — their pairings, byes and placement games,
+// however the league set them up), its seeds as the league seeds them (division winners first), its rounds as long as
+// its games show. The winners bracket splits in two (see bracketPart): the games still for 1st, and the rest — the
+// 3rd and 5th place games and the games that lead to them. Only where a league has no winners bracket yet (before
+// its playoffs start) is one made up: the usual one the standings would make — and it says so.
 
 import type { SleeperBracketMatch } from "./sleeper";
 
@@ -26,6 +27,8 @@ export interface BracketGame {
   spots: [BracketSpot, BracketSpot];
   winner: number | null;
   note?: string;
+  /** On the way to the bracket's top place ("title": in the winners bracket, 1st), or to a lower one ("placement"). */
+  path?: "title" | "placement";
 }
 
 /** A round: its name, the weeks it's played in, and its games. */
@@ -59,9 +62,9 @@ export interface StandingTeam {
 /** A bracket game as Sleeper has it, with where each of its teams comes from (`{ w: m }` the winner of game m, `{ l: m }` its loser). */
 export type BracketMatch = SleeperBracketMatch;
 
-/** Each round's name, counting back from the final: Championship, Semifinals, Quarterfinals (from 4 rounds), else "Round n". */
-export function roundName(round: number, rounds: number): string {
-  if (round === rounds) return "Championship";
+/** Each round's name, counting back from the final (`final`): Championship, Semifinals, Quarterfinals (from 4 rounds), else "Round n". */
+export function roundName(round: number, rounds: number, final = "Championship"): string {
+  if (round === rounds) return final;
   if (round === rounds - 1) return "Semifinals";
   if (round === rounds - 2 && round > 1) return "Quarterfinals";
   return `Round ${round}`;
@@ -91,7 +94,7 @@ export function seedTeams(standings: StandingTeam[]): StandingTeam[] {
 /** A round's name short enough to point at one of its games in a narrow bracket ("SF #1"). */
 function shortRound(round: number, rounds: number): string {
   const name = roundName(round, rounds);
-  return name === "Championship" ? "Final" : name === "Semifinals" ? "SF" : name === "Quarterfinals" ? "QF" : `Rd ${round}`;
+  return round === rounds ? "Final" : name === "Semifinals" ? "SF" : name === "Quarterfinals" ? "QF" : `Rd ${round}`;
 }
 
 /**
@@ -101,13 +104,13 @@ function shortRound(round: number, rounds: number): string {
  */
 function roundLengths(
   rounds: number,
-  startWeek: number,
+  firstWeek: number,
   roundType: number,
   games: BracketMatch[],
   met: (a: number, b: number, week: number) => boolean | null
 ): number[] {
   const lengths = Array.from({ length: rounds }, (_, i) => (roundType === 2 || (roundType === 1 && i === rounds - 1) ? 2 : 1));
-  let first = startWeek;
+  let first = firstWeek;
   for (let r = 1; r <= rounds; r++) {
     const pairs = games.filter((g) => g.r === r && g.t1 != null && g.t2 != null && (g.p == null || g.p === 1));
     const again = pairs.map((g) => (met(g.t1!, g.t2!, first) ? met(g.t1!, g.t2!, first + 1) : null)).filter((v): v is boolean => v !== null);
@@ -134,6 +137,7 @@ function roundLengths(
  * out, the rest paired 1 v the lowest and so on.
  */
 export function playoffBracket({
+  kind = "winners",
   week,
   startWeek,
   playoffTeams,
@@ -144,6 +148,8 @@ export function playoffBracket({
   met = () => null,
   pointsOf,
 }: {
+  /** The winners bracket, or the losers bracket the teams that missed the playoffs play out (its places after theirs). */
+  kind?: "winners" | "losers";
   week: number;
   startWeek: number;
   playoffTeams: number;
@@ -170,13 +176,52 @@ export function playoffBracket({
   // ---- The league's own bracket. ----
   if (bracket.length > 0) {
     const rounds = Math.max(...bracket.map((m) => m.r));
-    const lengths = roundLengths(rounds, startWeek, roundType, bracket, met);
+    // The losers bracket's places come after every playoff team's (its 1st is 7th of 12 with six in the playoffs).
+    const offset = kind === "losers" ? playoffTeams : 0;
+    // Its first week: the playoffs' first, unless its first round's teams are seen playing each other a week or two on.
+    const firstPairs = bracket.filter((m) => m.r === 1 && m.t1 != null && m.t2 != null);
+    const firstWeek = [0, 1, 2].map((k) => startWeek + k).find((w) => firstPairs.some((m) => met(m.t1!, m.t2!, w))) ?? startWeek;
+    const lengths = roundLengths(rounds, firstWeek, roundType, bracket, met);
     const weeksOf = (r: number) => {
-      const first = startWeek + lengths.slice(0, r - 1).reduce((a, b) => a + b, 0);
+      const first = firstWeek + lengths.slice(0, r - 1).reduce((a, b) => a + b, 0);
       return Array.from({ length: lengths[r - 1] }, (_, i) => first + i);
     };
     const over = (r: number) => Math.max(...weeksOf(r)) <= week;
     const byId = new Map(bracket.map((m) => [m.m, m]));
+    const sourced = bracket.some((m) => m.t1_from != null || m.t2_from != null);
+    // The games on the way to the bracket's top place: its final, and the games whose winners go on to one of them.
+    // (Without where each spot comes from, as another site's bracket has it: the games for no lower place whose
+    // teams hadn't lost earlier in it.)
+    const titlePath = new Set<number>();
+    if (sourced) {
+      const queue = bracket.filter((m) => m.p === 1 || (m.p == null && m.r === rounds)).map((m) => m.m);
+      while (queue.length) {
+        const id = queue.pop()!;
+        if (titlePath.has(id)) continue;
+        titlePath.add(id);
+        const m = byId.get(id);
+        for (const from of [m?.t1_from, m?.t2_from]) if (from?.w != null) queue.push(from.w);
+      }
+    } else {
+      const lostBefore = (team: number | null, r: number) => team != null && bracket.some((g) => g.r < r && g.l === team);
+      for (const m of bracket) if ((m.p == null || m.p === 1) && !lostBefore(m.t1, m.r) && !lostBefore(m.t2, m.r)) titlePath.add(m.m);
+    }
+    // The place a game's for: its own, or (one that leads to a place game) the place its winner goes on to play for.
+    const place = (m: BracketMatch): number | null => {
+      for (let g: BracketMatch | undefined = m, hops = 0; g && hops < rounds; hops++) {
+        if (g.p != null) return g.p + offset;
+        const id: number = g.m;
+        g = bracket.find((n) => n.t1_from?.w === id || n.t2_from?.w === id);
+      }
+      return null;
+    };
+    const note = (m: BracketMatch): string | undefined => {
+      // The winners bracket's final is the title's own; every other place is named.
+      if (titlePath.has(m.m) && (kind === "winners" || m.p == null)) return undefined;
+      const p = place(m);
+      if (p == null) return undefined;
+      return m.p != null ? `${ordinalPlace(p)} place` : `${ordinalPlace(p)} place semifinal`;
+    };
     // The team at a seed in the standings that week (before the playoffs, who'd be in a seeded spot).
     const atSeed = (seed: number) => (seed >= 1 && seed <= seedsThen.length ? teamThen(seedsThen[seed - 1].rosterId) : null);
     // A game told apart by its teams' seeds while they're known ("4/5"), else by its round and number.
@@ -213,13 +258,15 @@ export function playoffBracket({
           id: `m${m.m}`,
           spots: [spot(m, m.t1, m.t1_from, points), spot(m, m.t2, m.t2_from, points)] as [BracketSpot, BracketSpot],
           winner: !projected && over(r) && m.w != null ? m.w : null,
-          note: m.p != null && m.p > 1 ? `${ordinalPlace(m.p)} place` : undefined,
+          note: note(m),
+          path: titlePath.has(m.m) ? ("title" as const) : ("placement" as const),
         }));
-      out.push({ round: r, name: roundName(r, rounds), weeks, games });
+      // (A first round of four games for the title, two rounds out, is the quarterfinals — not with byes.)
+      const name = r === 1 && rounds === 3 && games.filter((g) => g.path === "title").length === 4 ? "Quarterfinals" : roundName(r, rounds, kind === "losers" ? "Final" : "Championship");
+      out.push({ round: r, name, weeks, games });
     }
     // The byes: the seeded spots past the first round — where the bracket says where each spot comes from, those
     // that come from no game; else (another site's) the second round's teams who didn't play in the first.
-    const sourced = bracket.some((m) => m.t1_from != null || m.t2_from != null);
     const firstIds = new Set(bracket.filter((m) => m.r === 1).flatMap((m) => [m.t1, m.t2]));
     const byeIds = sourced
       ? bracket.filter((m) => m.r > 1).flatMap((m) => [m.t1_from == null ? m.t1 : null, m.t2_from == null ? m.t2 : null])
@@ -232,7 +279,8 @@ export function playoffBracket({
     return { projected, standard: false, asOfWeek: week, startWeek, rounds: out, byes };
   }
 
-  // ---- No bracket of its own yet: the usual one its standings would make. ----
+  // ---- No bracket of its own yet: the usual one its standings would make (a winners bracket's only). ----
+  if (kind === "losers") return null;
   const n = Math.min(playoffTeams, seedsThen.length);
   if (n < 2) return null;
   const rounds = Math.max(1, Math.ceil(Math.log2(n)));
@@ -288,13 +336,39 @@ export function bracketCaption(bracket: PlayoffBracket): string {
     : `If the season ended after week ${bracket.asOfWeek}`;
 }
 
+/**
+ * One part of a bracket: its games still for 1st ("title", with the byes), or the rest ("placement": the 3rd and 5th
+ * place games and those that lead to them), each round named by its weeks — none if it has no such games.
+ */
+export function bracketPart(bracket: PlayoffBracket | null, part: "title" | "placement"): PlayoffBracket | null {
+  if (!bracket) return null;
+  const rounds = bracket.rounds
+    .map((r) => ({ ...r, games: r.games.filter((g) => (g.path ?? "title") === part) }))
+    .filter((r) => r.games.length > 0)
+    .map((r) => (part === "placement" ? { ...r, name: weeksName(r.weeks) } : r));
+  if (!rounds.length) return null;
+  return { ...bracket, rounds, byes: part === "title" ? bracket.byes : [] };
+}
+
+/** A round's weeks in words: "Week 16", "Weeks 17–18". */
+export function weeksName(weeks: number[]): string {
+  return weeks.length > 1 ? `Weeks ${weeks[0]}–${weeks[weeks.length - 1]}` : `Week ${weeks[0]}`;
+}
+
+/** What each bracket section says before there's a bracket to show. */
+export const NO_BRACKET = {
+  winners: "The playoff bracket shows here once the league's standings are in.",
+  mid: "The 3rd and 5th place games show here once the league sets its playoff bracket.",
+  losers: "The losers bracket shows here once the league sets it.",
+} as const;
+
 /** The bracket as lines of text, for the write-up's text and its image: what it's as of, then each round and its games. */
-export function playoffBracketText(bracket: PlayoffBracket | null): string {
-  if (!bracket) return "The playoff bracket shows here once the league's standings are in.";
+export function playoffBracketText(bracket: PlayoffBracket | null, empty: string = NO_BRACKET.winners): string {
+  if (!bracket) return empty;
   const lines = [`${bracketCaption(bracket)}:`];
   bracket.rounds.forEach((round, i) => {
-    const weeks = round.weeks.length > 1 ? `Weeks ${round.weeks[0]}–${round.weeks[round.weeks.length - 1]}` : `Week ${round.weeks[0]}`;
-    lines.push("", `${round.name} · ${weeks}`);
+    const weeks = weeksName(round.weeks);
+    lines.push("", round.name === weeks ? weeks : `${round.name} · ${weeks}`);
     for (const g of round.games) {
       const winner = g.spots.find((s) => s.team && s.team.rosterId === g.winner)?.team;
       lines.push(`${g.note ? `${g.note}: ` : ""}${spotText(g.spots[0])} vs ${spotText(g.spots[1])}${winner ? ` → ${winner.teamName}` : ""}`);

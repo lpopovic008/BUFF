@@ -75,7 +75,9 @@ export const EXTRA_SECTIONS = {
   luck: { emoji: "🍀", label: "Lucky & Unlucky" },
   movers: { emoji: "🎢", label: "Standings Movers" },
   transactions: { emoji: "🤝", label: "Waivers & Trades" },
-  playoffs: { emoji: "🏟️", label: "Playoffs" },
+  playoffs: { emoji: "🏟️", label: "Winners Bracket" },
+  midBracket: { emoji: "🥉", label: "Mid Bracket" },
+  losersBracket: { emoji: "🚽", label: "Losers Bracket" },
   commishNotes: { emoji: "📢", label: "Commish Notes" },
 } as const;
 
@@ -117,7 +119,9 @@ export const RECAP_SECTIONS = [
   { key: "luck", label: `${EXTRA_SECTIONS.luck.emoji} Lucky & Unlucky` },
   { key: "movers", label: `${EXTRA_SECTIONS.movers.emoji} Standings Movers` },
   { key: "transactions", label: `${EXTRA_SECTIONS.transactions.emoji} Waivers & Trades` },
-  { key: "playoffs", label: `${EXTRA_SECTIONS.playoffs.emoji} Playoffs` },
+  { key: "playoffs", label: `${EXTRA_SECTIONS.playoffs.emoji} Winners Bracket` },
+  { key: "midBracket", label: `${EXTRA_SECTIONS.midBracket.emoji} Mid Bracket` },
+  { key: "losersBracket", label: `${EXTRA_SECTIONS.losersBracket.emoji} Losers Bracket` },
   { key: "commishNotes", label: `${EXTRA_SECTIONS.commishNotes.emoji} Commish Notes` },
 ] as const;
 

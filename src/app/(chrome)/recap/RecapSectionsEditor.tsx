@@ -1,6 +1,7 @@
 "use client";
 
 import { PlayoffBracketView } from "./PlayoffBracketView";
+import { NO_BRACKET } from "@/lib/playoff-bracket";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import "./recap-neon.css";
 import {
@@ -1012,8 +1013,11 @@ export function RecapSectionsEditor({
     const n = matchupNumber(key);
     if (n !== null && n > 2) return isUpcomingSection(key) ? previewCard(n) : resultCard(n);
     if (!isExtraSection(key)) return cards[key];
-    // The playoffs: the bracket drawn, its text (what's copied, and drawn in the image) kept to it.
-    if (key === "playoffs") {
+    // The brackets — winners (its games for 1st), mid (3rd and 5th place) and losers: each drawn, its text (what's
+    // copied, and drawn in the image) kept to it.
+    if (key === "playoffs" || key === "midBracket" || key === "losersBracket") {
+      const bracket = { playoffs: recapData?.playoffs, midBracket: recapData?.midBracket, losersBracket: recapData?.losersBracket }[key] ?? null;
+      const empty = { playoffs: NO_BRACKET.winners, midBracket: NO_BRACKET.mid, losersBracket: NO_BRACKET.losers }[key];
       return (
         <SectionBox
           section={key}
@@ -1023,11 +1027,12 @@ export function RecapSectionsEditor({
           header={head(key)}
         >
           <PlayoffBracketView
-            bracket={recapData?.playoffs ?? null}
+            bracket={bracket}
+            empty={empty}
             ready={!!recapData}
             teams={teams}
-            text={model.extra?.playoffs ?? ""}
-            onText={(v) => onChange({ ...model, extra: { ...model.extra, playoffs: v } })}
+            text={model.extra?.[key] ?? ""}
+            onText={(v) => onChange({ ...model, extra: { ...model.extra, [key]: v } })}
           />
         </SectionBox>
       );

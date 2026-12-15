@@ -1,4 +1,4 @@
-import { playoffBracketText } from "./playoff-bracket";
+import { NO_BRACKET, playoffBracketText } from "./playoff-bracket";
 import { WeekRecapData, MatchupGame } from "./league-data";
 import { PayoutLedger, summarizeWeek, standingsThroughWeek } from "./payouts";
 import { formatPoints, ordinal } from "./format";
@@ -58,8 +58,10 @@ export function buildExtraSections(data: WeekRecapData): Record<ExtraSectionKey,
   ].filter((line): line is string => line !== null);
 
   return {
-    // The bracket as it stood this week, in lines of text (its card draws it, see PlayoffBracketView).
-    playoffs: playoffBracketText(data.playoffs ?? null),
+    // The brackets as they stood this week, in lines of text (their cards draw them, see PlayoffBracketView).
+    playoffs: playoffBracketText(data.playoffs ?? null, NO_BRACKET.winners),
+    midBracket: playoffBracketText(data.midBracket ?? null, NO_BRACKET.mid),
+    losersBracket: playoffBracketText(data.losersBracket ?? null, NO_BRACKET.losers),
     playerOfWeek: data.topPlayer
       ? `${data.topPlayer.name} put up ${pts(data.topPlayer.points)} for ${data.topPlayer.teamName} — the best day of any starter in the league!`
       : "[player] put up [points] for [team] — the best day of any starter in the league!",
@@ -94,7 +96,9 @@ const PRESEASON_EXTRAS: Record<ExtraSectionKey, string> = {
   luck: "🍀 Luckiest win: [team] won with just [points].\n💔 Toughest loss: [team] scored [points] and still lost.",
   movers: "[team] climbed [n] spots to [rank].",
   transactions: "No moves this week.",
-  playoffs: playoffBracketText(null),
+  playoffs: NO_BRACKET.winners,
+  midBracket: NO_BRACKET.mid,
+  losersBracket: NO_BRACKET.losers,
   commishNotes: "",
 };
 
