@@ -15,6 +15,8 @@ import {
   Candidate,
   futurePicks,
   MonitorPick,
+  PickTier,
+  pickTiers,
   MonitorPosition,
   MonitorPlayer,
   MonitorTeam,
@@ -54,6 +56,11 @@ export interface TradeMonitor {
   breakouts: Target[];
   /** Every team's future draft picks, for the trade calculator. */
   picks: MonitorPick[];
+  /** The drafts and rounds those are for, and KTC's value for a pick in one landing where `tier` says — for picks not
+   * yet anyone's (the calculator's, with no team picked). */
+  pickSeasons: number[];
+  pickRounds: number;
+  pickValue: (season: number, round: number, tier: PickTier) => number | null;
   /** How many each team starts at each position (see startersByPosition) — the calculator re-ranks rosters with it. */
   starters: Record<MonitorPosition, number>;
 }
@@ -154,21 +161,20 @@ export function useTradeMonitor(leagueId: string, myUserId: string | null): Trad
         others.map((t) => ({ rosterId: t.rosterId, players: t.players.flatMap((id) => players.get(id) ?? []) })),
         myNeeds?.needs ?? []
       );
-      // Each team's picks for the next drafts — this season's too while its draft's still to come — valued as KTC's
-      // middle of the round (where a pick lands isn't known yet).
+      // Each team's picks for the next drafts — this season's too while its draft's still to come — each taken to land
+      // early, in the middle or late in its round by where its first team stands now (see pickTiers), and valued as
+      // KTC values a pick landing there.
       const year = Number(league.season);
       const first = league.status === "pre_draft" || league.status === "drafting" ? year : year + 1;
       const setRounds = Number(league.settings.draft_rounds) || 0;
-      const picks = futurePicks(
-        rosters.map((r) => r.roster_id),
-        Array.from({ length: PICK_SEASONS }, (_, i) => first + i),
-        setRounds > 0 && setRounds <= MAX_ROOKIE_ROUNDS ? setRounds : DEFAULT_ROUNDS,
-        traded,
-        (draft, round) => {
-          const pick = valuesSnapshot.dynasty.find((p) => p.position === "RDP" && p.name === `${draft} Mid ${ordinal(round)}`);
-          return pick ? valueFor(pick, superflex ? "superflex" : "oneQB", tep) : null;
-        }
-      );
+      const pickSeasons = Array.from({ length: PICK_SEASONS }, (_, i) => first + i);
+      const pickRounds = setRounds > 0 && setRounds <= MAX_ROOKIE_ROUNDS ? setRounds : DEFAULT_ROUNDS;
+      const pickValue = (draft: number, round: number, tier: PickTier | null) => {
+        const pick = valuesSnapshot.dynasty.find((p) => p.position === "RDP" && p.name === `${draft} ${tier ?? "Mid"} ${ordinal(round)}`);
+        return pick ? valueFor(pick, superflex ? "superflex" : "oneQB", tep) : null;
+      };
+      const tiers = pickTiers(teams);
+      const picks = futurePicks(rosters.map((r) => r.roster_id), pickSeasons, pickRounds, traded, pickValue, (rosterId) => tiers.get(rosterId) ?? null);
       const monitor: TradeMonitor = {
         leagueName: league.name,
         season: league.season,
@@ -184,6 +190,9 @@ export function useTradeMonitor(leagueId: string, myUserId: string | null): Trad
         stars,
         breakouts,
         picks,
+        pickSeasons,
+        pickRounds,
+        pickValue,
         starters,
       };
       if (!cancelled) setData({ leagueId, monitor });

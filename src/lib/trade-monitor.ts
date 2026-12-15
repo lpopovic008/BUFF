@@ -263,7 +263,11 @@ export function tradeTargets(
 
 // ---------- The trade calculator ----------
 
-/** A future draft pick a team holds: which draft and round, whose it first was, and KTC's value for it. */
+/** Where in its round a pick's taken to land, as KTC values picks: early (a bad team's), the middle, or late (a good one's). */
+export type PickTier = "Early" | "Mid" | "Late";
+export const PICK_TIERS: PickTier[] = ["Early", "Mid", "Late"];
+
+/** A future draft pick a team holds: which draft and round, whose it first was, where in the round it's taken to land, and KTC's value for it. */
 export interface MonitorPick {
   id: string;
   season: number;
@@ -272,31 +276,49 @@ export interface MonitorPick {
   originalRosterId: number;
   /** The team holding it now. */
   rosterId: number;
+  /** Where in its round it's taken to land — by its first team's place now (see pickTiers); none where that isn't known. */
+  tier: PickTier | null;
   value: number | null;
 }
 
 /**
+ * Where each team's picks are taken to land, by where it stands now (`rank`, 1 the best): the league's worst third
+ * early in each round, its best third late, the rest in the middle.
+ */
+export function pickTiers(teams: { rosterId: number; rank: number }[]): Map<number, PickTier> {
+  const n = teams.length;
+  const ordered = [...teams].sort((a, b) => a.rank - b.rank);
+  return new Map(ordered.map((t, i) => [t.rosterId, i < Math.round(n / 3) ? "Late" : i >= n - Math.round(n / 3) ? "Early" : "Mid"] as const));
+}
+
+/**
  * Every team's future picks: each team its own for each of `seasons` and `rounds`, save those `traded` (Sleeper's
- * traded picks, each with who holds it now) — valued by `valueOf` (a pick's season and round), null without one.
+ * traded picks, each with who holds it now) — each taken to land where its first team's does (`tierOf`), and valued by
+ * `valueOf` (a pick's season, round and that), null without one.
  */
 export function futurePicks(
   rosterIds: number[],
   seasons: number[],
   rounds: number,
   traded: { season: string; round: number; roster_id: number; owner_id: number }[],
-  valueOf: (season: number, round: number) => number | null
+  valueOf: (season: number, round: number, tier: PickTier | null) => number | null,
+  tierOf: (rosterId: number) => PickTier | null = () => null
 ): MonitorPick[] {
   const holder = new Map(traded.map((t) => [`${t.season}-${t.round}-${t.roster_id}`, t.owner_id]));
   return seasons.flatMap((season) =>
     Array.from({ length: rounds }, (_, r) => r + 1).flatMap((round) =>
-      rosterIds.map((original) => ({
-        id: `pick:${season}-${round}-${original}`,
-        season,
-        round,
-        originalRosterId: original,
-        rosterId: holder.get(`${season}-${round}-${original}`) ?? original,
-        value: valueOf(season, round),
-      }))
+      rosterIds.map((original) => {
+        const tier = tierOf(original);
+        return {
+          id: `pick:${season}-${round}-${original}`,
+          season,
+          round,
+          originalRosterId: original,
+          rosterId: holder.get(`${season}-${round}-${original}`) ?? original,
+          tier,
+          value: valueOf(season, round, tier),
+        };
+      })
     )
   );
 }

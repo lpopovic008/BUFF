@@ -2,19 +2,21 @@
 
 import { PickFigure } from "@/components/ui/Icon";
 import { createContext, useEffect, useState } from "react";
-import { PlayerHeadshot } from "@/components/PlayerHeadshot";
-import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
+import { FACE_PX, PHOTO_FADE, REFLECTION_FADE } from "@/components/FloorTradeMove";
+import { floorDepth, floorScale } from "@/lib/grid-room";
 import { shownGrade, valueGrade } from "@/lib/player-values";
-import { POSITION_COLOR_VAR } from "@/lib/position-colors";
+import { playerHeadshotUrl, playerPhotoUrl } from "@/lib/sleeper";
 
-/** A piece in the trade calculator, as the floor stands it up: a player (his face), or a pick. */
+/** A piece in the trade calculator, as the floor stands it up: a player (his photo), or a pick. */
 export interface CalcPiece {
   id: string;
+  /** The player's own id (a pick has none). */
+  playerId?: string;
   label: string;
   /** A player's position, or "PICK". */
   position: string;
   value: number | null;
-  /** Whose side it goes to, in a trade among three or more. */
+  /** Whose side it goes to, in a trade among three or more ("?" till it's picked). */
   to?: string;
 }
 
@@ -31,8 +33,21 @@ export const TradeCalcFloorContext = createContext<((calc: CalcFloor | null) => 
 
 /** How long a piece takes to rise up out of the floor (ms). */
 const RISE_MS = 600;
-/** The biggest a piece's face is, nearest you (px). */
-const MOST_FACE_PX = 64;
+/** How wide a screen has to be for the photos to be drawn full size, as big as on a player's card (px); narrower, that
+ * much smaller, down to so much of it. */
+const FACE_FULL_WIDTH_PX = 1000;
+const FACE_LEAST_SHARE = 0.5;
+/** A photo's box: as tall as so much of its width. */
+const FACE_TALL = 1.15;
+/** Two sides: how far each next piece stands up the floor from the one in front of it (a share of that one's height,
+ * so its head shows over it) and in toward the middle (a share of its own width). */
+const STEP_UP = 0.24;
+const STEP_IN = 0.55;
+/** Room kept between a photo and the screen's side, and for the names under the front pieces (px). */
+const EDGE_PX = 8;
+const UNDER_PX = 50;
+/** Three or more: how far apart across a row's pieces stand (a share of their width). */
+const ROW_STEP = 0.78;
 
 /** Something standing up off the floor, its foot on it, risen up out of it as it comes. */
 function Rising({ children }: { children: React.ReactNode }) {
@@ -54,120 +69,165 @@ function Rising({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The trade calculator's sides standing up off the room's floor, each piece risen up out of it as it's added. Two:
- * what the first gives on the left half, the second's on the right — each its most valuable piece nearest you, by the
- * middle, and each next one beside the one before and a step further back, out toward the side, so the two fan out
- * from the front of the floor. Three or more: each a group of its own across the front, its most valuable piece in
- * front and the rest a step back and out each, to either side by turns, and each piece's tag saying whose it goes to. Each a
- * face (for a pick, a person in outline) over its name (a player's last) and value; each side named at its front.
+ * A piece standing on the floor as a player stands on his card, as big: his photo, no frame round it, its edges faded
+ * away (a pick, a figure in its place) — reflected in the floor under it.
+ */
+function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
+  // The full-size photo, then the thumbnail, then none.
+  const [tries, setTries] = useState(0);
+  const height = width * FACE_TALL;
+  const pick = piece.position === "PICK";
+  const photo = (reflected: boolean) => (
+    <div className="relative" style={{ width, height }} aria-hidden={reflected || undefined}>
+      {pick || !piece.playerId || tries >= 2 ? (
+        <PickFigure className={`absolute inset-x-[12%] bottom-0 h-[86%] w-[76%] ${pick ? "" : "opacity-40"}`} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper photo on a static export
+        <img
+          src={tries === 0 ? playerPhotoUrl(piece.playerId) : playerHeadshotUrl(piece.playerId)}
+          alt=""
+          onError={() => setTries((n) => n + 1)}
+          className="absolute inset-x-0 bottom-0 h-[96%] w-full object-contain object-bottom"
+          style={{ maskImage: PHOTO_FADE, WebkitMaskImage: PHOTO_FADE }}
+        />
+      )}
+    </div>
+  );
+  return (
+    <>
+      {/* Standing on the floor: its foot at the point, everything above it. */}
+      <div className="absolute bottom-0 left-0 -translate-x-1/2">
+        <Rising>{photo(false)}</Rising>
+      </div>
+      {/* Its reflection: the same turned over about its foot, fading away from it. */}
+      <div className="absolute bottom-0 left-0 -translate-x-1/2 scale-y-[-1]" style={{ transformOrigin: "bottom center" }}>
+        <div style={{ maskImage: REFLECTION_FADE, WebkitMaskImage: REFLECTION_FADE }}>{photo(true)}</div>
+      </div>
+    </>
+  );
+}
+
+/** A piece's name and value (and, among three or more, whose side it goes to), just under its foot — over every photo,
+ * so none's hidden behind one nearer. */
+function CalcTag({ piece, width }: { piece: CalcPiece; width: number }) {
+  const pick = piece.position === "PICK";
+  return (
+    <span
+      className="absolute left-0 top-1 flex -translate-x-1/2 flex-col items-center whitespace-nowrap bg-[var(--map-tag)] px-1 font-bold leading-[1.35] text-[var(--map-tag-ink)]"
+      style={{ fontSize: `${Math.max(0.5, Math.min(0.75, width / 260))}rem` }}
+    >
+      <span>
+        {pick ? piece.label : piece.label.split(" ").slice(1).join(" ") || piece.label}
+        {piece.value != null ? <span className="ml-1 tabular-nums opacity-70">{shownGrade(valueGrade(piece.value))}</span> : null}
+      </span>
+      {piece.to ? <span className="max-w-[9rem] truncate font-semibold uppercase opacity-70">→ {piece.to}</span> : null}
+    </span>
+  );
+}
+
+/** A piece placed: where its foot is on the screen, and how wide its photo's drawn there. */
+interface Placed {
+  piece: CalcPiece;
+  x: number;
+  y: number;
+  width: number;
+}
+
+/**
+ * The trade calculator's sides standing up off the room's floor, each piece risen up out of it as it's added — each a
+ * player's photo, as big as on his card, reflected in the floor. Two: what the first gives on the left, the second's on
+ * the right — each its most valuable piece at the front, out by the screen's side, and each next one a step further
+ * back up the floor and in toward the middle, smaller with the floor's perspective, its head over the one in front.
+ * Three or more: a row for each side, as the calculator lists them — the first at the back, the last nearest you —
+ * each named at its left, its pieces most valuable first from there, each saying whose side it goes to.
  * `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at screen y `bottom`.
  */
 export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width: number; height: number; share: number; bottom: number } }) {
   const { width, height, share, bottom } = room;
   const horizon = height * share;
-  const floor = bottom - horizon;
-  // Its front (the nearest pieces' feet) and how far back a side's pieces may go.
-  const front = floorDepth(bottom - floor * 0.16, height, share);
-  const back = floorDepth(horizon + floor * 0.12, height, share);
-  const nearest = floorScale(front);
-  // Across the floor (floor px): as wide as the screen lets the front be, a little in from its edges.
-  const span = (width * 0.9) / nearest;
+  const front = bottom - UNDER_PX;
+  // How big the floor draws a thing standing at screen y `y`, against its front.
+  const nearest = floorScale(Math.max(0, floorDepth(front, height, share)));
+  const scaleAt = (y: number) => floorScale(Math.max(0, floorDepth(Math.max(horizon + 1, y), height, share))) / nearest;
+  const full = FACE_PX * Math.min(1, Math.max(FACE_LEAST_SHARE, width / FACE_FULL_WIDTH_PX));
   const count = calc.sides.length;
-  const two = count <= 2;
-  const face = Math.min(span * 0.1, two ? Infinity : (span / count) * 0.42, MOST_FACE_PX / nearest);
-  // How many a side has, at most: how far apart they stand, back and across.
-  const most = Math.max(1, ...calc.sides.map((s) => s.pieces.length));
-  const stepBack = Math.min(face * 1.6, (front - back) / Math.max(1, most - 1));
-  const middleGap = face * 0.95;
-  const stepAcross = Math.min(face * 1.5, (span / 2 - middleGap - face / 2) / Math.max(1, most - 1));
-  // Where each side stands: two, out from the middle each way (toward -1 or 1); more, each group's middle across the floor.
-  const sides = calc.sides.map((side, i) => ({
-    key: String(i),
-    title: side.title,
-    pieces: side.pieces,
-    toward: two ? (i === 0 ? -1 : 1) : 0,
-    middle: two ? 0 : (i - (count - 1) / 2) * (span / count),
-  }));
-  const placed = sides.flatMap((side) =>
-    [...side.pieces]
-      .sort((a, b) => (b.value ?? -1) - (a.value ?? -1))
-      .map((piece, k) => {
-        const d = front - k * stepBack;
-        // (More than two: each group's middle held where it is on screen as it goes back, not drawn in toward the
-        // vanishing point, so a group's pieces stand to either side of its front one.)
-        const across = two ? side.toward * (middleGap + k * stepAcross) : side.middle * (nearest / floorScale(d)) + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * face * 1.6;
-        const [x, y] = floorPoint(across, d, width, height, share);
-        return { piece, x, y, d, s: floorScale(d) / nearest };
-      })
-  );
-  // Each side's name, just in front of its nearest piece.
-  const titles = sides.map((side) => {
-    const [x, y] = floorPoint(two ? side.toward * middleGap : side.middle, front, width, height, share);
-    return { ...side, x, y };
-  });
+  const byValue = (pieces: CalcPiece[]) => [...pieces].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+
+  const placed: Placed[] = [];
+  const titles: { key: string; title: string; x: number; y: number; align: "left" | "right" }[] = [];
+  if (count <= 2) {
+    calc.sides.forEach((side, i) => {
+      const toward = i === 0 ? 1 : -1;
+      const pieces = byValue(side.pieces);
+      // Up the floor: each next one a step up from the one in front — squeezed together where they'd go past the horizon.
+      const rises: number[] = [];
+      let w = full;
+      for (let k = 1; k < pieces.length; k++) {
+        rises.push(w * FACE_TALL * STEP_UP);
+        w = full * scaleAt(front - rises.reduce((a, b) => a + b, 0));
+      }
+      const totalRise = rises.reduce((a, b) => a + b, 0);
+      const upRoom = Math.max(0, front - horizon - full * 0.2);
+      const squeezeUp = totalRise > upRoom ? upRoom / totalRise : 1;
+      const ys = [front];
+      rises.forEach((r) => ys.push(ys[ys.length - 1] - r * squeezeUp));
+      const widths = ys.map((y) => full * scaleAt(y));
+      // In toward the middle: each next one a step in — squeezed together where they'd go past it.
+      const outer = i === 0 ? EDGE_PX + widths[0] / 2 : width - EDGE_PX - widths[0] / 2;
+      const steps = widths.slice(1).map((wk) => wk * STEP_IN);
+      const inRoom = Math.max(0, Math.abs(width / 2 - outer) - (widths[widths.length - 1] ?? 0) * 0.35);
+      const totalIn = steps.reduce((a, b) => a + b, 0);
+      const squeezeIn = totalIn > inRoom ? inRoom / totalIn : 1;
+      let x = outer;
+      pieces.forEach((piece, k) => {
+        if (k > 0) x += toward * steps[k - 1] * squeezeIn;
+        placed.push({ piece, x, y: ys[k], width: widths[k] });
+      });
+      if (pieces.length) titles.push({ key: String(i), title: side.title, x: i === 0 ? EDGE_PX : width - EDGE_PX, y: bottom - 2, align: i === 0 ? "left" : "right" });
+    });
+  } else {
+    // A row for each side, the first at the back: evenly up the floor from its front, as far back as leaves the back
+    // row's photos standing on it.
+    const back = horizon + (front - horizon) * 0.3;
+    calc.sides.forEach((side, i) => {
+      const y = count > 1 ? back + ((front - back) * i) / (count - 1) : front;
+      const gap = (front - back) / Math.max(1, count - 1);
+      // Each row's photos no taller than leaves the row behind's faces showing.
+      const w = Math.min(full * scaleAt(y), (gap * 1.35) / FACE_TALL);
+      const pieces = byValue(side.pieces);
+      const left = EDGE_PX + 92;
+      const step = pieces.length > 1 ? Math.min(w * ROW_STEP, (width - EDGE_PX - w / 2 - left - w / 2) / (pieces.length - 1)) : 0;
+      pieces.forEach((piece, k) => placed.push({ piece, x: left + w / 2 + k * step, y, width: w }));
+      if (pieces.length) titles.push({ key: String(i), title: side.title, x: EDGE_PX, y: y - 6, align: "left" });
+    });
+  }
 
   return (
     // Over the horizon's line (see FloorGrid), as all that stands up out of the floor is.
     <div className="pointer-events-none fixed inset-0 z-[6]" aria-hidden>
-      {titles.map((t) =>
-        t.pieces.length > 0 ? (
-          <span
-            key={t.key}
-            className="absolute top-0 whitespace-nowrap text-[0.6875rem] font-extrabold uppercase tracking-wide text-ink-secondary"
-            // Two: each ending (or starting) under its nearest piece's outer edge, so the two never run into each other.
-            // More: each under its group's middle.
-            style={{
-              left: t.x + (t.toward < 0 ? face * nearest * 0.5 : t.toward > 0 ? -face * nearest * 0.5 : 0),
-              top: t.y + 8,
-              transform: t.toward < 0 ? "translateX(-100%)" : t.toward > 0 ? "none" : "translateX(-50%)",
-            }}
-          >
-            {t.title}
-          </span>
-        ) : null
-      )}
       {placed
-        // The furthest drawn first: nearer ones stand in front of them.
-        .sort((a, b) => a.d - b.d)
-        .map(({ piece, x, y, s }) => {
-          const size = face * nearest * s;
-          const pick = piece.position === "PICK";
-          const ring = pick ? "var(--ink-muted)" : (POSITION_COLOR_VAR[piece.position] ?? "var(--ink-muted)");
-          return (
-            <div
-              key={piece.id}
-              className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none"
-              style={{ transform: `translate(${x}px, ${y}px)` }}
-            >
-              {/* Standing on the floor: its foot at the point, everything above it. */}
-              <div className="absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center">
-                <Rising>
-                  <div className="flex flex-col items-center gap-0.5">
-                    <span className="block overflow-hidden rounded-full border-2 bg-page" style={{ width: size, height: size, borderColor: ring }}>
-                      {pick ? (
-                        <PickFigure className="block h-full w-full" />
-                      ) : (
-                        <PlayerHeadshot playerId={piece.id} size={Math.round(size)} />
-                      )}
-                    </span>
-                    <span
-                      className="flex flex-col items-center whitespace-nowrap bg-[var(--map-tag)] px-1 font-bold leading-[1.35] text-[var(--map-tag-ink)]"
-                      style={{ fontSize: `${Math.max(0.5, 0.625 * Math.max(0.8, s))}rem` }}
-                    >
-                      <span>
-                        {pick ? piece.label : piece.label.split(" ").slice(1).join(" ") || piece.label}
-                        {piece.value != null ? <span className="ml-1 tabular-nums opacity-70">{shownGrade(valueGrade(piece.value))}</span> : null}
-                      </span>
-                      {piece.to ? <span className="max-w-[9rem] truncate font-semibold uppercase opacity-70">→ {piece.to}</span> : null}
-                    </span>
-                  </div>
-                </Rising>
-                {/* A soft shadow at its foot. */}
-                <span className="absolute -bottom-1 left-1/2 h-2 -translate-x-1/2 rounded-[50%] bg-ink-primary/10 blur-[2px]" style={{ width: size * 1.1 }} />
-              </div>
-            </div>
-          );
-        })}
+        // The furthest up the floor drawn first: nearer ones stand in front of them.
+        .sort((a, b) => a.y - b.y)
+        .map(({ piece, x, y, width: w }) => (
+          <div key={piece.id} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${x}px, ${y}px)` }}>
+            <CalcFace piece={piece} width={w} />
+          </div>
+        ))}
+      {/* Their names over them all. */}
+      {placed.map(({ piece, x, y, width: w }) => (
+        <div key={`tag-${piece.id}`} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${x}px, ${y}px)` }}>
+          <CalcTag piece={piece} width={w} />
+        </div>
+      ))}
+      {titles.map((t) => (
+        <span
+          key={t.key}
+          className="absolute top-0 max-w-[45%] truncate whitespace-nowrap text-[0.6875rem] font-extrabold uppercase tracking-wide text-ink-secondary [filter:drop-shadow(0_0_2px_var(--page))]"
+          style={{ left: t.x, top: t.y, transform: `translateY(-100%) ${t.align === "right" ? "translateX(-100%)" : ""}` }}
+        >
+          {t.title}
+        </span>
+      ))}
     </div>
   );
 }

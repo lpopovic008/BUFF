@@ -63,7 +63,7 @@ const MOVED_DOT_PX = 15;
 const DOT_LEAST_PX = 6;
 /** A dot's size, `px` nearest you, drawn at scale `s`. */
 const dotSize = (px: number, s: number) => Math.max(DOT_LEAST_PX * (px / DOT_PX), px * s);
-const FACE_PX = 210;
+export const FACE_PX = 210;
 /** How far out from its dot a moved piece's photo stands, toward its diagram's edge (px, nearest you), past half its
  * width — a pick's the same as a player's, the photos in one line. */
 const FACE_OUT_PX = 10;
@@ -94,9 +94,9 @@ const FACE_SEEN_HEIGHT = 0.75;
 const FACE_HEAD_SHARE = 0.4;
 
 /** A photo's reflection in the floor: strongest at its foot, gone a little way down. */
-const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
+export const REFLECTION_FADE = "linear-gradient(to top, rgba(0, 0, 0, 0.35), transparent 75%)";
 /** A photo's edges faded away, so the player stands free of its picture's own background (as on his card, see PlayerDossier). */
-const PHOTO_FADE = "radial-gradient(ellipse 72% 78% at 50% 46%, #000 62%, transparent 100%)";
+export const PHOTO_FADE = "radial-gradient(ellipse 72% 78% at 50% 46%, #000 62%, transparent 100%)";
 /** How wide a screen has to be for the trades either side of the one shown to be drawn beside it (px): a laptop's. */
 const SIDES_FROM_PX = 1024;
 /** Where the trade's drawn across a wide floor: in the middle, so much of the screen's width. */

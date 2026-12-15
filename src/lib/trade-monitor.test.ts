@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { afterMoves, afterTrade, evenUps, futurePicks, MonitorPlayer, MonitorTeam, playoffPicture, positionalNeeds, sellCandidates, startersByPosition, tradePartners, tradeTargets, weighTrade, weighTrades } from "./trade-monitor";
+import { afterMoves, afterTrade, evenUps, futurePicks, MonitorPlayer, pickTiers, MonitorTeam, playoffPicture, positionalNeeds, sellCandidates, startersByPosition, tradePartners, tradeTargets, weighTrade, weighTrades } from "./trade-monitor";
 
 const team = (rosterId: number, wins: number, losses: number, players: string[] = []): MonitorTeam => ({
   rosterId,
@@ -109,6 +109,22 @@ test("futurePicks gives each team its own picks, save those traded away", () => 
   assert.equal(held(1).length, 5);
   assert.equal(held(2).length, 3);
   assert.equal(picks.find((p) => p.id === "pick:2028-1-1")!.value, 4900);
+});
+
+test("pickTiers takes the worst third's picks to land early, the best third's late, the rest in the middle", () => {
+  const tiers = pickTiers(Array.from({ length: 10 }, (_, i) => ({ rosterId: i + 1, rank: i + 1 })));
+  assert.deepEqual([1, 2, 3].map((r) => tiers.get(r)), ["Late", "Late", "Late"]);
+  assert.deepEqual([4, 5, 6, 7].map((r) => tiers.get(r)), ["Mid", "Mid", "Mid", "Mid"]);
+  assert.deepEqual([8, 9, 10].map((r) => tiers.get(r)), ["Early", "Early", "Early"]);
+});
+
+test("futurePicks values each team's picks where its first team's are taken to land", () => {
+  const value = { Early: 7000, Mid: 5000, Late: 4000 } as const;
+  const picks = futurePicks([1, 2], [2027], 1, [{ season: "2027", round: 1, roster_id: 2, owner_id: 1 }], (_s, _r, tier) => value[tier ?? "Mid"], (id) => (id === 2 ? "Early" : "Late"));
+  // Team 2's pick, held by team 1, is still an early one.
+  const traded = picks.find((p) => p.id === "pick:2027-1-2")!;
+  assert.deepEqual([traded.rosterId, traded.tier, traded.value], [1, "Early", 7000]);
+  assert.equal(picks.find((p) => p.id === "pick:2027-1-1")!.value, 4000);
 });
 
 test("weighTrade adds KTC's value for the fewer, better pieces and calls it fair when close", () => {

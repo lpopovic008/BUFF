@@ -235,6 +235,7 @@ export function Select<T extends string | number>({
   align = "start",
   placeholder,
   optionSound,
+  autoOpen = false,
   "aria-label": ariaLabel,
 }: {
   value: T | null;
@@ -246,9 +247,12 @@ export function Select<T extends string | number>({
   placeholder?: string;
   /** Its options' own sound (see FloatingOption): "toggleOn" where picking one adds something. */
   optionSound?: Cue;
+  /** Its options dropped down as soon as it's drawn (it's read then, not after) — for a choice to be made straight away. */
+  autoOpen?: boolean;
   "aria-label"?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  // (Dropped down from the start, where it's to be: its list placed under it once it's drawn.)
+  const [open, setOpen] = useState(autoOpen);
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const picked = options.find((o) => o.value === value);
   return (

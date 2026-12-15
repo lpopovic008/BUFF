@@ -11,9 +11,9 @@ import { TradeMonitor } from "@/hooks/useTradeMonitor";
 import { ordinal } from "@/lib/format";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
-import { afterMoves, evenUps, MONITOR_POSITIONS, MonitorPlayer, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
+import { afterMoves, evenUps, MONITOR_POSITIONS, MonitorPlayer, PICK_TIERS, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
 
-/** A piece a team could trade: a player, or a future draft pick — and whose it is. */
+/** A piece a team could trade: a player, or a future draft pick — and whose it is (none: a pick not yet anyone's). */
 interface Piece {
   id: string;
   label: string;
@@ -23,6 +23,11 @@ interface Piece {
   owner: number;
   player?: MonitorPlayer;
 }
+
+/** The owner a pick that's no one's in particular has: one landing early, in the middle or late, with no team picked. */
+const ANY_TEAM = -1;
+/** A pick that's no one's in particular is added as many times as it's wanted: each one its id, then `#` and a count. */
+const baseId = (id: string) => id.split("#")[0];
 
 const grade = (value: number) => shownGrade(valueGrade(value));
 
@@ -192,11 +197,54 @@ function TeamCircle({
   );
 }
 
-/** Where a side's piece goes, among the trade's other sides (by their keys), shown with three sides or more. */
+/** Where a side's piece goes, among the trade's other sides (by their keys) — none yet — shown with three sides or more. */
 interface Destination {
-  to: number;
-  options: { key: number; name: string }[];
+  to: number | null;
+  /** Each other side: its name, its team's logo, and the letter in its circle without one (its team's initial, or with
+   * no team, the side's own letter). */
+  options: { key: number; name: string; logo: string | null; initial: string; className?: string }[];
   onMove: (to: number) => void;
+  /** Its list dropped down at once (the piece just added). */
+  openNow: boolean;
+}
+
+/**
+ * Where a piece goes, picked in a small circle at the right of its row, as a side's team is (see TeamCircle): empty
+ * with an arrow in it until it's picked, then that side's team's logo (its initial, with none). A tap on it picks.
+ */
+function DestinationCircle({ dest, label }: { dest: Destination; label: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const shown = dest.options.find((o) => o.key === dest.to) ?? null;
+  const logo = shown?.logo && failed !== shown.logo ? shown.logo : null;
+  return (
+    <span className="relative shrink-0" title={shown ? `To ${shown.name}` : "Where it goes"}>
+      <span
+        className={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-[1.5px] ${shown ? "border-ink-primary" : "border-ink-muted text-ink-muted"}`}
+        aria-hidden
+      >
+        {shown ? (
+          logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper avatar on a static export
+            <img src={logo} alt="" className="h-full w-full object-cover" onError={() => setFailed(logo)} />
+          ) : (
+            <span className="text-xs font-extrabold uppercase text-ink-primary">{shown.initial}</span>
+          )
+        ) : (
+          <span className="text-sm leading-none">→</span>
+        )}
+      </span>
+      <Select<number>
+        aria-label={label}
+        value={dest.to}
+        options={dest.options.map((o) => ({ value: o.key, label: `To ${o.name}`, className: o.className }))}
+        onChange={dest.onMove}
+        align="end"
+        chevron={false}
+        autoOpen={dest.openNow}
+        className="absolute inset-0 cursor-pointer rounded-full opacity-0"
+      />
+    </span>
+  );
 }
 
 /** One side of the trade: what it gives, a way out for each piece, KTC's added value it's due, and a search to add more. */
@@ -223,7 +271,7 @@ function Side({
   ownerName: (rosterId: number) => string;
   /** Whose each piece is, under it — with no team picked for the side. */
   showOwner: boolean;
-  /** Where each piece goes, picked under it — in a trade among three or more. */
+  /** Where each piece goes, picked at the right of its row — in a trade among three or more. */
   destination: ((p: Piece) => Destination) | null;
   onAdd: (id: string) => void;
   onRemove: (id: string) => void;
@@ -254,26 +302,15 @@ function Side({
                 ) : (
                   <span className="min-w-0 truncate text-xs font-bold text-ink-primary">{p.label}</span>
                 )}
-                {showOwner ? <span className="truncate text-[0.625rem] uppercase text-ink-muted">{ownerName(p.owner)}</span> : null}
-                {dest ? (
-                  <label className="flex min-w-0 items-baseline gap-1 text-[0.625rem] uppercase text-ink-muted">
-                    <span aria-hidden>→</span>
-                    <Select
-                      value={dest.to}
-                      options={dest.options.map((o) => ({ value: o.key, label: o.name }))}
-                      onChange={dest.onMove}
-                      aria-label={`Where ${p.label} goes`}
-                      chevron={false}
-                      className="min-w-0 truncate bg-transparent font-bold uppercase text-ink-secondary outline-none hover:text-ink-primary"
-                    />
-                  </label>
-                ) : null}
+                {showOwner && p.owner !== ANY_TEAM ? <span className="truncate text-[0.625rem] uppercase text-ink-muted">{ownerName(p.owner)}</span> : null}
               </span>
               {p.player ? <span className={`shrink-0 text-[0.625rem] font-semibold uppercase ${POSITION_TEXT_COLOR[p.position] ?? "text-ink-muted"}`}>{p.position}</span> : null}
               <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-ink-primary">{p.value != null ? grade(p.value) : "–"}</span>
               <button type="button" onClick={() => onRemove(p.id)} aria-label={`Take ${p.label} out`} className="flex h-5 w-4 shrink-0 items-center justify-center text-sm text-ink-muted hover:text-ink-primary">
                 ×
               </button>
+              {/* Where it goes, at the row's right. */}
+              {dest ? <DestinationCircle dest={dest} label={`Where ${p.label} goes`} /> : null}
             </li>
           );
         })}
@@ -286,6 +323,7 @@ function Side({
             <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary">Value adjustment</span>
             <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-status-good">{grade(added)}</span>
             <span className="w-4 shrink-0" aria-hidden />
+            {destination ? <span className="w-7 shrink-0" aria-hidden /> : null}
           </li>
         ) : null}
       </ul>
@@ -293,11 +331,12 @@ function Side({
   );
 }
 
-/** A side of the trade: its team (none picked, anyone's), and what it gives — each piece and where it goes (a side's key). */
+/** A side of the trade: its team (none picked, anyone's), and what it gives — each piece and where it goes (a side's
+ * key; none yet, among three or more, till it's picked). */
 interface SideState {
   key: number;
   team: number | null;
-  gives: { id: string; to: number }[];
+  gives: { id: string; to: number | null }[];
 }
 
 /** The most sides a trade can have. */
@@ -341,8 +380,10 @@ export function TradeCalculator({
   };
   const owners = ownersOf(sides);
   const many = sides.length > 2;
-  // Where a piece goes: where it was sent, if that side's still in it; else the next side round.
-  const toOf = (list: SideState[], i: number, to: number) => (list.some((s, j) => j !== i && s.key === to) ? to : list[(i + 1) % list.length].key);
+  // Where a piece goes: where it was sent, if that side's still in it; else, between two, the other side — among more,
+  // nowhere yet, till it's picked.
+  const toOf = (list: SideState[], i: number, to: number | null) =>
+    to !== null && list.some((s, j) => j !== i && s.key === to) ? to : list.length === 2 ? list[(i + 1) % 2].key : null;
 
   // Every team's pieces, most valuable first: its players and its picks.
   const all = useMemo(() => {
@@ -353,11 +394,12 @@ export function TradeCalculator({
         if (p) out.push({ id, label: p.name, position: p.position, value: p.value, owner: team.rosterId, player: p });
       }
     }
+    // Each team's own picks, where in the round its first team's are taken to land (see pickTiers).
     for (const p of monitor.picks) {
       const name = monitor.teams.find((t) => t.rosterId === p.originalRosterId)?.name;
       out.push({
         id: p.id,
-        label: `${p.season} ${ordinal(p.round)}${p.originalRosterId !== p.rosterId ? ` (${name ?? `Team ${p.originalRosterId}`})` : ""}`,
+        label: `${p.season} ${p.tier ? `${p.tier} ` : ""}${ordinal(p.round)}${p.originalRosterId !== p.rosterId ? ` (${name ?? `Team ${p.originalRosterId}`})` : ""}`,
         position: "PICK",
         value: p.value,
         owner: p.rosterId,
@@ -365,16 +407,46 @@ export function TradeCalculator({
     }
     return out.sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
   }, [monitor]);
-  const byId = useMemo(() => new Map(all.map((p) => [p.id, p])), [all]);
-  const piecesOf = (side: SideState) => side.gives.flatMap((g) => (byId.has(g.id) ? [byId.get(g.id)!] : []));
-  // What a side can still add: its team's, where it's known; else anyone's not another side's team — and nothing
-  // already in the trade.
+  // Picks no one's in particular, for a side with no team picked: each draft's rounds, early, in the middle and late.
+  const anyPicks = useMemo(
+    (): Piece[] =>
+      monitor.pickSeasons
+        .flatMap((season) =>
+          Array.from({ length: monitor.pickRounds }, (_, r) => r + 1).flatMap((round) =>
+            PICK_TIERS.map((tier) => ({
+              id: `tier:${season}-${round}-${tier}`,
+              label: `${season} ${tier} ${ordinal(round)}`,
+              position: "PICK",
+              value: monitor.pickValue(season, round, tier),
+              owner: ANY_TEAM,
+            }))
+          )
+        )
+        .sort((a, b) => (b.value ?? -1) - (a.value ?? -1)),
+    [monitor]
+  );
+  const byId = useMemo(() => new Map([...all, ...anyPicks].map((p) => [p.id, p])), [all, anyPicks]);
+  const pieceOf = (id: string) => byId.get(baseId(id));
+  // Each side's pieces, the most valuable first.
+  const piecesOf = (side: SideState) =>
+    side.gives
+      .flatMap((g) => {
+        const p = pieceOf(g.id);
+        return p ? [{ ...p, id: g.id }] : [];
+      })
+      .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  // What a side can still add: its team's, where it's known; else anyone's not another side's team, and picks no one's
+  // in particular (as many of each as it likes) — and nothing already in the trade.
   const chosen = new Set(sides.flatMap((s) => s.gives.map((g) => g.id)));
   const poolFor = (i: number) => {
     const owner = owners[i];
+    if (owner !== null) return all.filter((p) => !chosen.has(p.id) && p.owner === owner);
     const taken = owners.filter((o, j) => j !== i && o !== null);
-    return all.filter((p) => !chosen.has(p.id) && (owner !== null ? p.owner === owner : !taken.includes(p.owner)));
+    return [...all.filter((p) => !chosen.has(p.id) && p.player && !taken.includes(p.owner)), ...anyPicks].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
   };
+  // A pick no one's in particular, added again: a copy of its own.
+  const added = useRef(0);
+  const instanceOf = (id: string) => (byId.get(id)?.owner === ANY_TEAM ? `${id}#${++added.current}` : id);
 
   const update = (change: (list: SideState[]) => SideState[]) =>
     setSides((list) => {
@@ -383,13 +455,22 @@ export function TradeCalculator({
       const known = ownersOf(next);
       return next.map((s, i) => ({
         ...s,
-        gives: s.gives.filter((g) => known[i] === null || byId.get(g.id)?.owner === known[i]).map((g) => ({ ...g, to: toOf(next, i, g.to) })),
+        gives: s.gives.filter((g) => known[i] === null || pieceOf(g.id)?.owner === known[i]).map((g) => ({ ...g, to: toOf(next, i, g.to) })),
       }));
     });
   const pickTeam = (i: number, rosterId: number | null) => update((list) => list.map((s, j) => (j === i ? { ...s, team: rosterId } : s)));
-  const addPiece = (i: number, id: string) => update((list) => list.map((s, j) => (j === i ? { ...s, gives: [...s.gives, { id, to: list[(i + 1) % list.length].key }] } : s)));
+  // Among three or more, where a piece just added goes is asked at once (see DestinationCircle).
+  const [askWhere, setAskWhere] = useState<string | null>(null);
+  const addPiece = (i: number, id: string) => {
+    const instance = instanceOf(id);
+    if (sides.length > 2) setAskWhere(instance);
+    update((list) => list.map((s, j) => (j === i ? { ...s, gives: [...s.gives, { id: instance, to: list.length === 2 ? list[(i + 1) % 2].key : null }] } : s)));
+  };
   const removePiece = (i: number, id: string) => update((list) => list.map((s, j) => (j === i ? { ...s, gives: s.gives.filter((g) => g.id !== id) } : s)));
-  const movePiece = (i: number, id: string, to: number) => update((list) => list.map((s, j) => (j === i ? { ...s, gives: s.gives.map((g) => (g.id === id ? { ...g, to } : g)) } : s)));
+  const movePiece = (i: number, id: string, to: number) => {
+    setAskWhere(null);
+    update((list) => list.map((s, j) => (j === i ? { ...s, gives: s.gives.map((g) => (g.id === id ? { ...g, to } : g)) } : s)));
+  };
   const addSide = () => update((list) => [...list, { key: nextKey.current++, team: null, gives: [] }]);
   const removeSide = (i: number) => update((list) => list.filter((_, j) => j !== i));
   const clear = () => {
@@ -404,7 +485,8 @@ export function TradeCalculator({
   const sideName = (i: number) => (owners[i] === null ? `Side ${"ABCD"[i]}` : teamName(owners[i]!));
   const yours = (i: number) => !!mine && owners[i] === mine.rosterId;
   const names = sides.map((_, i) => sideName(i));
-  const nameOfKey = (key: number) => names[sides.findIndex((s) => s.key === key)];
+  const nameOfKey = (key: number | null) => (key === null ? null : names[sides.findIndex((s) => s.key === key)]);
+  const logoOf = (i: number) => (owners[i] === null ? null : (monitor.teams.find((t) => t.rosterId === owners[i])?.logo ?? null));
   const gives = (name: string) => `${name} gives`;
   const any = chosen.size > 0;
   const fresh = !any && sides.length === 2 && sides.every((s) => s.team === null);
@@ -419,7 +501,10 @@ export function TradeCalculator({
         ? {
             sides: sides.map((s, i) => ({
               title: gives(names[i]),
-              pieces: piecesOf(s).map((p, k) => ({ id: p.id, label: p.label, position: p.position, value: p.value, to: many ? nameOfKey(s.gives[k].to) : undefined })),
+              pieces: piecesOf(s).map((p) => {
+                const to = s.gives.find((g) => g.id === p.id)?.to ?? null;
+                return { id: p.id, playerId: p.player ? baseId(p.id) : undefined, label: p.label, position: p.position, value: p.value, to: many ? (nameOfKey(to) ?? "?") : undefined };
+              }),
             })),
           }
         : null
@@ -429,12 +514,12 @@ export function TradeCalculator({
   }, [toFloor, floorKey]);
   useEffect(() => (toFloor ? () => toFloor(null) : undefined), [toFloor]);
 
-  const value = (id: string) => byId.get(id)?.value ?? 0;
+  const value = (id: string) => pieceOf(id)?.value ?? 0;
   const indexOfKey = (key: number) => sides.findIndex((s) => s.key === key);
   // Every side weighed, one pair of sides at a time (see weighTrades).
   const tallies = weighTrades(
     sides.length,
-    sides.flatMap((s, i) => s.gives.map((g) => ({ value: value(g.id), from: i, to: indexOfKey(g.to) })))
+    sides.flatMap((s, i) => s.gives.flatMap((g) => (g.to === null ? [] : [{ value: value(g.id), from: i, to: indexOfKey(g.to) }])))
   );
   // Between two, as before: the first side's view of it.
   const [left, right] = [sides[0].gives.map((g) => g.id), sides[1].gives.map((g) => g.id)];
@@ -444,7 +529,7 @@ export function TradeCalculator({
   const ownersKey = owners.join(",");
   const ranks = useMemo(() => {
     if (!known || !any) return null;
-    const moves = sides.flatMap((s, i) => s.gives.map((g) => ({ id: g.id, from: owners[i]!, to: owners[indexOfKey(g.to)]! })));
+    const moves = sides.flatMap((s, i) => s.gives.flatMap((g) => (g.to === null ? [] : [{ id: g.id, from: owners[i]!, to: owners[indexOfKey(g.to)]! }])));
     const before = positionalNeeds(monitor.teams, monitor.players, monitor.starters);
     const after = positionalNeeds(afterMoves(monitor.teams, moves), monitor.players, monitor.starters);
     const at = (needs: typeof before, rosterId: number) => needs.find((n) => n.rosterId === rosterId)!.positions;
@@ -504,9 +589,12 @@ export function TradeCalculator({
             destination={
               many
                 ? (p) => ({
-                    to: side.gives.find((g) => g.id === p.id)!.to,
-                    options: sides.flatMap((s, j) => (j === i ? [] : [{ key: s.key, name: names[j] }])),
+                    to: side.gives.find((g) => g.id === p.id)?.to ?? null,
+                    options: sides.flatMap((s, j) =>
+                      j === i ? [] : [{ key: s.key, name: names[j], logo: logoOf(j), initial: owners[j] === null ? "ABCD"[j] : names[j].charAt(0), className: yours(j) ? mineInk : undefined }]
+                    ),
                     onMove: (to) => movePiece(i, p.id, to),
+                    openNow: askWhere === p.id,
                   })
                 : null
             }
@@ -547,7 +635,7 @@ export function TradeCalculator({
               <span className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">{`Add from ${ahead ? leftName : rightName} to even it out`}</span>
               <ul className="flex flex-wrap gap-x-3 gap-y-0.5">
                 {balancers.map((b) => {
-                  const p = byId.get(b.id)!;
+                  const p = pieceOf(b.id)!;
                   return (
                     <li key={b.id}>
                       <button type="button" onClick={() => addPiece(ahead ? 0 : 1, b.id)} className="flex items-baseline gap-1 text-xs hover:underline">
