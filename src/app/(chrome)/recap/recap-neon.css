@@ -1135,3 +1135,131 @@
 .recap-neon .rn-detail-ai-error {
   outline: 1px solid var(--status-critical, #ef4444);
 }
+
+/* Playoffs: the bracket, each round a column, its games down it (the next round's centred between those that feed
+   them), scrolled across where the rounds don't fit side by side. */
+.recap-neon .rn-bracket {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.recap-neon .rn-bracket-rounds {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.recap-neon .rn-bracket-rounds::-webkit-scrollbar {
+  display: none;
+}
+.recap-neon .rn-bracket-round {
+  display: flex;
+  flex: 1 0 100px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 100px;
+}
+.recap-neon .rn-bracket-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid var(--rn-hairline);
+  padding-bottom: 4px;
+}
+.recap-neon .rn-bracket-round-name {
+  color: var(--neon-blue);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.recap-neon .rn-bracket-week {
+  color: var(--rn-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.recap-neon .rn-bracket-games {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 10px;
+}
+.recap-neon .rn-bracket-game {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--rn-hairline);
+  border-radius: 10px;
+  background: var(--rn-card);
+  padding: 6px 8px;
+}
+.recap-neon .rn-bracket-byes {
+  border-style: dashed;
+}
+.recap-neon .rn-bracket-note {
+  color: var(--rn-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.recap-neon .rn-bracket-team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--rn-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.recap-neon .rn-bracket-won {
+  color: var(--rn-primary);
+}
+.recap-neon .rn-bracket-won .rn-bracket-points {
+  color: var(--rn-win);
+}
+.recap-neon .rn-bracket-lost {
+  opacity: 0.5;
+}
+.recap-neon .rn-bracket-tbd {
+  color: var(--rn-muted);
+  font-style: italic;
+}
+.recap-neon .rn-bracket-seed {
+  width: 14px;
+  flex-shrink: 0;
+  color: var(--rn-muted);
+  font-size: 11px;
+  text-align: right;
+}
+.recap-neon .rn-bracket-logo {
+  display: flex;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--rn-hairline);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+.recap-neon .rn-bracket-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.recap-neon .rn-bracket-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recap-neon .rn-bracket-points {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}

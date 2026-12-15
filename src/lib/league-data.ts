@@ -14,6 +14,7 @@ import {
   getWinnersBracket,
 } from "./sleeper";
 import { combinePoints, displayManagerName } from "./format";
+import { PlayoffBracket, playoffBracket } from "./playoff-bracket";
 import { resolvePlayerNames, resolvePlayers } from "./players";
 
 export interface StandingsRow {
@@ -565,6 +566,8 @@ export interface WeekRecapData {
   leagueAverage: number;
   transactions: SleeperTransaction[];
   transactionSummaries: string[];
+  /** The playoff bracket as it stood this week (see playoffBracket) — none in a league without playoffs. */
+  playoffs: PlayoffBracket | null;
 }
 
 export async function computeWeekRecap(leagueId: string, week: number): Promise<WeekRecapData | null> {
@@ -646,6 +649,24 @@ export async function computeWeekRecap(leagueId: string, week: number): Promise<
   const completedTxns = transactions.filter((t) => t.status === "complete");
   const transactionSummaries = await buildTransactionSummaries(completedTxns, rosters, users);
 
+  // The playoffs as they stood this week: seeded by the standings as the regular season ended (or, before it has, as
+  // they are now), and once they've begun, the league's own bracket.
+  const startWeek = Number(league.settings.playoff_week_start) || 0;
+  let playoffs: PlayoffBracket | null = null;
+  if (startWeek > 0) {
+    const seeded = buildStandingsThroughWeek(rosters, users, matchupsByWeek, Math.min(week, startWeek - 1));
+    const winners = week >= startWeek ? await getWinnersBracket(leagueId).catch(() => []) : [];
+    playoffs = playoffBracket({
+      week,
+      startWeek,
+      playoffTeams: Number(league.settings.playoff_teams) || 6,
+      roundType: Number(league.settings.playoff_round_type) || 0,
+      seeds: seeded.map((r) => ({ rosterId: r.rosterId, teamName: r.teamName })),
+      bracket: winners,
+      pointsOf: (rosterId, w) => matchupsByWeek.get(w)?.find((m) => m.roster_id === rosterId)?.points ?? null,
+    });
+  }
+
   return {
     league,
     week,
@@ -657,6 +678,7 @@ export async function computeWeekRecap(leagueId: string, week: number): Promise<
     closestGame,
     biggestBlowout,
     topPlayer,
+    playoffs,
     leagueAverage,
     transactions: completedTxns,
     transactionSummaries,

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayoffBracketView } from "./PlayoffBracketView";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import "./recap-neon.css";
 import {
@@ -1011,6 +1012,26 @@ export function RecapSectionsEditor({
     const n = matchupNumber(key);
     if (n !== null && n > 2) return isUpcomingSection(key) ? previewCard(n) : resultCard(n);
     if (!isExtraSection(key)) return cards[key];
+    // The playoffs: the bracket drawn, its text (what's copied, and drawn in the image) kept to it.
+    if (key === "playoffs") {
+      return (
+        <SectionBox
+          section={key}
+          onRemove={onRemoveSection ? () => onRemoveSection(key) : undefined}
+          included={included(key)}
+          onToggleIncluded={() => toggleIncluded(key)}
+          header={head(key)}
+        >
+          <PlayoffBracketView
+            bracket={recapData?.playoffs ?? null}
+            ready={!!recapData}
+            teams={teams}
+            text={model.extra?.playoffs ?? ""}
+            onText={(v) => onChange({ ...model, extra: { ...model.extra, playoffs: v } })}
+          />
+        </SectionBox>
+      );
+    }
     return (
       <SectionBox
         section={key}
