@@ -198,8 +198,16 @@ export function playoffBracket({
       return Array.from({ length: lengths[r - 1] }, (_, i) => first + i);
     };
     const over = (r: number) => Math.max(...weeksOf(r)) <= week;
-    const byId = new Map(bracket.map((m) => [m.m, m]));
     const sourced = bracket.some((m) => m.t1_from != null || m.t2_from != null);
+    // A toilet bowl: a losers bracket whose losers move on. Sleeper keeps it as any bracket, the team that moves on
+    // its game's "w" and the games after it coming from its "w" — so it's read with each game's winner and loser (and
+    // where each spot comes from) the other way about, its losers the ones that move on, as they are.
+    if (kind === "losers" && toiletBowl(bracket, sourced, finalSeed, (m) => (!projected && over(m.r) ? weeksOf(m.r) : []), pointsOf)) {
+      const flip = (from: { w?: number; l?: number } | null | undefined) =>
+        from == null ? from : { ...(from.l != null ? { w: from.l } : {}), ...(from.w != null ? { l: from.w } : {}) };
+      bracket = bracket.map((m) => ({ ...m, w: m.l, l: m.w, t1_from: flip(m.t1_from), t2_from: flip(m.t2_from) }));
+    }
+    const byId = new Map(bracket.map((m) => [m.m, m]));
     const lostBefore = (team: number | null, r: number) => (team == null ? 0 : bracket.filter((g) => g.r < r && g.l === team).length);
     // How many games a game's teams lost to get there: by where its spots come from, else (another site's bracket) by
     // what its teams lost earlier in it.
@@ -273,8 +281,9 @@ export function playoffBracket({
     // The team at a seed in the standings that week (before the playoffs, who'd be in a seeded spot).
     const atSeed = (seed: number) => (seed >= 1 && seed <= seedsThen.length ? teamThen(seedsThen[seed - 1].rosterId) : null);
     // A game told apart by its teams' seeds while they're known ("4/5"), else by its round and number.
+    // (Before the playoffs, a seeded spot's team is whoever holds its seed then — the same seed.)
     const label = (m: BracketMatch): string => {
-      const seeds = [m.t1, m.t2].map((t) => (t != null && !projected ? finalSeed.get(t) : null));
+      const seeds = [m.t1, m.t2].map((t) => (t != null ? finalSeed.get(t) : null));
       return seeds.every((s) => s != null) ? `${seeds[0]}/${seeds[1]}` : `${shortRound(m.r, rounds)} #${bracket.filter((g) => g.r === m.r && g.m <= m.m).length}`;
     };
     const spot = (m: BracketMatch, rosterId: number | null, from: { w?: number; l?: number } | null | undefined, points: (id: number) => number | null): BracketSpot => {
@@ -399,6 +408,40 @@ export function playoffBracket({
     spots = games.map((_, k) => ({ team: null, from: `Winner of ${shortRound(r, rounds)} #${k + 1}` }));
   }
   return { kind, projected: true, standard: true, asOfWeek: week, startWeek, rounds: out, byes };
+}
+
+/**
+ * Whether a losers bracket is a toilet bowl, its losers moving on: as its games played show (`playedWeeks`: the weeks
+ * a game's been played in, none before it's over) — the teams that moved on having scored less — else as its byes do,
+ * a toilet bowl's going to its worst teams (the highest seeds); else, as Sleeper's are by default, so.
+ */
+function toiletBowl(
+  bracket: BracketMatch[],
+  sourced: boolean,
+  seedOf: Map<number, number>,
+  playedWeeks: (m: BracketMatch) => number[],
+  pointsOf: (rosterId: number, week: number) => number | null
+): boolean {
+  let lower = 0;
+  let higher = 0;
+  for (const m of bracket) {
+    const weeks = playedWeeks(m);
+    if (m.w == null || m.l == null || !weeks.length) continue;
+    const total = (id: number) => weeks.reduce<number | null>((sum, w) => (sum == null || pointsOf(id, w) == null ? null : sum + pointsOf(id, w)!), 0);
+    const [won, lost] = [total(m.w), total(m.l)];
+    if (won == null || lost == null || won === lost) continue;
+    if (won < lost) lower++;
+    else higher++;
+  }
+  if (lower + higher > 0) return lower > higher;
+  if (!sourced) return false;
+  const mean = (ids: (number | null)[]) => {
+    const seeds = ids.map((id) => (id != null ? seedOf.get(id) : undefined)).filter((s): s is number => s != null);
+    return seeds.length ? seeds.reduce((a, b) => a + b, 0) / seeds.length : null;
+  };
+  const byes = mean(bracket.filter((m) => m.r > 1).flatMap((m) => [m.t1_from == null ? m.t1 : null, m.t2_from == null ? m.t2 : null]));
+  const first = mean(bracket.filter((m) => m.r === 1).flatMap((m) => [m.t1, m.t2]));
+  return byes != null && first != null ? byes > first : true;
 }
 
 /** A place in words: 3rd, 5th, 7th. */

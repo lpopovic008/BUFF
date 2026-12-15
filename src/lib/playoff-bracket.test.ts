@@ -52,7 +52,7 @@ test("before the playoffs, the league's bracket filled by who held each seed tha
   assert.deepEqual(b.rounds[0].games[0].spots.map((s) => s.team?.rosterId), [105, 104]);
   // Nothing played yet: no points or winners, the later games waiting on theirs.
   assert.deepEqual(b.rounds[0].games.map((g) => [g.winner, g.spots[0].team?.points]), [[null, null], [null, null]]);
-  assert.deepEqual(b.rounds[1].games.map((g) => g.spots.map((s) => s.from)), [["Winner of SF #1", "Winner of SF #2"], ["Loser of SF #1", "Loser of SF #2"]]);
+  assert.deepEqual(b.rounds[1].games.map((g) => g.spots.map((s) => s.from)), [["Winner of 1/4", "Winner of 2/3"], ["Loser of 1/4", "Loser of 2/3"]]);
 });
 
 test("a bracket's byes and two-week rounds are read from the league's games", () => {
@@ -103,8 +103,9 @@ test("the winners bracket splits: its games still for 1st, and the rest — the 
   assert.equal(bracketPart(playoffBracket({ week: 9, startWeek: 15, playoffTeams: 6, seedsThen: standings, bracket: [], pointsOf: () => null }), "placement"), null);
 });
 
-test("the losers bracket: the way to last place, losers moving on; its places between go to the mid bracket", () => {
-  // Ten teams, six in the playoffs: the losers of its first round play for 9th (and last), the winners for 7th.
+test("a consolation losers bracket: the way to last place, losers moving on; its places between go to the mid bracket", () => {
+  // Ten teams, six in the playoffs: the losers of its first round play for 9th (and last), the winners for 7th — its
+  // winners outscoring its losers, as they do where winners move on.
   const losers: BracketMatch[] = [
     { r: 1, m: 1, t1: 107, t2: 110, w: 107, l: 110 }, { r: 1, m: 2, t1: 108, t2: 109, w: 109, l: 108 },
     { r: 2, m: 3, t1: 107, t2: 109, w: 109, l: 107, t1_from: { w: 1 }, t2_from: { w: 2 }, p: 1 },
@@ -112,7 +113,8 @@ test("the losers bracket: the way to last place, losers moving on; its places be
   ];
   // Its first round was played in week 16, a week into the playoffs.
   const met = (a: number, b: number, w: number) => (w > 17 ? null : w === 16 && ((a === 107 && b === 110) || (a === 108 && b === 109)));
-  const whole = playoffBracket({ kind: "losers", week: 17, startWeek: 15, playoffTeams: 6, seedsThen: standings, bracket: losers, met, pointsOf: () => 80 });
+  const scored = (id: number) => (losers.some((m) => m.w === id && m.r === 1) ? 110 : 80);
+  const whole = playoffBracket({ kind: "losers", week: 17, startWeek: 15, playoffTeams: 6, seedsThen: standings, bracket: losers, met, pointsOf: scored });
   const toilet = bracketPart(whole, "main")!;
   assert.deepEqual(toilet.rounds.map((r) => [r.name, r.weeks, r.games.map((g) => g.note ?? null)]), [["Semifinals", [16], [null, null]], ["Final", [17], ["9th place"]]]);
   // Its losers move on, lit — at the last, the one who finishes last.
@@ -124,7 +126,36 @@ test("the losers bracket: the way to last place, losers moving on; its places be
   assert.equal(advancing(mid, mid.rounds[1].games[0]), 109);
   // However the league numbers its losers bracket's games, the one its losers play into is for last.
   const flipped = losers.map((m) => (m.p == null ? m : { ...m, p: m.p === 1 ? 3 : 1 }));
-  const again = bracketPart(playoffBracket({ kind: "losers", week: 17, startWeek: 15, playoffTeams: 6, seedsThen: standings, bracket: flipped, met, pointsOf: () => 80 }), "main")!;
+  const again = bracketPart(playoffBracket({ kind: "losers", week: 17, startWeek: 15, playoffTeams: 6, seedsThen: standings, bracket: flipped, met, pointsOf: scored }), "main")!;
   assert.deepEqual(again.rounds[1].games.map((g) => [g.id, g.note]), [["l4", "9th place"]]);
   assert.equal(playoffBracket({ kind: "losers", week: 9, startWeek: 15, playoffTeams: 6, seedsThen: standings, bracket: [], pointsOf: () => null }), null);
+});
+
+test("a toilet bowl: read as Sleeper keeps it, the team moving on its games' winner — its losers move on to last place", () => {
+  // Twelve teams, six in the playoffs (as League of Extraordinary Gentlemen's): its worst three on byes, 9 v 8 for
+  // the other spot; the teams moving on (Sleeper's "w") play for last, the rest for 9th.
+  const twelve = Array.from({ length: 12 }, (_, i) => ({ rosterId: i + 101, teamName: `Team ${i + 1}` }));
+  const toilet: BracketMatch[] = [
+    { r: 1, m: 1, t1: 109, t2: 108, w: null, l: null },
+    { r: 2, m: 2, t1: 112, t2: null, w: null, l: null, t2_from: { w: 1 } },
+    { r: 2, m: 3, t1: 111, t2: 110, w: null, l: null },
+    { r: 3, m: 4, t1: null, t2: null, w: null, l: null, t1_from: { w: 2 }, t2_from: { w: 3 }, p: 1 },
+    { r: 3, m: 5, t1: null, t2: null, w: null, l: null, t1_from: { l: 2 }, t2_from: { l: 3 }, p: 3 },
+  ];
+  const whole = playoffBracket({ kind: "losers", week: 14, startWeek: 15, playoffTeams: 6, seedsThen: twelve, bracket: toilet, pointsOf: () => null });
+  const main = bracketPart(whole, "main")!;
+  // The whole way to last: 12's bye, 9 v 8, 11's and 10's byes; 12 v the loser of 9 v 8, 11 v 10; then for last.
+  const seeds = (r: number) => main.rounds[r].games.map((g) => g.spots.map((s) => s.team?.seed ?? s.from));
+  assert.deepEqual(seeds(0), [[12, "Bye"], [9, 8], [11, "Bye"], [10, "Bye"]]);
+  assert.deepEqual(seeds(1), [[12, "Loser of 9/8"], [11, 10]]);
+  assert.deepEqual(seeds(2), [["Loser of SF #1", "Loser of 11/10"]]);
+  assert.deepEqual([main.advance, main.rounds[2].games[0].note], ["loser", "11th place"]);
+  // The game for 9th, between the teams that won theirs, is the mid bracket's.
+  assert.deepEqual(bracketPart(whole, "placement")!.rounds.map((r) => r.games.map((g) => g.note)), [["9th place"]]);
+  // Once it's played, the team that moved on — the one that scored less — is the one lit.
+  const played: BracketMatch[] = toilet.map((m) => (m.m === 1 ? { ...m, w: 108, l: 109 } : m.m === 2 ? { ...m, t2: 108 } : m));
+  const after = bracketPart(playoffBracket({ kind: "losers", week: 15, startWeek: 15, playoffTeams: 6, seedsThen: twelve, bracket: played, pointsOf: (id) => (id === 108 ? 90 : 120) }), "main")!;
+  const game = after.rounds[0].games[1];
+  assert.equal(advancing(after, game), 108);
+  assert.equal(after.rounds[1].games[0].spots[1].team?.rosterId, 108);
 });
