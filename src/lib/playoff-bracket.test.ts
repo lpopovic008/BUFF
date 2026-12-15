@@ -23,7 +23,7 @@ test("with no bracket of its own yet, the usual one the standings would make, sa
   assert.deepEqual([b.projected, b.standard], [true, true]);
   assert.deepEqual(b.byes.map((t) => t.seed), [1, 2]);
   assert.deepEqual(seedsOf(b), [[[4, 5], [3, 6]], [[1, "Winner of 4/5"], [2, "Winner of 3/6"]], [["Winner of SF #1", "Winner of SF #2"]]]);
-  assert.match(playoffBracketText(b), /^Projected from the standings after week 9/);
+  assert.match(playoffBracketText(b), /^Round 1 · Week 15\n\(4\) Team 4 vs \(5\) Team 5$/m);
 });
 
 // A league whose commissioner paired the playoffs their own way: 1 v 4 and 2 v 3, no byes, with a 3rd place game.

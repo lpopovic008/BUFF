@@ -182,6 +182,9 @@ export function useRecapActions(args: RecapActionsArgs) {
       standings: standingsForGraphic(args.recapData, args.ledger, args.week, canvasTeams),
       records: recordsStandingsForGraphic(args.recapData, canvasTeams),
       avatarByName,
+      // The brackets, drawn as the editor shows them, with each team's logo.
+      brackets: { playoffs: args.recapData?.playoffs, midBracket: args.recapData?.midBracket, losersBracket: args.recapData?.losersBracket },
+      teamAvatars: Object.fromEntries(Object.entries(canvasTeams).map(([id, t]) => [id, t.avatar])),
       displayFontFamily: recapDisplayFont.style.fontFamily,
       include: args.model?.include,
       // Its look, as picked in Settings — the default, without Commish Pro.

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import type { GraphicTeam } from "@/lib/recap-graphic-data";
-import { advancing, BracketGame, BracketSpot, bracketCaption, NO_BRACKET, PlayoffBracket, playoffBracketText, weeksName } from "@/lib/playoff-bracket";
+import { advancing, BracketGame, BracketSpot, NO_BRACKET, PlayoffBracket, playoffBracketText, weeksName } from "@/lib/playoff-bracket";
 
 /** A team's line in a game: its seed, logo and name, and its points once it's played — the winner lit, the loser
  * faded; with no team yet, where it comes from ("Winner of 4/5"). */
@@ -37,7 +37,7 @@ function TeamLine({ spot, game, on, last = false, teams }: { spot: BracketSpot; 
 /**
  * A bracket section's card (winners, mid or losers): the league's bracket as it stood the recap's week — each round a column (its name and
  * week over it), its games down it, the next round's games centred between the two that feed them; the top seeds'
- * byes at the foot of the first. Before the playoffs it's the bracket the standings would make, and says so. The
+ * byes at the foot of the first. The
  * section's text (what's copied, and drawn in the image) kept to it as the week's data comes in (`text`, `onText`).
  */
 export function PlayoffBracketView({
@@ -65,7 +65,6 @@ export function PlayoffBracketView({
   if (!bracket) return <p className="rn-caption">{empty}</p>;
   return (
     <div className={`rn-bracket${bracket.advance === "loser" ? " rn-bracket-toilet" : ""}`}>
-      <p className="rn-caption">{bracketCaption(bracket)}</p>
       <div className="rn-bracket-rounds">
         {bracket.rounds.map((round, i) => (
           <div key={round.round} className="rn-bracket-round">

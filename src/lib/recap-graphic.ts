@@ -33,6 +33,7 @@ import {
   sectionTitle,
 } from "./recap-model";
 import { ordinal, rankTone } from "./format";
+import { advancing, BracketGame, BracketSpot, PlayoffBracket } from "./playoff-bracket";
 
 const WIDTH = 1080;
 const PADDING = 56;
@@ -42,6 +43,8 @@ const CARD_RADIUS = 24;
 const CARD_PAD_X = 26;
 const CARD_PAD_Y = 24;
 const CARD_GAP = 18;
+// The brackets drawn at this many times the editor's sizes (see recap-neon.css's rn-bracket rules).
+const BRACKET_SCALE = 1.6;
 // An upcoming matchup's stack of a team's PF and PA on its outside: as wide as it gets, each row's height (its label
 // and rank over its points), and the whole stack's.
 const POINTS_STACK_W = 120;
@@ -330,6 +333,10 @@ export interface RecordsGraphicRow {
   record: string;
 }
 
+/** The sections that draw a bracket. */
+export type BracketSectionKey = "playoffs" | "midBracket" | "losersBracket";
+const BRACKET_SECTIONS: readonly string[] = ["playoffs", "midBracket", "losersBracket"];
+
 export interface RecapGraphicExtras {
   /** Its look (see RECAP_THEMES) — the default's, if none. */
   theme?: string;
@@ -351,6 +358,10 @@ export interface RecapGraphicExtras {
   avatarByName?: Record<string, string | null>;
   /** CSS font-family for the "college sports" display font (see fonts.ts) — falls back to the body font stack if omitted or it fails to load in time. */
   displayFontFamily?: string;
+  /** The bracket sections' brackets (winners, mid and losers — see league-data's WeekRecapData), drawn as the editor shows them. */
+  brackets?: Partial<Record<BracketSectionKey, PlayoffBracket | null>>;
+  /** Every team's logo by roster, for the brackets' teams. */
+  teamAvatars?: Record<number, string | null>;
   /** Which sections to draw — same shape and meaning as `RecapModel.include` (see recap-model.ts), normally passed straight through from it so the graphic always matches what's checked on screen. */
   include?: Partial<Record<RecapSectionKey, boolean>>;
 }
@@ -598,6 +609,7 @@ interface GraphicContext {
   images: Map<string, HTMLImageElement>;
   displayFamily: string;
   avatarByName?: Record<string, string | null>;
+  teamAvatars?: Record<number, string | null>;
 }
 
 interface TeamColumnOpts {
@@ -965,6 +977,147 @@ class Layout {
   }
 
   /** Usernames with how much they won this week (above the logo) and how much they won their matchup by (below the username), highest scorer first — no bars, just who and how much. */
+  /**
+   * A bracket section (winners, mid or losers) as the editor draws it (see PlayoffBracketView and recap-neon.css's
+   * rn-bracket rules, at BRACKET_SCALE): each round a column, its name and weeks over a hairline, its games down it —
+   * spread as the editor spreads them, so the next round's sit between the games that feed them — and the byes in a
+   * dashed box at the foot of the first. In each game the team moving on is lit, its points green (red where losers
+   * move on); the other is faded; a spot with no team yet says where it comes from.
+   */
+  bracketCard(title: SectionTitle, bracket: PlayoffBracket) {
+    const S = BRACKET_SCALE;
+    const ctx = this.ctx;
+    const gapX = 12 * S;
+    const gapY = 10 * S;
+    const headH = 12 * S + 6 * S;
+    const padX = 8 * S;
+    const padY = 6 * S;
+    const lineH = 18 * S;
+    const lineGap = 2 * S;
+    const noteH = 12 * S;
+    const seedW = 14 * S;
+    const logoR = 9 * S;
+    const inGap = 6 * S;
+    const lastRound = bracket.rounds.length - 1;
+    // A box's height: its note over its lines.
+    const boxH = (lines: number, note: boolean) => padY * 2 + (note ? noteH + lineGap : 0) + lines * lineH + (lines - 1) * lineGap;
+    const columns = bracket.rounds.map((round, i) => {
+      const boxes = round.games.map((game) => ({ game, h: boxH(2, !!game.note) }));
+      const byes = i === 0 && bracket.byes.length ? boxH(bracket.byes.length, true) : 0;
+      const total = boxes.reduce((sum, b) => sum + b.h, 0) + (byes ? byes + gapY : 0) + gapY * (boxes.length - 1);
+      return { round, boxes, byes, total };
+    });
+    const gamesH = Math.max(0, ...columns.map((c) => c.total));
+
+    this.card((paint, inner) => {
+      let h = this.sectionHeader(paint, inner, title);
+      h += 22;
+      const top = inner.y + h;
+      h += headH + 8 * S + gamesH;
+      if (!paint) return h;
+      const colW = (inner.width - gapX * (columns.length - 1)) / columns.length;
+      const font = (size: number, weight = "700", style = "normal") => `${style} ${weight} ${size}px ${FONT_STACK}`;
+
+      // One team's line: its seed, logo, name and points — or, with no team yet, where it comes from.
+      const line = (x: number, y: number, w: number, spot: BracketSpot, game: BracketGame | null, last: boolean) => {
+        const mid = y + lineH / 2;
+        const nameX = x + seedW + inGap + logoR * 2 + inGap;
+        ctx.textBaseline = "middle";
+        const team = spot.team;
+        if (!team) {
+          ctx.font = font(13 * S, "700", "italic");
+          ctx.fillStyle = COLOR.muted;
+          ctx.textAlign = "left";
+          ctx.fillText(truncateToWidth(ctx, spot.from ?? "TBD", w - seedW - inGap), x + seedW + inGap, mid);
+          return;
+        }
+        const on = game ? advancing(bracket, game) : null;
+        const state = !game || game.winner == null || on == null ? "" : on === team.rosterId ? "won" : "lost";
+        ctx.save();
+        if (state === "lost") ctx.globalAlpha = 0.5;
+        ctx.font = font(11 * S);
+        ctx.fillStyle = COLOR.muted;
+        ctx.textAlign = "right";
+        ctx.fillText(String(team.seed), x + seedW, mid);
+        const url = this.gctx.teamAvatars?.[team.rosterId] ?? null;
+        drawAvatarCircle(ctx, x + seedW + inGap + logoR, mid, logoR, url ? (this.gctx.images.get(url) ?? null) : null, team.teamName, {
+          alpha: state === "lost" ? 0.5 : 1,
+        });
+        ctx.textBaseline = "middle";
+        ctx.font = font(13 * S);
+        const points = team.points != null ? team.points.toFixed(2) : "";
+        const pointsW = points ? ctx.measureText(points).width + inGap : 0;
+        const mark = last && state === "won" ? " 🚽" : "";
+        const markW = mark ? ctx.measureText(mark).width : 0;
+        const name = truncateToWidth(ctx, team.teamName, x + w - pointsW - markW - nameX);
+        ctx.textAlign = "left";
+        ctx.fillStyle = state === "won" ? COLOR.primary : COLOR.secondary;
+        ctx.fillText(name + mark, nameX, mid);
+        if (points) {
+          ctx.textAlign = "right";
+          ctx.fillStyle = state === "won" ? (bracket.advance === "loser" ? COLOR.loss : COLOR.win) : COLOR.secondary;
+          ctx.fillText(points, x + w, mid);
+        }
+        ctx.restore();
+      };
+      // A box: its outline (dashed for the byes), its note, its lines.
+      const box = (x: number, y: number, height: number, note: string | undefined, dashed: boolean, draw: (lx: number, ly: number, lw: number) => void) => {
+        ctx.save();
+        roundRectPath(ctx, x, y, colW, height, 10 * S);
+        ctx.fillStyle = COLOR.card;
+        ctx.fill();
+        if (dashed) ctx.setLineDash([4 * S, 3 * S]);
+        ctx.lineWidth = S;
+        ctx.strokeStyle = COLOR.hairline;
+        ctx.stroke();
+        ctx.restore();
+        let ly = y + padY;
+        if (note) {
+          ctx.font = font(10 * S);
+          ctx.fillStyle = COLOR.muted;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(note.toUpperCase(), x + padX, ly + noteH / 2);
+          ly += noteH + lineGap;
+        }
+        draw(x + padX, ly, colW - padX * 2);
+      };
+
+      columns.forEach(({ round, boxes, byes, total }, i) => {
+        const x = inner.x + i * (colW + gapX);
+        // Its name and weeks over a hairline (a round named by its weeks doesn't say them twice).
+        ctx.textBaseline = "alphabetic";
+        ctx.font = font(12 * S, "800");
+        ctx.fillStyle = NEON.blue;
+        ctx.textAlign = "left";
+        const weeks = round.weeks.length > 1 ? `Wk ${round.weeks[0]}–${round.weeks[round.weeks.length - 1]}` : `Wk ${round.weeks[0]}`;
+        ctx.fillText(round.name.toUpperCase(), x, top + 12 * S);
+        if (!/^Weeks? /.test(round.name)) {
+          ctx.font = font(11 * S);
+          ctx.fillStyle = COLOR.muted;
+          ctx.textAlign = "right";
+          ctx.fillText(weeks, x + colW, top + 12 * S);
+        }
+        ctx.fillStyle = COLOR.hairline;
+        ctx.fillRect(x, top + headH - S, colW, S);
+        // Its games spread down the column as the editor's are (space around each).
+        const items = boxes.length + (byes ? 1 : 0);
+        const around = (gamesH - total) / items;
+        let y = top + headH + 8 * S + around / 2;
+        for (const { game, h: bh } of boxes) {
+          box(x, y, bh, game.note, false, (lx, ly, lw) =>
+            game.spots.forEach((spot, k) => line(lx, ly + k * (lineH + lineGap), lw, spot, game, i === lastRound && bracket.advance === "loser"))
+          );
+          y += bh + gapY + around;
+        }
+        if (byes) {
+          box(x, y, byes, "Byes", true, (lx, ly, lw) => bracket.byes.forEach((t, k) => line(lx, ly + k * (lineH + lineGap), lw, { team: t }, null, false)));
+        }
+      });
+      return h;
+    });
+  }
+
   /** The AI Recap: the ghostwritten paragraph in a card under its header, then any Detail commentary in bright white beneath it — the same treatment every other card gives its Detail. */
   aiRecapCard(title: SectionTitle, text: string, detail?: string) {
     if (!text.trim()) return;
@@ -1500,6 +1653,12 @@ function runLayout(
     for (const key of layout) {
       if (!included(key)) continue;
       if (key === upcomingDrawn) l.upcomingTitle(upcomingWeekLabel(model.upcomingWeek));
+      const bracket = BRACKET_SECTIONS.includes(key) ? matchups.brackets?.[key as BracketSectionKey] : null;
+      if (bracket) {
+        // A bracket section: the bracket itself, as the editor draws it.
+        l.bracketCard(sectionTitle(model, key as BracketSectionKey), bracket);
+        continue;
+      }
       if (isExtraSection(key)) {
         // An added section: its text in a card under its header, like the AI Recap.
         l.aiRecapCard(sectionTitle(model, key), model.extra?.[key] ?? "");
@@ -1683,6 +1842,7 @@ async function prepareGraphic(
     ...(matchups.standings?.map((s) => s.avatarUrl) ?? []),
     ...(matchups.records?.map((r) => r.avatarUrl) ?? []),
     ...Object.values(matchups.avatarByName ?? {}),
+    ...Object.values(matchups.teamAvatars ?? {}),
   ];
   // Its look, as picked in Settings (see RECAP_THEMES) — the app's own set in the page's type, headings too.
   const theme = applyTheme(matchups.theme);
@@ -1690,7 +1850,7 @@ async function prepareGraphic(
     preloadImages(avatarUrls),
     theme.font === "app" ? Promise.resolve(FONT_STACK) : ensureDisplayFont(matchups.displayFontFamily),
   ]);
-  return { header, restBody, gctx: { images, displayFamily, avatarByName: matchups.avatarByName } };
+  return { header, restBody, gctx: { images, displayFamily, avatarByName: matchups.avatarByName, teamAvatars: matchups.teamAvatars } };
 }
 
 export async function drawRecapGraphic(

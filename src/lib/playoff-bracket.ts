@@ -376,19 +376,6 @@ function spotText(spot: BracketSpot): string {
   return `(${t.seed}) ${t.teamName}${t.points != null ? ` ${t.points.toFixed(2)}` : ""}`;
 }
 
-/** What a bracket's as of, in words. */
-export function bracketCaption(bracket: PlayoffBracket): string {
-  const of = bracketAsOf(bracket);
-  return bracket.advance === "loser" ? `${of} · losers move on` : of;
-}
-
-function bracketAsOf(bracket: PlayoffBracket): string {
-  if (!bracket.projected) return `As of week ${bracket.asOfWeek}`;
-  return bracket.standard
-    ? `Projected from the standings after week ${bracket.asOfWeek} — the league sets its bracket when the playoffs start`
-    : `If the season ended after week ${bracket.asOfWeek}`;
-}
-
 /**
  * One part of a bracket: its main line ("main": the winners bracket's games still for 1st, with the byes; the losers
  * bracket's way to last place, its losers moving on), or the places between ("placement": the 3rd, 5th and 7th place
@@ -433,13 +420,14 @@ export const NO_BRACKET = {
   losers: "The losers bracket — the way to last place — shows here once the league sets it.",
 } as const;
 
-/** The bracket as lines of text, for the write-up's text and its image: what it's as of, then each round and its games. */
+/** The bracket as lines of text, for the write-up's text: each round and its games. */
 export function playoffBracketText(bracket: PlayoffBracket | null, empty: string = NO_BRACKET.winners): string {
   if (!bracket) return empty;
-  const lines = [`${bracketCaption(bracket)}:`];
+  const lines: string[] = [];
   bracket.rounds.forEach((round, i) => {
     const weeks = weeksName(round.weeks);
-    lines.push("", round.name === weeks ? weeks : `${round.name} · ${weeks}`);
+    if (i > 0) lines.push("");
+    lines.push(round.name === weeks ? weeks : `${round.name} · ${weeks}`);
     for (const g of round.games) {
       // Who moves on (the winner; the loser, on the way to last place) — at the last, who finishes last.
       const on = advancing(bracket, g);
