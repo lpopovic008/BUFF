@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T04:02:22.906Z",
+  "updatedAt": "2026-12-15T10:23:08.401Z",
   "season": "2026",
   "throughWeek": 14,
   "players": [
@@ -151,9 +151,9 @@
       "playerId": "10236",
       "position": "TE",
       "gamesPlayed": 12,
-      "ptsPpr": 115.49999999999999,
-      "ptsHalfPpr": 94.99999999999999,
-      "ptsStd": 74.5
+      "ptsPpr": 117.89999999999998,
+      "ptsHalfPpr": 96.89999999999998,
+      "ptsStd": 75.89999999999999
     },
     {
       "playerId": "10444",
@@ -383,9 +383,9 @@
       "playerId": "11377",
       "position": "WR",
       "gamesPlayed": 4,
-      "ptsPpr": 2,
-      "ptsHalfPpr": 1.5,
-      "ptsStd": 1
+      "ptsPpr": 10,
+      "ptsHalfPpr": 9,
+      "ptsStd": 8
     },
     {
       "playerId": "11421",
@@ -551,9 +551,9 @@
       "playerId": "11575",
       "position": "RB",
       "gamesPlayed": 13,
-      "ptsPpr": 14.7,
-      "ptsHalfPpr": 12.7,
-      "ptsStd": 10.7
+      "ptsPpr": 15.299999999999999,
+      "ptsHalfPpr": 13.299999999999999,
+      "ptsStd": 11.299999999999999
     },
     {
       "playerId": "11576",
@@ -806,18 +806,18 @@
     {
       "playerId": "11630",
       "position": "WR",
-      "gamesPlayed": 8,
-      "ptsPpr": 60.9,
-      "ptsHalfPpr": 51.4,
-      "ptsStd": 41.9
+      "gamesPlayed": 9,
+      "ptsPpr": 63.9,
+      "ptsHalfPpr": 53.9,
+      "ptsStd": 43.9
     },
     {
       "playerId": "11631",
       "position": "WR",
-      "gamesPlayed": 12,
-      "ptsPpr": 50.10000000000001,
-      "ptsHalfPpr": 42.60000000000001,
-      "ptsStd": 35.1
+      "gamesPlayed": 13,
+      "ptsPpr": 52.10000000000001,
+      "ptsHalfPpr": 44.10000000000001,
+      "ptsStd": 36.1
     },
     {
       "playerId": "11632",
@@ -942,10 +942,10 @@
     {
       "playerId": "11786",
       "position": "K",
-      "gamesPlayed": 12,
-      "ptsPpr": 126,
-      "ptsHalfPpr": 126,
-      "ptsStd": 126
+      "gamesPlayed": 13,
+      "ptsPpr": 135,
+      "ptsHalfPpr": 135,
+      "ptsStd": 135
     },
     {
       "playerId": "11789",
@@ -1183,9 +1183,9 @@
       "playerId": "12482",
       "position": "WR",
       "gamesPlayed": 8,
-      "ptsPpr": 50.7,
-      "ptsHalfPpr": 42.2,
-      "ptsStd": 33.7
+      "ptsPpr": 52.400000000000006,
+      "ptsHalfPpr": 43.400000000000006,
+      "ptsStd": 34.400000000000006
     },
     {
       "playerId": "12483",
@@ -1222,10 +1222,10 @@
     {
       "playerId": "12490",
       "position": "RB",
-      "gamesPlayed": 10,
-      "ptsPpr": 155.80000000000004,
-      "ptsHalfPpr": 145.30000000000004,
-      "ptsStd": 134.80000000000004
+      "gamesPlayed": 11,
+      "ptsPpr": 169.70000000000005,
+      "ptsHalfPpr": 159.20000000000005,
+      "ptsStd": 148.70000000000005
     },
     {
       "playerId": "12491",
@@ -1311,9 +1311,9 @@
       "playerId": "12501",
       "position": "WR",
       "gamesPlayed": 13,
-      "ptsPpr": 221.8,
-      "ptsHalfPpr": 187.8,
-      "ptsStd": 153.8
+      "ptsPpr": 231.8,
+      "ptsHalfPpr": 197.3,
+      "ptsStd": 162.8
     },
     {
       "playerId": "12502",
@@ -1494,7 +1494,7 @@
     {
       "playerId": "12529",
       "position": "RB",
-      "gamesPlayed": 6,
+      "gamesPlayed": 7,
       "ptsPpr": 33.8,
       "ptsHalfPpr": 31.3,
       "ptsStd": 28.8
@@ -1502,7 +1502,7 @@
     {
       "playerId": "12530",
       "position": "DB",
-      "gamesPlayed": 12,
+      "gamesPlayed": 13,
       "ptsPpr": 31.199999999999996,
       "ptsHalfPpr": 25.2,
       "ptsStd": 19.2
@@ -1582,10 +1582,10 @@
     {
       "playerId": "12544",
       "position": "RB",
-      "gamesPlayed": 12,
-      "ptsPpr": 7,
-      "ptsHalfPpr": 4.5,
-      "ptsStd": 2
+      "gamesPlayed": 13,
+      "ptsPpr": 9.1,
+      "ptsHalfPpr": 6.1,
+      "ptsStd": 3.1
     },
     {
       "playerId": "12545",
@@ -1759,9 +1759,9 @@
       "playerId": "12829",
       "position": "WR",
       "gamesPlayed": 5,
-      "ptsPpr": -2,
-      "ptsHalfPpr": -2,
-      "ptsStd": -2
+      "ptsPpr": 1.2999999999999998,
+      "ptsHalfPpr": 0.7999999999999998,
+      "ptsStd": 0.2999999999999998
     },
     {
       "playerId": "12848",
@@ -1966,7 +1966,7 @@
     {
       "playerId": "13200",
       "position": "WR",
-      "gamesPlayed": 3,
+      "gamesPlayed": 4,
       "ptsPpr": 25.700000000000003,
       "ptsHalfPpr": 21.7,
       "ptsStd": 17.7
@@ -2030,10 +2030,10 @@
     {
       "playerId": "13274",
       "position": "WR",
-      "gamesPlayed": 12,
-      "ptsPpr": 85.89999999999999,
-      "ptsHalfPpr": 65.89999999999999,
-      "ptsStd": 45.89999999999999
+      "gamesPlayed": 13,
+      "ptsPpr": 91.49999999999999,
+      "ptsHalfPpr": 69.99999999999999,
+      "ptsStd": 48.49999999999999
     },
     {
       "playerId": "13276",
@@ -2166,10 +2166,10 @@
     {
       "playerId": "13299",
       "position": "TE",
-      "gamesPlayed": 12,
-      "ptsPpr": 41.900000000000006,
-      "ptsHalfPpr": 35.4,
-      "ptsStd": 28.9
+      "gamesPlayed": 13,
+      "ptsPpr": 44.60000000000001,
+      "ptsHalfPpr": 37.6,
+      "ptsStd": 30.599999999999998
     },
     {
       "playerId": "13301",
@@ -2398,10 +2398,10 @@
     {
       "playerId": "13394",
       "position": "WR",
-      "gamesPlayed": 12,
-      "ptsPpr": 70.7,
-      "ptsHalfPpr": 59.7,
-      "ptsStd": 48.699999999999996
+      "gamesPlayed": 13,
+      "ptsPpr": 80.60000000000001,
+      "ptsHalfPpr": 67.10000000000001,
+      "ptsStd": 53.599999999999994
     },
     {
       "playerId": "13400",
@@ -2438,7 +2438,7 @@
     {
       "playerId": "13408",
       "position": "TE",
-      "gamesPlayed": 10,
+      "gamesPlayed": 11,
       "ptsPpr": 10.899999999999999,
       "ptsHalfPpr": 7.8999999999999995,
       "ptsStd": 4.8999999999999995
@@ -2542,7 +2542,7 @@
     {
       "playerId": "13433",
       "position": "RB",
-      "gamesPlayed": 12,
+      "gamesPlayed": 13,
       "ptsPpr": 0,
       "ptsHalfPpr": 0,
       "ptsStd": 0
@@ -2599,9 +2599,9 @@
       "playerId": "13545",
       "position": "K",
       "gamesPlayed": 13,
-      "ptsPpr": 100,
-      "ptsHalfPpr": 100,
-      "ptsStd": 100
+      "ptsPpr": 101,
+      "ptsHalfPpr": 101,
+      "ptsStd": 101
     },
     {
       "playerId": "13554",
@@ -2814,10 +2814,10 @@
     {
       "playerId": "1945",
       "position": "K",
-      "gamesPlayed": 12,
-      "ptsPpr": 112,
-      "ptsHalfPpr": 112,
-      "ptsStd": 112
+      "gamesPlayed": 13,
+      "ptsPpr": 123,
+      "ptsHalfPpr": 123,
+      "ptsStd": 123
     },
     {
       "playerId": "2020",
@@ -2886,7 +2886,7 @@
     {
       "playerId": "2359",
       "position": "RB",
-      "gamesPlayed": 12,
+      "gamesPlayed": 13,
       "ptsPpr": 28.4,
       "ptsHalfPpr": 25.4,
       "ptsStd": 22.4
@@ -3318,7 +3318,7 @@
     {
       "playerId": "4602",
       "position": "TE",
-      "gamesPlayed": 12,
+      "gamesPlayed": 13,
       "ptsPpr": 2.7,
       "ptsHalfPpr": 1.7,
       "ptsStd": 0.7
@@ -3382,10 +3382,10 @@
     {
       "playerId": "4972",
       "position": "QB",
-      "gamesPlayed": 6,
-      "ptsPpr": 25.4,
-      "ptsHalfPpr": 25.4,
-      "ptsStd": 25.4
+      "gamesPlayed": 7,
+      "ptsPpr": 34.239999999999995,
+      "ptsHalfPpr": 34.239999999999995,
+      "ptsStd": 34.239999999999995
     },
     {
       "playerId": "4981",
@@ -3399,17 +3399,17 @@
       "playerId": "4983",
       "position": "WR",
       "gamesPlayed": 11,
-      "ptsPpr": 128.6,
-      "ptsHalfPpr": 107.6,
-      "ptsStd": 86.6
+      "ptsPpr": 133,
+      "ptsHalfPpr": 111,
+      "ptsStd": 89
     },
     {
       "playerId": "4984",
       "position": "QB",
       "gamesPlayed": 13,
-      "ptsPpr": 292.35999999999996,
-      "ptsHalfPpr": 291.85999999999996,
-      "ptsStd": 291.35999999999996
+      "ptsPpr": 308.53999999999996,
+      "ptsHalfPpr": 308.03999999999996,
+      "ptsStd": 307.53999999999996
     },
     {
       "playerId": "4993",
@@ -3502,7 +3502,7 @@
     {
       "playerId": "5127",
       "position": "QB",
-      "gamesPlayed": 5,
+      "gamesPlayed": 4,
       "ptsPpr": -0.7000000000000001,
       "ptsHalfPpr": -0.7000000000000001,
       "ptsStd": -0.7000000000000001
@@ -3574,10 +3574,10 @@
     {
       "playerId": "5846",
       "position": "WR",
-      "gamesPlayed": 12,
-      "ptsPpr": 117,
-      "ptsHalfPpr": 95.5,
-      "ptsStd": 74.00000000000001
+      "gamesPlayed": 13,
+      "ptsPpr": 129.1,
+      "ptsHalfPpr": 106.1,
+      "ptsStd": 83.10000000000001
     },
     {
       "playerId": "5848",
@@ -3599,9 +3599,9 @@
       "playerId": "5850",
       "position": "RB",
       "gamesPlayed": 5,
-      "ptsPpr": 72.5,
-      "ptsHalfPpr": 64,
-      "ptsStd": 55.5
+      "ptsPpr": 72.6,
+      "ptsHalfPpr": 64.1,
+      "ptsStd": 55.6
     },
     {
       "playerId": "5854",
@@ -3678,10 +3678,10 @@
     {
       "playerId": "5947",
       "position": "WR",
-      "gamesPlayed": 12,
-      "ptsPpr": 123.80000000000001,
-      "ptsHalfPpr": 99.8,
-      "ptsStd": 75.8
+      "gamesPlayed": 13,
+      "ptsPpr": 147.60000000000002,
+      "ptsHalfPpr": 119.1,
+      "ptsStd": 90.6
     },
     {
       "playerId": "5967",
@@ -3742,7 +3742,7 @@
     {
       "playerId": "6012",
       "position": "RB",
-      "gamesPlayed": 11,
+      "gamesPlayed": 12,
       "ptsPpr": 1.5,
       "ptsHalfPpr": 1.5,
       "ptsStd": 1.5
@@ -3975,17 +3975,17 @@
       "playerId": "6804",
       "position": "QB",
       "gamesPlayed": 13,
-      "ptsPpr": 261.08000000000004,
-      "ptsHalfPpr": 261.08000000000004,
-      "ptsStd": 261.08000000000004
+      "ptsPpr": 267.48,
+      "ptsHalfPpr": 267.48,
+      "ptsStd": 267.48
     },
     {
       "playerId": "6806",
       "position": "RB",
-      "gamesPlayed": 10,
-      "ptsPpr": 62.5,
-      "ptsHalfPpr": 58,
-      "ptsStd": 53.5
+      "gamesPlayed": 11,
+      "ptsPpr": 73.2,
+      "ptsHalfPpr": 68.7,
+      "ptsStd": 64.2
     },
     {
       "playerId": "6813",
@@ -3998,10 +3998,10 @@
     {
       "playerId": "6819",
       "position": "WR",
-      "gamesPlayed": 5,
-      "ptsPpr": 22.5,
-      "ptsHalfPpr": 17.5,
-      "ptsStd": 12.5
+      "gamesPlayed": 6,
+      "ptsPpr": 24.2,
+      "ptsHalfPpr": 18.7,
+      "ptsStd": 13.2
     },
     {
       "playerId": "6826",
@@ -4102,10 +4102,10 @@
     {
       "playerId": "7021",
       "position": "RB",
-      "gamesPlayed": 9,
-      "ptsPpr": 64.1,
-      "ptsHalfPpr": 53.599999999999994,
-      "ptsStd": 43.099999999999994
+      "gamesPlayed": 10,
+      "ptsPpr": 68.6,
+      "ptsHalfPpr": 56.599999999999994,
+      "ptsStd": 44.599999999999994
     },
     {
       "playerId": "7039",
@@ -4198,10 +4198,10 @@
     {
       "playerId": "7523",
       "position": "QB",
-      "gamesPlayed": 12,
-      "ptsPpr": 223.68,
-      "ptsHalfPpr": 223.68,
-      "ptsStd": 223.68
+      "gamesPlayed": 13,
+      "ptsPpr": 231.88,
+      "ptsHalfPpr": 231.88,
+      "ptsStd": 231.88
     },
     {
       "playerId": "7525",
@@ -4254,7 +4254,7 @@
     {
       "playerId": "7536",
       "position": "TE",
-      "gamesPlayed": 12,
+      "gamesPlayed": 13,
       "ptsPpr": 1.7,
       "ptsHalfPpr": 1.2,
       "ptsStd": 0.7
@@ -4414,10 +4414,10 @@
     {
       "playerId": "7600",
       "position": "TE",
-      "gamesPlayed": 12,
-      "ptsPpr": 113.39999999999999,
-      "ptsHalfPpr": 94.89999999999999,
-      "ptsStd": 76.39999999999999
+      "gamesPlayed": 13,
+      "ptsPpr": 122.6,
+      "ptsHalfPpr": 102.1,
+      "ptsStd": 81.6
     },
     {
       "playerId": "7602",
@@ -4494,7 +4494,7 @@
     {
       "playerId": "7746",
       "position": "WR",
-      "gamesPlayed": 1,
+      "gamesPlayed": 2,
       "ptsPpr": 0,
       "ptsHalfPpr": 0,
       "ptsStd": 0
@@ -4711,9 +4711,9 @@
       "playerId": "8134",
       "position": "WR",
       "gamesPlayed": 13,
-      "ptsPpr": 145,
-      "ptsHalfPpr": 117.99999999999999,
-      "ptsStd": 91
+      "ptsPpr": 146.6,
+      "ptsHalfPpr": 119.09999999999998,
+      "ptsStd": 91.6
     },
     {
       "playerId": "8135",
@@ -4743,9 +4743,9 @@
       "playerId": "8138",
       "position": "RB",
       "gamesPlayed": 13,
-      "ptsPpr": 244.39999999999998,
-      "ptsHalfPpr": 235.39999999999998,
-      "ptsStd": 226.39999999999998
+      "ptsPpr": 247.79999999999995,
+      "ptsHalfPpr": 237.79999999999995,
+      "ptsStd": 227.79999999999995
     },
     {
       "playerId": "8139",
@@ -5038,10 +5038,10 @@
     {
       "playerId": "8228",
       "position": "RB",
-      "gamesPlayed": 12,
-      "ptsPpr": 172.1,
-      "ptsHalfPpr": 154.1,
-      "ptsStd": 136.1
+      "gamesPlayed": 13,
+      "ptsPpr": 181.5,
+      "ptsHalfPpr": 162,
+      "ptsStd": 142.5
     },
     {
       "playerId": "8250",
@@ -5078,7 +5078,7 @@
     {
       "playerId": "827",
       "position": "QB",
-      "gamesPlayed": 4,
+      "gamesPlayed": 3,
       "ptsPpr": -0.08000000000000002,
       "ptsHalfPpr": -0.08000000000000002,
       "ptsStd": -0.08000000000000002
@@ -5278,15 +5278,15 @@
     {
       "playerId": "9479",
       "position": "TE",
-      "gamesPlayed": 12,
-      "ptsPpr": 75.5,
-      "ptsHalfPpr": 63.49999999999999,
-      "ptsStd": 51.5
+      "gamesPlayed": 13,
+      "ptsPpr": 77.1,
+      "ptsHalfPpr": 64.6,
+      "ptsStd": 52.1
     },
     {
       "playerId": "9480",
       "position": "TE",
-      "gamesPlayed": 11,
+      "gamesPlayed": 12,
       "ptsPpr": 95.9,
       "ptsHalfPpr": 75.89999999999999,
       "ptsStd": 55.9
@@ -5414,7 +5414,7 @@
     {
       "playerId": "9510",
       "position": "RB",
-      "gamesPlayed": 10,
+      "gamesPlayed": 11,
       "ptsPpr": 6.3999999999999995,
       "ptsHalfPpr": 5.8999999999999995,
       "ptsStd": 5.3999999999999995
@@ -5511,9 +5511,9 @@
       "playerId": "BUF",
       "position": "DEF",
       "gamesPlayed": 13,
-      "ptsPpr": 87,
-      "ptsHalfPpr": 87,
-      "ptsStd": 87
+      "ptsPpr": 84,
+      "ptsHalfPpr": 84,
+      "ptsStd": 84
     },
     {
       "playerId": "CAR",
@@ -5575,9 +5575,9 @@
       "playerId": "GB",
       "position": "DEF",
       "gamesPlayed": 13,
-      "ptsPpr": 98,
-      "ptsHalfPpr": 98,
-      "ptsStd": 98
+      "ptsPpr": 94,
+      "ptsHalfPpr": 94,
+      "ptsStd": 94
     },
     {
       "playerId": "HOU",
@@ -5598,10 +5598,10 @@
     {
       "playerId": "JAX",
       "position": "DEF",
-      "gamesPlayed": 12,
-      "ptsPpr": 90,
-      "ptsHalfPpr": 90,
-      "ptsStd": 90
+      "gamesPlayed": 13,
+      "ptsPpr": 100,
+      "ptsHalfPpr": 100,
+      "ptsStd": 100
     },
     {
       "playerId": "KC",
@@ -5694,10 +5694,10 @@
     {
       "playerId": "PIT",
       "position": "DEF",
-      "gamesPlayed": 12,
-      "ptsPpr": 124,
-      "ptsHalfPpr": 124,
-      "ptsStd": 124
+      "gamesPlayed": 13,
+      "ptsPpr": 129,
+      "ptsHalfPpr": 129,
+      "ptsStd": 129
     },
     {
       "playerId": "SEA",
@@ -5921,9 +5921,9 @@
       "team": "BUF",
       "position": "DEF",
       "games": 13,
-      "ptsPpr": 61,
-      "ptsHalfPpr": 61,
-      "ptsStd": 61
+      "ptsPpr": 57,
+      "ptsHalfPpr": 57,
+      "ptsStd": 57
     },
     {
       "team": "BUF",
@@ -5937,25 +5937,25 @@
       "team": "BUF",
       "position": "K",
       "games": 13,
-      "ptsPpr": 105,
-      "ptsHalfPpr": 105,
-      "ptsStd": 105
+      "ptsPpr": 106,
+      "ptsHalfPpr": 106,
+      "ptsStd": 106
     },
     {
       "team": "BUF",
       "position": "QB",
       "games": 13,
-      "ptsPpr": 203.2,
-      "ptsHalfPpr": 203.2,
-      "ptsStd": 203.2
+      "ptsPpr": 209.6,
+      "ptsHalfPpr": 209.6,
+      "ptsStd": 209.6
     },
     {
       "team": "BUF",
       "position": "RB",
       "games": 13,
-      "ptsPpr": 287.7,
-      "ptsHalfPpr": 255.2,
-      "ptsStd": 222.7
+      "ptsPpr": 287.8,
+      "ptsHalfPpr": 255.3,
+      "ptsStd": 222.8
     },
     {
       "team": "BUF",
@@ -5969,9 +5969,9 @@
       "team": "BUF",
       "position": "WR",
       "games": 13,
-      "ptsPpr": 400.6,
-      "ptsHalfPpr": 331.6,
-      "ptsStd": 262.6
+      "ptsPpr": 415.6,
+      "ptsHalfPpr": 345.1,
+      "ptsStd": 274.6
     },
     {
       "team": "CAR",
@@ -6369,9 +6369,9 @@
       "team": "GB",
       "position": "DEF",
       "games": 13,
-      "ptsPpr": 88,
-      "ptsHalfPpr": 88,
-      "ptsStd": 88
+      "ptsPpr": 85,
+      "ptsHalfPpr": 85,
+      "ptsStd": 85
     },
     {
       "team": "GB",
@@ -6393,33 +6393,33 @@
       "team": "GB",
       "position": "QB",
       "games": 13,
-      "ptsPpr": 188.28,
-      "ptsHalfPpr": 188.28,
-      "ptsStd": 188.28
+      "ptsPpr": 204.46,
+      "ptsHalfPpr": 204.46,
+      "ptsStd": 204.46
     },
     {
       "team": "GB",
       "position": "RB",
       "games": 13,
-      "ptsPpr": 339.8,
-      "ptsHalfPpr": 315.3,
-      "ptsStd": 290.8
+      "ptsPpr": 343.8,
+      "ptsHalfPpr": 318.3,
+      "ptsStd": 292.8
     },
     {
       "team": "GB",
       "position": "TE",
       "games": 13,
-      "ptsPpr": 129.2,
-      "ptsHalfPpr": 101.2,
-      "ptsStd": 73.2
+      "ptsPpr": 131.6,
+      "ptsHalfPpr": 103.1,
+      "ptsStd": 74.6
     },
     {
       "team": "GB",
       "position": "WR",
       "games": 13,
-      "ptsPpr": 429.4,
-      "ptsHalfPpr": 346.9,
-      "ptsStd": 264.4
+      "ptsPpr": 443.4,
+      "ptsHalfPpr": 358.9,
+      "ptsStd": 274.4
     },
     {
       "team": "HOU",
@@ -6552,15 +6552,15 @@
     {
       "team": "JAX",
       "position": "DEF",
-      "games": 12,
-      "ptsPpr": 45,
-      "ptsHalfPpr": 45,
-      "ptsStd": 45
+      "games": 13,
+      "ptsPpr": 50,
+      "ptsHalfPpr": 50,
+      "ptsStd": 50
     },
     {
       "team": "JAX",
       "position": "FB",
-      "games": 12,
+      "games": 13,
       "ptsPpr": 1.2,
       "ptsHalfPpr": 0.7,
       "ptsStd": 0.2
@@ -6568,42 +6568,42 @@
     {
       "team": "JAX",
       "position": "K",
-      "games": 12,
-      "ptsPpr": 98,
-      "ptsHalfPpr": 98,
-      "ptsStd": 98
+      "games": 13,
+      "ptsPpr": 109,
+      "ptsHalfPpr": 109,
+      "ptsStd": 109
     },
     {
       "team": "JAX",
       "position": "QB",
-      "games": 12,
-      "ptsPpr": 197.3,
-      "ptsHalfPpr": 197.3,
-      "ptsStd": 197.3
+      "games": 13,
+      "ptsPpr": 206.14,
+      "ptsHalfPpr": 206.14,
+      "ptsStd": 206.14
     },
     {
       "team": "JAX",
       "position": "RB",
-      "games": 12,
-      "ptsPpr": 202.68,
-      "ptsHalfPpr": 173.68,
-      "ptsStd": 144.68
+      "games": 13,
+      "ptsPpr": 216.58,
+      "ptsHalfPpr": 184.58,
+      "ptsStd": 152.58
     },
     {
       "team": "JAX",
       "position": "TE",
-      "games": 12,
-      "ptsPpr": 115.8,
-      "ptsHalfPpr": 92.3,
-      "ptsStd": 68.8
+      "games": 13,
+      "ptsPpr": 126.6,
+      "ptsHalfPpr": 100.6,
+      "ptsStd": 74.6
     },
     {
       "team": "JAX",
       "position": "WR",
-      "games": 12,
-      "ptsPpr": 417.44,
-      "ptsHalfPpr": 339.44,
-      "ptsStd": 261.44
+      "games": 13,
+      "ptsPpr": 439.84,
+      "ptsHalfPpr": 357.84,
+      "ptsStd": 275.84
     },
     {
       "team": "KC",
@@ -7239,16 +7239,24 @@
     },
     {
       "team": "PIT",
+      "position": "DB",
+      "games": 13,
+      "ptsPpr": 0,
+      "ptsHalfPpr": 0,
+      "ptsStd": 0
+    },
+    {
+      "team": "PIT",
       "position": "DEF",
-      "games": 12,
-      "ptsPpr": 82,
-      "ptsHalfPpr": 82,
-      "ptsStd": 82
+      "games": 13,
+      "ptsPpr": 92,
+      "ptsHalfPpr": 92,
+      "ptsStd": 92
     },
     {
       "team": "PIT",
       "position": "FB",
-      "games": 12,
+      "games": 13,
       "ptsPpr": 0.4,
       "ptsHalfPpr": 0.4,
       "ptsStd": 0.4
@@ -7256,42 +7264,42 @@
     {
       "team": "PIT",
       "position": "K",
-      "games": 12,
-      "ptsPpr": 118,
-      "ptsHalfPpr": 118,
-      "ptsStd": 118
+      "games": 13,
+      "ptsPpr": 127,
+      "ptsHalfPpr": 127,
+      "ptsStd": 127
     },
     {
       "team": "PIT",
       "position": "QB",
-      "games": 12,
-      "ptsPpr": 159.32,
-      "ptsHalfPpr": 158.82,
-      "ptsStd": 158.32
+      "games": 13,
+      "ptsPpr": 167.52,
+      "ptsHalfPpr": 167.02,
+      "ptsStd": 166.52
     },
     {
       "team": "PIT",
       "position": "RB",
-      "games": 12,
-      "ptsPpr": 252.1,
-      "ptsHalfPpr": 216.1,
-      "ptsStd": 180.1
+      "games": 13,
+      "ptsPpr": 278.8,
+      "ptsHalfPpr": 242.3,
+      "ptsStd": 205.8
     },
     {
       "team": "PIT",
       "position": "TE",
-      "games": 12,
-      "ptsPpr": 136.3,
-      "ptsHalfPpr": 110.3,
-      "ptsStd": 84.3
+      "games": 13,
+      "ptsPpr": 139,
+      "ptsHalfPpr": 112.5,
+      "ptsStd": 86
     },
     {
       "team": "PIT",
       "position": "WR",
-      "games": 12,
-      "ptsPpr": 360,
-      "ptsHalfPpr": 284.5,
-      "ptsStd": 209
+      "games": 13,
+      "ptsPpr": 395.7,
+      "ptsHalfPpr": 312.7,
+      "ptsStd": 229.7
     },
     {
       "team": "SEA",
