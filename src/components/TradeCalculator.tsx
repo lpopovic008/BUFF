@@ -12,7 +12,9 @@ import { TradeMonitor } from "@/hooks/useTradeMonitor";
 import { ordinal } from "@/lib/format";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
-import { afterMoves, evenUps, MONITOR_POSITIONS, MonitorPlayer, PICK_TIERS, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
+import { Crown } from "@/components/Crown";
+import { NEON_GRADIENT } from "@/lib/neon";
+import { afterMoves, evenUps, FAIR_SHARE, MONITOR_POSITIONS, MonitorPlayer, PICK_TIERS, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
 
 /** A piece a team could trade: a player, or a future draft pick — and whose it is (none: a pick not yet anyone's). */
 interface Piece {
@@ -136,6 +138,7 @@ function TeamCircle({
   blankClass,
   mineClass = "text-ink-primary",
   onRemove,
+  crowned = false,
 }: {
   label: string;
   /** The side's letter: A, B, C… */
@@ -151,11 +154,13 @@ function TeamCircle({
   mineClass?: string;
   /** Taking the side out of the trade (with three sides or more). */
   onRemove?: () => void;
+  /** Ahead in value: a crown sat on its circle (see Crown). */
+  crowned?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const logo = shown?.logo && failed !== shown.logo ? shown.logo : null;
   return (
-    <div className="flex min-w-0 flex-col items-center gap-1 py-1">
+    <div className="flex min-w-0 flex-col items-center gap-1 pb-1 pt-6">
       <div className="relative">
         <span
           className={`flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-[1.5px] ${
@@ -184,6 +189,19 @@ function TeamCircle({
           chevron={false}
           className="absolute inset-0 cursor-pointer rounded-full opacity-0"
         />
+        {/* Ahead: its crown, worn on the circle as on a head — 40px wide, most of the circle's 48, its band over the
+            circle's top with its ends on the circle's sides — and tipped a little, round the circle's middle so it stays
+            on. (Its band's ends are 35px apart, so they're on the circle 8px down it; they're 32.5px down the crown, so
+            its top's 24.5px over the circle's, and the circle's middle 48.5px down it.) */}
+        {crowned ? (
+          <span
+            className="pointer-events-none absolute left-1/2 top-[-24.5px] -ml-[20px] block h-[34.1px] w-[40px] -rotate-[10deg]"
+            style={{ transformOrigin: "20px 48.5px" }}
+            title="Ahead in value"
+          >
+            <Crown className="block h-full w-full" />
+          </span>
+        ) : null}
         {onRemove ? (
           <button
             type="button"
@@ -334,6 +352,36 @@ function Side({
   );
 }
 
+/** Where the split between two sides' values falls, as a share of the bar from its left, at the edges of fair (see
+ * FAIR_SHARE): the smaller within FAIR_SHARE of the bigger. */
+const FAIR_FROM = (1 - FAIR_SHARE) / (2 - FAIR_SHARE);
+const FAIR_TO = 1 / (2 - FAIR_SHARE);
+
+/**
+ * Two values against each other: a bar split between them, the winner's share (`ahead`, none while it's fair) in color
+ * — the neon for a Commish Pro member (`neon`), else the theme's cyan — and the other's in the ink; and marked over its
+ * middle, the span the split falls in when they're within FAIR_SHARE of each other — fair — so it shows at a glance
+ * how near fair it is.
+ */
+function ValueBar({ left, right, ahead, neon }: { left: number; right: number; ahead: "left" | "right" | null; neon: boolean }) {
+  const total = left + right;
+  const paint = (side: "left" | "right") =>
+    side !== ahead ? { className: "bg-ink-primary" } : neon ? { className: "", style: { background: NEON_GRADIENT } } : { className: "bg-accent" };
+  const [l, r] = [paint("left"), paint("right")];
+  return (
+    <div className="relative flex h-1.5 w-full gap-0.5" aria-hidden>
+      <span className={`h-full ${l.className}`} style={{ ...l.style, width: `${total > 0 ? (left / total) * 100 : 50}%` }} />
+      <span className={`h-full ${r.className}`} style={{ ...r.style, width: `${total > 0 ? (right / total) * 100 : 50}%` }} />
+      {/* The fair span: a faint box over the middle, a tick at each edge standing above and below the bar. */}
+      <span
+        className="absolute -bottom-1 -top-1 border-x border-ink-primary bg-ink-primary/15"
+        style={{ left: `${FAIR_FROM * 100}%`, width: `${(FAIR_TO - FAIR_FROM) * 100}%` }}
+        title="Fair: within 5%"
+      />
+    </div>
+  );
+}
+
 /**
  * A side's take, in a trade among three or more: what it gives (its total, at the left) against what it gets (at the
  * right), a bar split between them — the side's share of what changes hands its way, lit — and how it comes out under it.
@@ -345,6 +393,7 @@ function TradeBar({
   fair,
   you,
   mineInk,
+  neon,
   points,
 }: {
   gives: number;
@@ -353,10 +402,11 @@ function TradeBar({
   fair: boolean;
   you: boolean;
   mineInk: string;
+  /** A Commish Pro member's: the bar's lit share in the neon. */
+  neon: boolean;
   /** The projected points for the rest of the season of the players it gives and of those it gets, and over how many weeks. */
   points?: { gives: number | null; gets: number | null; weeks: number };
 }) {
-  const total = gives + gets;
   return (
     <div className="flex flex-col gap-1 pt-1">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
@@ -364,10 +414,8 @@ function TradeBar({
           <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Gives</span>
           <span className="text-base font-extrabold tabular-nums text-ink-primary">{grade(gives)}</span>
         </span>
-        <div className="flex h-1.5 w-full gap-0.5" aria-hidden>
-          <span className="h-full bg-ink-muted" style={{ width: `${total > 0 ? (gives / total) * 100 : 50}%` }} />
-          <span className="h-full bg-ink-primary" style={{ width: `${total > 0 ? (gets / total) * 100 : 50}%` }} />
-        </div>
+        {/* Its own share (what it gives, as a side's own share is between two) lit when it comes out ahead. */}
+        <ValueBar left={gives} right={gets} ahead={!fair && net > 0 ? "left" : null} neon={neon} />
         <span className="flex flex-col items-end leading-none">
           <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Gets</span>
           <span className="text-base font-extrabold tabular-nums text-ink-primary">{grade(gets)}</span>
@@ -643,8 +691,18 @@ export function TradeCalculator({
           ahead ? "give" : "get"
         )
       : [];
+  // Who's ahead in value, crowned: between two, the side the verdict has winning; among more, the side that comes
+  // out furthest up. None while it's fair, or nothing's in it.
+  const crowned = (() => {
+    if (!any) return null;
+    if (!many) return verdict.fair || total <= 0 ? null : verdict.margin > 0 ? 0 : 1;
+    let best: number | null = null;
+    tallies.forEach((t, i) => {
+      if (!t.fair && t.shownNet > 0 && (best === null || t.shownNet > tallies[best].shownNet)) best = i;
+    });
+    return best;
+  })();
   const [leftName, rightName] = names;
-  const winner = verdict.margin > 0 ? leftName : rightName;
   const pickedElsewhere = (i: number) => new Set(sides.filter((_, j) => j !== i).map((s) => s.team));
   const teamOptions = (i: number) =>
     monitor.teams.map((t) => ({ value: t.rosterId, label: t.name, className: t.mine ? mineInk : undefined, disabled: pickedElsewhere(i).has(t.rosterId) }));
@@ -674,6 +732,7 @@ export function TradeCalculator({
                 blank={i === 0 && owners[0] !== null && side.team === null && mine ? mine.name : "Any team"}
                 blankClass={i === 0 && owners[0] !== null && side.team === null && mine ? mineInk : undefined}
                 onRemove={many ? () => removeSide(i) : undefined}
+                crowned={crowned === i}
               />
             }
             pieces={piecesOf(side)}
@@ -704,6 +763,7 @@ export function TradeCalculator({
                   fair={tallies[i].fair}
                   you={yours(i)}
                   mineInk={mineInk}
+                  neon={member}
                   points={{ gives: rosTotal(piecesOf(side)), gets: rosTotal(getsOf(i)), weeks: ros?.weeks ?? 0 }}
                 />
               ) : null
@@ -722,21 +782,13 @@ export function TradeCalculator({
           {/* Who comes out ahead: each side's total (added value and all), a bar split between them, and the verdict. */}
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
             <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">{grade(verdict.give.total)}</span>
-            <div className="flex h-1.5 w-full gap-0.5" aria-hidden>
-              <span className="h-full bg-ink-muted" style={{ width: `${total > 0 ? (verdict.give.total / total) * 100 : 50}%` }} />
-              <span className="h-full bg-ink-primary" style={{ width: `${total > 0 ? (verdict.get.total / total) * 100 : 50}%` }} />
-            </div>
+            <ValueBar left={verdict.give.total} right={verdict.get.total} ahead={verdict.fair ? null : verdict.margin > 0 ? "left" : "right"} neon={member} />
             <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">{grade(verdict.get.total)}</span>
           </div>
           {/* Under it, each side's players' projected points for the rest of the season, at its own end. */}
           <PointsUnder left={rosTotal(piecesOf(sides[0]))} right={rosTotal(piecesOf(sides[1]))} weeks={ros?.weeks ?? 0} />
-          <span
-            className={`text-center text-xs font-extrabold uppercase tracking-wide ${
-              verdict.fair ? "text-ink-primary" : yours(verdict.margin > 0 ? 0 : 1) ? "text-status-good" : yours(0) || yours(1) ? "text-status-critical" : "text-ink-primary"
-            }`}
-          >
-            {verdict.fair ? "Fair" : `${winner} wins by ${Math.abs(verdict.shownMargin)}`}
-          </span>
+          {/* Fair, said so; else the bar's colored side says who's ahead. */}
+          {verdict.fair ? <span className="text-center text-xs font-extrabold uppercase tracking-wide text-ink-primary">Fair</span> : null}
 
           {/* What would even it out: ahead, pieces of the first side's to add; behind, pieces of the second's to ask for. */}
           {balancers.length > 0 ? (

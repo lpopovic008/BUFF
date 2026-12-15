@@ -7,6 +7,7 @@ import { AnalyzedTrade, chartPieces, filterTrades, NEON_SIDE, playerRoute, TRADE
 import { abbreviateFirstName } from "@/lib/format";
 import { inkClass, inkColor, NEON_GRADIENT, NEON_STOPS, paintBg } from "@/lib/neon";
 import { useProMember } from "@/lib/billing";
+import { Crown } from "@/components/Crown";
 import { TradeViewer } from "@/components/TradeViewer";
 import { useProAccess } from "@/lib/billing";
 import { shownGrade, valueGrade } from "@/lib/player-values";
@@ -27,25 +28,6 @@ function shortName(asset: Pick<TradeAsset, "label" | "position">): string {
 
 /** A side's color for its names and values on the chart: its own — the neon (a Commish Pro member's) only for its lines. */
 const textColor = (color: string) => (color === NEON_SIDE ? "var(--ink-primary)" : color);
-
-/** A crown over the side ahead now: in the neon for a Commish Pro member, else the ink. */
-function Crown({ neon }: { neon: boolean }) {
-  const id = `crown-${useId().replace(/:/g, "")}`;
-  return (
-    <svg viewBox="0 0 20 14" aria-hidden className={`h-3 w-[1.15rem] ${neon ? "" : "text-ink-primary"}`}>
-      {neon ? (
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">
-            {NEON_STOPS.map((stop) => (
-              <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
-            ))}
-          </linearGradient>
-        </defs>
-      ) : null}
-      <path d="M1.5 12.5h17l-1.4-9.5-4.3 3.9L10 1l-2.8 5.9L2.9 3z" fill={neon ? `url(#${id})` : "currentColor"} />
-    </svg>
-  );
-}
 
 function grade(value: number): number {
   return shownGrade(valueGrade(value));
@@ -432,7 +414,6 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
   // Each side's color (see tradeSideColors): a Commish Pro member's own in the neon.
   const colors = tradeSideColors(trade.sides, useProMember());
   const colorOf = (side: TradeSide) => colors[Math.max(0, trade.sides.indexOf(side))];
-  const member = colors.includes(NEON_SIDE);
   // The sides side by side — the same columns at the top (their names) as at the foot (their totals) — the last
   // against the right wall, mirrored (see `mirrored`).
   const n = trade.sides.length;
@@ -501,7 +482,7 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
                   {/* Ahead now: its crown. */}
                   {side === leader && side.now > 0 ? (
                     <span className="absolute bottom-full left-1/2 -translate-x-1/2" title={`${side.team} — worth the most now`}>
-                      <Crown neon={member} />
+                      <Crown className="h-3.5 w-[1.15rem]" />
                     </span>
                   ) : null}
                 </span>
