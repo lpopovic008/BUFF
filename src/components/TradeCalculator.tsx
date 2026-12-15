@@ -2,7 +2,8 @@
 
 import { PickFigure } from "@/components/ui/Icon";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { TradeCalcFloorContext } from "@/components/FloorTradeCalc";
+import { CalcPiece, TradeCalcFloorContext } from "@/components/FloorTradeCalc";
+import { useRestOfSeason } from "@/hooks/useRestOfSeason";
 import { FloatingList, FloatingOption, Select, type SelectOption } from "@/components/ui/Dropdown";
 import { playSound } from "@/lib/sound";
 import { useProMember } from "@/lib/billing";
@@ -119,12 +120,14 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
 }
 
 /**
- * A side's team, picked in a circle in the middle of its column: empty with a plus in it until one's picked, then its
+ * A side's team, picked in a circle in the middle of its column: empty with its side's letter in it (`letter`) until
+ * one's picked, then its
  * team's logo (its initial, with none), its name under it. A tap on it picks from the league's teams (as a dropdown
  * does). `shown`: the team in it — picked, or taken to be yours (see TradeCalculator).
  */
 function TeamCircle({
   label,
+  letter,
   shown,
   value,
   onPick,
@@ -135,6 +138,8 @@ function TeamCircle({
   onRemove,
 }: {
   label: string;
+  /** The side's letter: A, B, C… */
+  letter: string;
   shown: { name: string; logo: string | null; mine?: boolean } | null;
   value: number | null;
   onPick: (rosterId: number | null) => void;
@@ -166,7 +171,7 @@ function TeamCircle({
               <span className="text-lg font-extrabold uppercase text-ink-primary">{shown.name.charAt(0)}</span>
             )
           ) : (
-            <span className="text-2xl font-light leading-none">+</span>
+            <span className="text-lg font-extrabold leading-none">{letter}</span>
           )}
         </span>
         {/* The league's teams, opened by a tap anywhere on the circle. */}
@@ -255,8 +260,6 @@ function Side({
   pool,
   label,
   added,
-  ownerName,
-  showOwner,
   destination,
   onAdd,
   onRemove,
@@ -269,9 +272,6 @@ function Side({
   label: string;
   /** KTC's added value this side's due on top of its pieces (see weighTrades), shown as a line of its own. */
   added: number;
-  ownerName: (rosterId: number) => string;
-  /** Whose each piece is, under it — with no team picked for the side. */
-  showOwner: boolean;
   /** Where each piece goes, picked at the right of its row — in a trade among three or more. */
   destination: ((p: Piece) => Destination) | null;
   onAdd: (id: string) => void;
@@ -305,7 +305,6 @@ function Side({
                 ) : (
                   <span className="min-w-0 truncate text-xs font-bold text-ink-primary">{p.label}</span>
                 )}
-                {showOwner && p.owner !== ANY_TEAM ? <span className="truncate text-[0.625rem] uppercase text-ink-muted">{ownerName(p.owner)}</span> : null}
               </span>
               {p.player ? <span className={`shrink-0 text-[0.625rem] font-semibold uppercase ${POSITION_TEXT_COLOR[p.position] ?? "text-ink-muted"}`}>{p.position}</span> : null}
               <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-ink-primary">{p.value != null ? grade(p.value) : "–"}</span>
@@ -522,37 +521,49 @@ export function TradeCalculator({
   const sideName = (i: number) => (owners[i] === null ? `Side ${"ABCD"[i]}` : teamName(owners[i]!));
   const yours = (i: number) => !!mine && owners[i] === mine.rosterId;
   const names = sides.map((_, i) => sideName(i));
-  const nameOfKey = (key: number | null) => (key === null ? null : names[sides.findIndex((s) => s.key === key)]);
   const logoOf = (i: number) => (owners[i] === null ? null : (monitor.teams.find((t) => t.rosterId === owners[i])?.logo ?? null));
   const gives = (name: string) => `${name} gives`;
   const any = chosen.size > 0;
   const fresh = !any && sides.length === 2 && sides.every((s) => s.team === null);
 
-  // What's in it, on the room's floor where there's one.
+  // Each player's projected points for the rest of the season (see useRestOfSeason).
+  const ros = useRestOfSeason(monitor.season, monitor.lastWeek, monitor.scoring);
+  const rosOf = (p: Piece) => (p.player && ros ? (ros.get(baseId(p.id)) ?? 0) : null);
+  const value = (id: string) => pieceOf(id)?.value ?? 0;
+  const indexOfKey = (key: number) => sides.findIndex((s) => s.key === key);
+  // Every side weighed, one pair of sides at a time (see weighTrades).
+  const tallies = weighTrades(
+    sides.length,
+    sides.flatMap((s, i) => s.gives.flatMap((g) => (g.to === null ? [] : [{ value: value(g.id), from: i, to: indexOfKey(g.to) }])))
+  );
+
+  // What's in it, on the room's floor where there's one: each side's pieces, its added value stood behind them, and the
+  // points it's projected to gain for the rest of the season with the players it gets, less those it gives up.
   const toFloor = useContext(TradeCalcFloorContext);
-  const floorKey = JSON.stringify([names, sides.map((s) => s.gives)]);
+  const floorKey = JSON.stringify([names, sides.map((s) => s.gives), tallies.map((t) => t.added), !!ros]);
   useEffect(() => {
     if (!toFloor) return;
+    const asPiece = (p: Piece): CalcPiece => ({ id: p.id, playerId: p.player ? baseId(p.id) : undefined, label: p.label, position: p.position, value: p.value, ros: rosOf(p) });
+    // What each side gets: the other's, between two; among more, every other side's sent its way.
+    const getsOf = (i: number) =>
+      sides.flatMap((o, j) => (j === i ? [] : piecesOf(o).filter((p) => (many ? o.gives.find((g) => g.id === p.id)?.to === sides[i].key : true))));
+    const points = (i: number) => {
+      if (!ros) return null;
+      const sum = (list: Piece[]) => list.reduce((t, p) => t + (rosOf(p) ?? 0), 0);
+      return sum(getsOf(i)) - sum(piecesOf(sides[i]));
+    };
     toFloor(
       any
         ? {
-            sides: sides.map((s, i) => ({
-              title: many ? names[i] : gives(names[i]),
-              pieces: piecesOf(s).map((p) => {
-                const to = s.gives.find((g) => g.id === p.id)?.to ?? null;
-                return { id: p.id, playerId: p.player ? baseId(p.id) : undefined, label: p.label, position: p.position, value: p.value, to: many ? (nameOfKey(to) ?? "?") : undefined };
-              }),
-              // Among three or more, what it gets too: every other side's pieces sent its way.
-              gets: many
-                ? sides.flatMap((o, j) =>
-                    j === i
-                      ? []
-                      : piecesOf(o)
-                          .filter((p) => o.gives.find((g) => g.id === p.id)?.to === s.key)
-                          .map((p) => ({ id: p.id, playerId: p.player ? baseId(p.id) : undefined, label: p.label, position: p.position, value: p.value, from: names[j] }))
-                  )
-                : undefined,
-            })),
+            sides: sides.map((s, i) => {
+              const extra: CalcPiece[] = tallies[i].added > 0 ? [{ id: `adjust-${s.key}`, label: `+${grade(tallies[i].added)}`, position: "ADJ", value: tallies[i].added }] : [];
+              return {
+                title: many ? names[i] : "",
+                pieces: [...piecesOf(s).map(asPiece), ...extra],
+                gets: many ? getsOf(i).map(asPiece) : undefined,
+                points: points(i),
+              };
+            }),
           }
         : null
     );
@@ -561,13 +572,6 @@ export function TradeCalculator({
   }, [toFloor, floorKey]);
   useEffect(() => (toFloor ? () => toFloor(null) : undefined), [toFloor]);
 
-  const value = (id: string) => pieceOf(id)?.value ?? 0;
-  const indexOfKey = (key: number) => sides.findIndex((s) => s.key === key);
-  // Every side weighed, one pair of sides at a time (see weighTrades).
-  const tallies = weighTrades(
-    sides.length,
-    sides.flatMap((s, i) => s.gives.flatMap((g) => (g.to === null ? [] : [{ value: value(g.id), from: i, to: indexOfKey(g.to) }])))
-  );
   // Between two, as before: the first side's view of it.
   const [left, right] = [sides[0].gives.map((g) => g.id), sides[1].gives.map((g) => g.id)];
   const verdict = weighTrade(left.map(value), right.map(value));
@@ -617,6 +621,7 @@ export function TradeCalculator({
             team={
               <TeamCircle
                 label={`Side ${"ABCD"[i]}'s team`}
+                letter={"ABCD"[i]}
                 shown={owners[i] === null ? null : { name: teamName(owners[i]!), logo: monitor.teams.find((t) => t.rosterId === owners[i])?.logo ?? null, mine: yours(i) }}
                 mineClass={mineInk}
                 value={side.team}
@@ -631,8 +636,6 @@ export function TradeCalculator({
             pool={poolFor(i)}
             label={`Add to what ${gives(names[i])}`}
             added={tallies[i].added}
-            ownerName={teamName}
-            showOwner={owners[i] === null}
             destination={
               many
                 ? (p) => ({

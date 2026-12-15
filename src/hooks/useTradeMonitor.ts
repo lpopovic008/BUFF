@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getLeague, getLeagueRosters, getLeagueUsers, getTradedPicks, isDynastyLeague, leagueQBFormat, teamAvatarUrl } from "@/lib/sleeper";
-import { buildLiveStandings, regularSeasonWeeksOf } from "@/lib/league-data";
+import { buildLiveStandings, lastWeekOf, regularSeasonWeeksOf } from "@/lib/league-data";
 import { loadPlayerIdIndex, resolvePlayers } from "@/lib/players";
 import { positionValuesById, seasonLinesById } from "@/lib/matchup-players";
 import { normalizeName } from "@/lib/name-match";
@@ -43,6 +43,8 @@ export interface TradeMonitor {
   leagueName: string;
   season: string;
   scoring?: Record<string, number>;
+  /** The season's last week, its championship's (see lastWeekOf) — how far a player's rest of the season runs. */
+  lastWeek: number;
   dynasty: boolean;
   playoffTeams: number;
   teams: MonitorTeam[];
@@ -179,6 +181,7 @@ export function useTradeMonitor(leagueId: string, myUserId: string | null): Trad
         leagueName: league.name,
         season: league.season,
         scoring: league.scoring_settings,
+        lastWeek: lastWeekOf(league),
         dynasty,
         playoffTeams,
         teams,
