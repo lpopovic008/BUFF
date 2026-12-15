@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { ReflectionBlurOverlay } from "@/components/ReflectionBlur";
 import { LIST_MOVE, listPosition } from "@/hooks/useListScroll";
 import { REFLECTION_REACH_PX } from "@/lib/reflection";
 
@@ -224,6 +225,8 @@ export function FloorReflection({
         className={`absolute inset-x-0 bottom-full origin-bottom overflow-hidden [transform:scaleY(-1)] [&>*_*]:!animate-none [&>*_*]:!transition-none ${className}`}
         style={style}
       />
+      {/* Blurred as every reflection is: sharp where it meets the floor, more and more blurred down from it. */}
+      <ReflectionBlurOverlay />
     </div>
   );
 }

@@ -72,13 +72,14 @@ const LINE_LEAST_PX = 48;
 const ROWS_GAP_PX = 6;
 /** The sizes the numbers on the line, the rows and the weeks are drawn at, least and most — as big as their week's slot
  * lets them be; and a character's width in the app's monospaced font, a share of its size. */
-const POINTS_PX = [10, 13] as const;
+const POINTS_PX = [7, 12] as const;
 const STAT_PX = [9, 12] as const;
 const WEEK_PX = [9, 13] as const;
 const CHAR = 0.6;
+/** The ring at what he was projected, and the dot at what he scored — small enough to sit inside the ring (px). */
+const DOT_RING_R = 2.75;
+const DOT_R = 1.9;
 const between = ([least, most]: readonly [number, number], v: number) => Math.min(most, Math.max(least, v));
-/** The shortest stretch of the points line drawn between two numbers (px). */
-const LEAST_STRETCH_PX = 5;
 
 /** How strong a step's fill is in its grade's color at the row's foot (see WallLine's `grade`), and how far up the step
  * it's faded to none. */
@@ -92,9 +93,10 @@ const statText = (v: number) => (Number.isInteger(v) ? `${v}` : v.toFixed(1));
 /**
  * His fantasy points as a line across the back wall: a slot for every game of the season (all 18 weeks, those to come
  * too — or every season of his), across the whole wall, a little in from its edges (EDGE_PX), along the top his
- * opponent's logo each week and the week under it; his points written where each game's point is (his best bold), all
- * joined in one line that stops short of each number (on across his byes, at none for a game he missed), a faint ring
- * at what he was projected. Under it, a row for each of his `stats` (see ChartStat): a stepped line, flat across each
+ * opponent's logo each week and the week under it; a white dot at each game's points, all joined in one line (on across
+ * his byes, at none for a game he missed), a faint ring at what he was projected — the dot sitting inside it where they
+ * meet; his points written to the hundredth along the line's top, each over its game (his best bold), and what he was
+ * projected along its foot. Under it, a row for each of his `stats` (see ChartStat): a stepped line, flat across each
  * game's slot at what he had of it (against his best at it), its number over it, and straight up or down to the next at
  * the slots' edge — at none for a game he missed, nothing across his byes — a little room kept between one
  * row and the next (ROW_SPACE_PX). The stats' names aren't drawn (no room's been found for them that wouldn't take
@@ -108,11 +110,14 @@ export function WallLine({
   label,
   stats = [],
   grade,
+  edge = EDGE_PX,
 }: {
   games: ChartGame[];
   label: string;
   stats?: ChartStat[];
   grade?: (key: string, value: number) => StatTier | null;
+  /** How far in from its sides its slots start (px). */
+  edge?: number;
 }) {
   const [svg, setSvg] = useState<SVGSVGElement | null>(null);
   const box = useBox(svg);
@@ -120,11 +125,12 @@ export function WallLine({
   const h = box?.height ?? 0;
   const n = games.length;
   // Each game's slot: the whole wall shared between them, a little in from its edges.
-  const col = Math.max(8, (w - 2 * EDGE_PX) / Math.max(1, n));
-  const x = (i: number) => EDGE_PX + (i + 0.5) * col;
+  const col = Math.max(8, (w - 2 * edge) / Math.max(1, n));
+  const x = (i: number) => edge + (i + 0.5) * col;
   // The numbers as big as their slots let them be: the weeks', his points', his stats'.
   const weekPx = between(WEEK_PX, (col - 2) / (Math.max(2, ...games.map((g) => g.tag.length)) * CHAR));
-  const pointsPx = between(POINTS_PX, col * 0.5);
+  // His points and his projections written to the hundredth: as big as fits five figures across a slot.
+  const pointsPx = between(POINTS_PX, (col - 1) / (5 * CHAR));
   const statPx = between(STAT_PX, col * 0.46);
   // Along the top: each week's opponent's logo, as big as its slot lets it be, and the week under it.
   const logo = Math.max(9, Math.min(18, col - 6));
@@ -133,34 +139,23 @@ export function WallLine({
   const header = weekY + 4;
   // The points line, about a quarter of the wall (no less than leaves it LINE_LEAST_PX to draw in); the rows of stats
   // sharing the rest, down to the wall's foot.
-  const lineBlock = stats.length > 0 ? Math.min(h, Math.max(header + LINE_LEAST_PX + ROWS_GAP_PX, h * LINE_SHARE)) : h;
+  const lineBlock = stats.length > 0 ? Math.min(h, Math.max(header + 2 * pointsPx + LINE_LEAST_PX + ROWS_GAP_PX, h * LINE_SHARE)) : h;
   const rowH = stats.length > 0 ? Math.max(14, (h - lineBlock) / stats.length) : 0;
   const rowsTop = h - rowH * stats.length;
-  // His points, from none at the line's foot to his most at its top — room over and under for their numbers.
-  const plotTop = header + pointsPx;
-  const plotBottom = (stats.length > 0 ? rowsTop - ROWS_GAP_PX : h) - pointsPx * 0.6;
+  // His points written along the line's top, each over its game; what he was projected along its foot — and between
+  // them, the line: from none at its foot to his most at its top.
+  const scoredY = header + pointsPx;
+  const plotTop = scoredY + DOT_RING_R + 4;
+  const projectedY = (stats.length > 0 ? rowsTop - ROWS_GAP_PX : h) - 2;
+  const plotBottom = projectedY - pointsPx - DOT_RING_R - 3;
   const most = Math.max(5, ...games.map((g) => Math.max(g.value ?? 0, g.projected ?? 0)));
   const best = Math.max(...games.map((g) => g.value ?? -1));
   const y = (v: number) => plotTop + Math.max(0, plotBottom - plotTop) * (1 - v / most);
-  // Each game's points: to the tenth where there's the room, else whole.
-  const tenths = col >= 4 * pointsPx * CHAR + 2;
-  const pointsText = (v: number) => (tenths ? v.toFixed(1) : `${Math.round(v)}`);
-  // The games with points, in order (a game he missed at none), joined one to the next — each stretch stopping short
-  // of the numbers at its ends, so it never runs through them.
-  const points = games.flatMap((g, i) => (g.value === null ? [] : [{ x: x(i), y: y(g.value), half: (pointsText(g.value).length * pointsPx * CHAR) / 2 + 2 }]));
-  const halfTall = pointsPx * 0.55 + 1;
-  const segments = points.slice(1).flatMap((q, k) => {
-    const p = points[k];
-    const [dx, dy] = [q.x - p.x, q.y - p.y];
-    // How far along the stretch it leaves the box round each end's number.
-    const out = (half: number) => Math.min(dx ? half / Math.abs(dx) : Infinity, dy ? halfTall / Math.abs(dy) : Infinity);
-    const [a, b] = [out(p.half), out(q.half)];
-    // Too little left between them to read as a line (numbers side by side): none.
-    if (a + b >= 1 || (1 - a - b) * Math.hypot(dx, dy) < LEAST_STRETCH_PX) return [];
-    return [`M${(p.x + dx * a).toFixed(1)},${(p.y + dy * a).toFixed(1)}L${(q.x - dx * b).toFixed(1)},${(q.y - dy * b).toFixed(1)}`];
-  });
+  const pointsText = (v: number) => v.toFixed(2);
+  // The games with points, in order (a game he missed at none), joined one to the next through each one's dot.
+  const points = games.flatMap((g, i) => (g.value === null ? [] : [{ x: x(i), y: y(g.value) }]));
+  const line = points.map((p, k) => `${k === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
   const id = useId().replace(/:/g, "");
-  const halo = { stroke: "var(--page)", strokeWidth: 3, paintOrder: "stroke" as const };
   return (
     <svg ref={setSvg} role="group" aria-label={label} className="absolute inset-0 block h-full w-full select-none overflow-visible">
       {w > 0 && h > 0 ? (
@@ -188,7 +183,7 @@ export function WallLine({
           {/* What he was projected each week he played, and each still to come: a faint ring, over or under his points. */}
           {games.map((g, i) =>
             (g.value !== null || g.future) && g.projected != null ? (
-              <circle key={`${g.key}-projected`} cx={x(i)} cy={y(Math.max(0, g.projected))} r={2.75} fill="none" stroke="var(--ink-primary)" strokeOpacity={0.35} strokeWidth={1.25} pointerEvents="none" />
+              <circle key={`${g.key}-projected`} cx={x(i)} cy={y(Math.max(0, g.projected))} r={DOT_RING_R} fill="none" stroke="var(--ink-primary)" strokeOpacity={0.35} strokeWidth={1.25} pointerEvents="none" />
             ) : null
           )}
           {/* A row for each stat: a stepped line, flat across each game's slot at its level, its number over it. */}
@@ -266,28 +261,34 @@ export function WallLine({
               </g>
             );
           })}
-          {/* His points' line, stopping short of each number. */}
-          <path d={segments.join("")} fill="none" stroke="var(--ink-primary)" strokeOpacity={0.8} strokeWidth={1.5} strokeLinecap="round" />
-          {/* His points each game he played, where its point is (none, one he missed); his best bold. */}
-          {games.map((g, i) => {
-            if (g.value === null) return null;
-            const starred = g.value === best && best > 0;
-            return (
-              <text
-                key={g.key}
-                x={x(i)}
-                y={y(g.value) + pointsPx * 0.35}
-                textAnchor="middle"
-                role="img"
-                aria-label={g.label}
-                {...halo}
-                className={`tabular-nums ${starred ? "fill-[var(--ink-primary)] font-extrabold" : "fill-[var(--ink-primary)] font-semibold"}`}
-                style={{ fontSize: pointsPx }}
-              >
-                {pointsText(g.value)}
+          {/* His points' line, through each game's dot. */}
+          <path d={line} fill="none" stroke="var(--ink-primary)" strokeOpacity={0.8} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+          {/* His points each game he played: a white dot where its point is (inside the ring of what he was projected,
+              where they meet) — and written along the top, over it (his best bold). */}
+          {games.map((g, i) =>
+            g.value === null ? null : (
+              <g key={g.key} role="img" aria-label={g.label}>
+                <circle cx={x(i)} cy={y(g.value)} r={DOT_R} fill="var(--ink-primary)" />
+                <text
+                  x={x(i)}
+                  y={scoredY}
+                  textAnchor="middle"
+                  className={`tabular-nums fill-[var(--ink-primary)] ${g.value === best && best > 0 ? "font-extrabold" : "font-semibold"}`}
+                  style={{ fontSize: pointsPx }}
+                >
+                  {pointsText(g.value)}
+                </text>
+              </g>
+            )
+          )}
+          {/* What he was projected each game, written along the foot, under its ring. */}
+          {games.map((g, i) =>
+            (g.value !== null || g.future) && g.projected != null ? (
+              <text key={`${g.key}-projected-text`} x={x(i)} y={projectedY} textAnchor="middle" className="tabular-nums fill-[var(--ink-muted)] font-semibold" style={{ fontSize: pointsPx }} aria-hidden>
+                {pointsText(Math.max(0, g.projected))}
               </text>
-            );
-          })}
+            ) : null
+          )}
         </>
       ) : null}
     </svg>

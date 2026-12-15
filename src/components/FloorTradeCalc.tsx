@@ -1,6 +1,7 @@
 "use client";
 
 import { PickFigure } from "@/components/ui/Icon";
+import { BlurredReflection } from "@/components/ReflectionBlur";
 import { createContext, useEffect, useState } from "react";
 import { FACE_PX, PHOTO_FADE } from "@/components/FloorTradeMove";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
@@ -120,7 +121,9 @@ function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
       </div>
       {/* Its reflection: the same turned over about its foot, fading away from it. */}
       <div className="absolute bottom-0 left-0 -translate-x-1/2 scale-y-[-1]" style={{ transformOrigin: "bottom center" }}>
-        <div style={{ maskImage: reflectionFade(reachAt(width)), WebkitMaskImage: reflectionFade(reachAt(width)) }}>{photo(true)}</div>
+        <div style={{ maskImage: reflectionFade(reachAt(width)), WebkitMaskImage: reflectionFade(reachAt(width)) }}>
+          <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
+        </div>
       </div>
     </>
   );
@@ -175,7 +178,9 @@ function FloorNumber({ n }: { n: Standing }) {
         <Rising>{text}</Rising>
       </div>
       <div className={`absolute bottom-0 ${side} scale-y-[-1]`} style={{ transformOrigin: "bottom center" }}>
-        <div style={{ maskImage: reflectionFade(n.reach), WebkitMaskImage: reflectionFade(n.reach) }}>{text}</div>
+        <div style={{ maskImage: reflectionFade(n.reach), WebkitMaskImage: reflectionFade(n.reach) }}>
+          <BlurredReflection reach={n.reach}>{text}</BlurredReflection>
+        </div>
       </div>
     </div>
   );

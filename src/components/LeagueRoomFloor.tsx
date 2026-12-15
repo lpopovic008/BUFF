@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { SvgBlurredReflection } from "@/components/ReflectionBlur";
 import { REFLECTION_REACH_PX } from "@/lib/reflection";
 import { createPortal } from "react-dom";
 import { FLOOR_TILT, HORIZON_SHARE, PERSPECTIVE_PX } from "@/lib/grid-room";
@@ -410,13 +411,15 @@ function FloorButtonsDrawn({
       </defs>
       {/* Their reflections in the floor, upside down under them, fading out as they go. */}
       <g mask={`url(#${fade})`}>
-        {slots.map(({ action, down }) => (
-          <g key={action.id}>
-            {down.faces.map((f, j) => (
-              <path key={j} d={f.d} fill={f.fill} {...(f.edge ? edge : seamless(f.fill))} />
-            ))}
-          </g>
-        ))}
+        <SvgBlurredReflection id={`${fade}-blur`} top={reflectTop} span={Math.min(Math.max(0, reflectBottom - reflectTop), REFLECTION_REACH_PX)}>
+          {slots.map(({ action, down }) => (
+            <g key={action.id}>
+              {down.faces.map((f, j) => (
+                <path key={j} d={f.d} fill={f.fill} {...(f.edge ? edge : seamless(f.fill))} />
+              ))}
+            </g>
+          ))}
+        </SvgBlurredReflection>
       </g>
       {slots.map(({ action, up, hit }) => (
         <g

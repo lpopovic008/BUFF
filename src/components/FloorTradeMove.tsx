@@ -1,6 +1,7 @@
 "use client";
 
 import { PickFigure } from "@/components/ui/Icon";
+import { BlurredReflection, SvgBlurredReflection } from "@/components/ReflectionBlur";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
 import { createContext, useId, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
@@ -411,7 +412,7 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
       <div className="absolute bottom-0 left-0" style={{ transform: "translateX(-50%) scaleY(-1)", transformOrigin: "bottom center" }}>
         {/* (Gone as far down the floor as every reflection is, at this face's size: see reflection.ts.) */}
         <div style={{ maskImage: reflectionFade(REFLECTION_REACH_PX * scale), WebkitMaskImage: reflectionFade(REFLECTION_REACH_PX * scale) }}>
-          {face(true)}
+          <BlurredReflection reach={REFLECTION_REACH_PX * scale}>{face(true)}</BlurredReflection>
         </div>
       </div>
     </>
@@ -523,11 +524,13 @@ function FloorTimeline({
         </defs>
         {/* Its pins' reflection in the floor, turned over about the rail and fading away from it. */}
         <g mask={`url(#${id}-mask)`} opacity={0.25} aria-hidden>
-          {pins.map((p) => (
-            <g key={`m${p.i}`} transform={`matrix(1 0 0 -1 0 ${2 * (p.y + RAIL_HIGH_PX)})`}>
-              {drawPin(p)}
-            </g>
-          ))}
+          <SvgBlurredReflection id={`${id}-pins`} top={railY} span={Math.min(PIN_SHOWN_PX, REFLECTION_REACH_PX)}>
+            {pins.map((p) => (
+              <g key={`m${p.i}`} transform={`matrix(1 0 0 -1 0 ${2 * (p.y + RAIL_HIGH_PX)})`}>
+                {drawPin(p)}
+              </g>
+            ))}
+          </SvgBlurredReflection>
         </g>
         <polygon points={railTop} fill="var(--ink-primary)" fillOpacity={0.18} />
         <polygon points={railFront} fill="var(--ink-primary)" fillOpacity={0.4} />

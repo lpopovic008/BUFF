@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { SvgBlurredReflection } from "@/components/ReflectionBlur";
 import { REFLECTION_REACH_PX } from "@/lib/reflection";
 import { PlayerHeadshot } from "@/components/PlayerHeadshot";
 import { floorDepth, floorPoint, floorScale, HORIZON_SHARE } from "@/lib/grid-room";
@@ -238,7 +239,9 @@ export function FloorBars({
       <ellipse cx={box.width / 2} cy={(yF + yB) / 2} rx={box.width * 0.48} ry={Math.max(10, (yF - yB) * 2.2)} fill={`url(#${id}-glow)`} />
       {/* Their reflection in the floor. */}
       <g mask={`url(#${id}-mask)`} opacity={0.22} aria-hidden>
-        <g transform={`matrix(1 0 0 -1 0 ${2 * yF})`}>{bars.map((b, k) => drawBar(b, k, true))}</g>
+        <SvgBlurredReflection id={`${id}-bars`} top={yF} span={Math.min(tallest, REFLECTION_REACH_PX)}>
+          <g transform={`matrix(1 0 0 -1 0 ${2 * yF})`}>{bars.map((b, k) => drawBar(b, k, true))}</g>
+        </SvgBlurredReflection>
       </g>
       {bars.map((b, k) => {
         const lit = b.i === picked;

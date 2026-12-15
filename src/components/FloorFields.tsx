@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { REFLECTION_BLUR_PX, REFLECTION_REACH_PX } from "@/lib/reflection";
 import { BallLeg, ballAt, FieldMark, FieldPlace, Flight, flightFor, nextSnap, Point } from "@/lib/ball-flight";
 import { FIELD_WIDE, FieldFloor, FieldSpot, layFields, layFocused, MOST_FIELDS } from "@/lib/field-layout";
 import { FLOOR_TILT, floorAt, floorPoint, floorScale } from "@/lib/grid-room";
@@ -641,13 +642,23 @@ export function FloorFields({
             const top = ly - gap - size.height;
             ctx.globalAlpha = alpha * 0.92;
             ctx.drawImage(img, lx - size.width / 2, top, size.width, size.height);
-            // Its reflection, upside down under its foot, faint.
-            ctx.save();
-            ctx.globalAlpha = alpha * 0.18;
-            ctx.translate(0, 2 * ly);
-            ctx.scale(1, -1);
-            ctx.drawImage(img, lx - size.width / 2, top, size.width, size.height);
-            ctx.restore();
+            // Its reflection, upside down under its foot, faint — blurred as every reflection is (see
+            // REFLECTION_BLUR_PX): a band at a time down from its foot, each more blurred than the last.
+            const span = Math.min(REFLECTION_REACH_PX, ly - top);
+            const bands = REFLECTION_BLUR_PX.length;
+            REFLECTION_BLUR_PX.forEach((blur, k) => {
+              ctx.save();
+              ctx.beginPath();
+              const from = ly + (span * k) / bands;
+              ctx.rect(lx - size.width, from, size.width * 2, k === bands - 1 ? size.height * 2 : span / bands);
+              ctx.clip();
+              ctx.globalAlpha = alpha * 0.18;
+              ctx.filter = blur > 0 ? `blur(${((blur * span) / REFLECTION_REACH_PX).toFixed(2)}px)` : "none";
+              ctx.translate(0, 2 * ly);
+              ctx.scale(1, -1);
+              ctx.drawImage(img, lx - size.width / 2, top, size.width, size.height);
+              ctx.restore();
+            });
           }
         }
 
@@ -941,6 +952,8 @@ export function FloorFields({
           const mirror = gy + girth * 0.6;
           ctx.globalAlpha = alpha * fade * 0.18 * Math.max(0, 1 - hgt / 25);
           ctx.save();
+          // (Blurred as every reflection is: the farther up off the field it is, the more — see REFLECTION_BLUR_PX.)
+          ctx.filter = `blur(${Math.min(REFLECTION_BLUR_PX[REFLECTION_BLUR_PX.length - 1], (hgt / 25) * REFLECTION_BLUR_PX[REFLECTION_BLUR_PX.length - 1] + girth * 0.1).toFixed(2)}px)`;
           ctx.translate(gx, 2 * mirror - by);
           ctx.scale(1, -1);
           ctx.rotate(angle);

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { SvgBlurredReflection } from "@/components/ReflectionBlur";
+import { REFLECTION_REACH_PX } from "@/lib/reflection";
 import { BOARD_TILT, BlockFace, blockFaces, BoardProjector, boardProjector } from "@/lib/board-3d";
 import { formatMoney as money } from "@/lib/payout-plan";
 import { TABLET_UP } from "@/lib/layout";
@@ -185,6 +187,7 @@ export function PayoutBoard({
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [managerCol, setManagerCol] = useState(MIN_MANAGER);
+  const uid = useId().replace(/:/g, "");
   // Each team's name and username as they fit the manager column (cut short with "…" past its widest).
   const [fittedNames, setFittedNames] = useState<Record<string, { name: string; username: string }>>({});
   const namesKey = rows.map((r) => `${r.name}\t${r.username}`).join("\n");
@@ -617,8 +620,15 @@ export function PayoutBoard({
                 {/* The team's name and username reflected in the floor: the mirror image of them standing over it, each
                     as far under the floor as it stands over it, upside down. */}
                 <g style={{ opacity: NAME_REFLECTION }}>
-                  {label(4, y + rowDepth * FRONT, 0, fitted.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)" } }, FONT.username + 2, true)}
-                  {label(4, y + rowDepth * FRONT, 0, fitted.username, FONT.username, { style: { fill: "var(--color-ink-muted)" } }, 0, true)}
+                  {/* Blurred as every reflection is: sharp where they meet the floor, more blurred down from it. */}
+                  <SvgBlurredReflection
+                    id={`${uid}-name-${i}`}
+                    top={project(4, y + rowDepth * FRONT, 0)[1]}
+                    span={Math.min(REFLECTION_REACH_PX, Math.abs(project(4, y + rowDepth * FRONT, 0)[1] - project(4, y + rowDepth * FRONT, -(FONT.name + FONT.username + 2) * FLOOR_TEXT)[1]))}
+                  >
+                    {label(4, y + rowDepth * FRONT, 0, fitted.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)" } }, FONT.username + 2, true)}
+                    {label(4, y + rowDepth * FRONT, 0, fitted.username, FONT.username, { style: { fill: "var(--color-ink-muted)" } }, 0, true)}
+                  </SvgBlurredReflection>
                 </g>
                 {label(4, y + rowDepth * FRONT, 0, fitted.name, FONT.name, { fontWeight: 600, style: { fill: "var(--color-ink-primary)", ...halo } }, FONT.username + 2)}
                 {label(4, y + rowDepth * FRONT, 0, fitted.username, FONT.username, { style: { fill: "var(--color-ink-muted)", ...halo } })}

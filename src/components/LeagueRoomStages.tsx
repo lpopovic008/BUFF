@@ -1,6 +1,7 @@
 "use client";
 
 import { PlayerMarks } from "@/components/PlayerMarks";
+import { BlurredReflection } from "@/components/ReflectionBlur";
 import { reflectionFade } from "@/lib/reflection";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
@@ -266,6 +267,9 @@ function Upright({ up, order, className = "", children }: { up: boolean; order: 
 
 const TILT_SIN = Math.sin((FLOOR_TILT * Math.PI) / 180);
 const TILT_COS = Math.cos((FLOOR_TILT * Math.PI) / 180);
+/** Narrower than this, a phone's (px): a player's chart runs out to the screen's sides, but for so much (px). */
+const PHONE_WIDE_PX = 640;
+const BLEED_EDGE_PX = 2;
 /** How much room under what stands on the floor its reflection's given (a share of its height). */
 const REFLECTION_SHARE = 0.45;
 /** A reflection's fade: faint at the foot of what it reflects, gone as far down as every reflection is (see reflection.ts). */
@@ -387,7 +391,7 @@ function PlayerDossier({
       <div aria-hidden className="absolute" style={{ ...standing(x, turn), transform: `${standing(x, turn).transform} scaleY(-1)` }}>
         {/* Lifted off the floor, its reflection as far under it (turned over, its bottom's the floor's surface). */}
         <div className="absolute left-0 -translate-x-1/2" style={{ bottom: lift, maskImage: REFLECTION_FADE, WebkitMaskImage: REFLECTION_FADE }}>
-          {draw(true)}
+          <BlurredReflection>{draw(true)}</BlurredReflection>
         </div>
       </div>
       <div className="absolute" style={standing(x, turn)}>
@@ -840,6 +844,14 @@ export function PlayerStage({
       </span>
     </div>
   );
+  // On a phone, his points and stats run out to the screen's sides, but for a px or two (BLEED_EDGE_PX): past the
+  // wall's own margins, its slots from its very edges.
+  const wallLeft = typeof places.wall.left === "number" ? places.wall.left : null;
+  const wallWide = typeof places.wall.width === "number" ? places.wall.width : null;
+  const bleed =
+    places.room.width < PHONE_WIDE_PX && wallLeft !== null && wallWide !== null
+      ? { marginLeft: -(wallLeft - BLEED_EDGE_PX), marginRight: -(places.room.width - wallLeft - wallWide - BLEED_EDGE_PX) }
+      : undefined;
   // His points game by game, with his stats under them (see WallLine) — or every number there is, or his value over
   // time (see ValueLine).
   const chart = table && details ? (
@@ -849,8 +861,9 @@ export function PlayerStage({
   ) : valueView ? (
     <div className="relative min-h-[8rem] flex-1">{valuePoints ? <ValueLine points={valuePoints} label={`${player.name}'s trade value over time`} /> : null}</div>
   ) : columns && columns.length > 0 ? (
-    <div className="relative min-h-[8rem] flex-1">
+    <div className="relative min-h-[8rem] flex-1" style={bleed}>
       <WallLine
+        edge={bleed ? 0 : undefined}
         key={`line-${view}`}
         games={columns}
         label={openSeason ? `${player.name}'s ${openSeason}, week by week` : `${player.name}'s fantasy points by season`}
