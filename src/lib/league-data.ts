@@ -14,7 +14,7 @@ import {
   getWinnersBracket,
 } from "./sleeper";
 import { combinePoints, displayManagerName } from "./format";
-import { PlayoffBracket, playoffBracket } from "./playoff-bracket";
+import { PlayoffBracket, playoffBracket, seedTeams } from "./playoff-bracket";
 import { resolvePlayerNames, resolvePlayers } from "./players";
 
 export interface StandingsRow {
@@ -649,21 +649,33 @@ export async function computeWeekRecap(leagueId: string, week: number): Promise<
   const completedTxns = transactions.filter((t) => t.status === "complete");
   const transactionSummaries = await buildTransactionSummaries(completedTxns, rosters, users);
 
-  // The playoffs as they stood this week: seeded by the standings as the regular season ended (or, before it has, as
-  // they are now), and once they've begun, the league's own bracket.
+  // The playoffs as they stood this week, read from the league: its own bracket wherever it has one (its pairings,
+  // byes and placement games, however it set them up), seeded as it seeds — division winners first — by the standings
+  // that week (the regular season's end, once it's over); and only without one, the usual bracket those would make.
   const startWeek = Number(league.settings.playoff_week_start) || 0;
   let playoffs: PlayoffBracket | null = null;
   if (startWeek > 0) {
-    const seeded = buildStandingsThroughWeek(rosters, users, matchupsByWeek, Math.min(week, startWeek - 1));
-    const winners = week >= startWeek ? await getWinnersBracket(leagueId).catch(() => []) : [];
+    const divisionOf = new Map(rosters.map((r) => [r.roster_id, Number(league.settings.divisions) > 1 ? Number(r.settings?.division) || 0 : 0]));
+    const seeding = (rows: StandingsRow[]) => seedTeams(rows.map((r) => ({ rosterId: r.rosterId, teamName: r.teamName, division: divisionOf.get(r.rosterId) ?? 0 })));
+    const seedsThen = seeding(buildStandingsThroughWeek(rosters, users, matchupsByWeek, Math.min(week, startWeek - 1)));
+    // The seeding its bracket was made from: the regular season's whole record (Sleeper's own, on each roster).
+    const seedsFinal = week >= startWeek - 1 ? seedsThen : seeding(buildLiveStandings(rosters, users));
+    const winners = await getWinnersBracket(leagueId).catch(() => []);
+    const pairOf = (rosterId: number, w: number) => matchupsByWeek.get(w)?.find((m) => m.roster_id === rosterId);
     playoffs = playoffBracket({
       week,
       startWeek,
       playoffTeams: Number(league.settings.playoff_teams) || 6,
       roundType: Number(league.settings.playoff_round_type) || 0,
-      seeds: seeded.map((r) => ({ rosterId: r.rosterId, teamName: r.teamName })),
+      seedsThen,
+      seedsFinal,
       bracket: winners,
-      pointsOf: (rosterId, w) => matchupsByWeek.get(w)?.find((m) => m.roster_id === rosterId)?.points ?? null,
+      met: (a, b, w) => {
+        if (!matchupsByWeek.has(w)) return null;
+        const [ma, mb] = [pairOf(a, w), pairOf(b, w)];
+        return !!ma && !!mb && ma.matchup_id != null && ma.matchup_id === mb.matchup_id;
+      },
+      pointsOf: (rosterId, w) => pairOf(rosterId, w)?.points ?? null,
     });
   }
 

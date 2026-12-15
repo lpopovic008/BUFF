@@ -179,7 +179,11 @@ export interface SleeperBracketMatch {
   t2: number | null;
   w?: number | null;
   l?: number | null;
+  /** The place the game decides (1 the title, 3 third...); none, a game on the way. */
   p?: number | null;
+  /** Where each team comes from: the winner (`w`) or loser (`l`) of game m — none for a seeded spot. */
+  t1_from?: { w?: number; l?: number } | null;
+  t2_from?: { w?: number; l?: number } | null;
 }
 
 export interface SleeperNFLState {

@@ -2,15 +2,17 @@
 
 import { useEffect } from "react";
 import type { GraphicTeam } from "@/lib/recap-graphic-data";
-import { BracketGame, BracketTeam, PlayoffBracket, playoffBracketText } from "@/lib/playoff-bracket";
+import { BracketGame, BracketSpot, bracketCaption, PlayoffBracket, playoffBracketText } from "@/lib/playoff-bracket";
 
-/** A team's line in a game: its seed, logo and name, and its points once it's played — the winner lit, the loser faded. */
-function TeamLine({ team, game, teams }: { team: BracketTeam | null; game: BracketGame; teams: Record<number, GraphicTeam> }) {
+/** A team's line in a game: its seed, logo and name, and its points once it's played — the winner lit, the loser
+ * faded; with no team yet, where it comes from ("Winner of 4/5"). */
+function TeamLine({ spot, game, teams }: { spot: BracketSpot; game: BracketGame; teams: Record<number, GraphicTeam> }) {
+  const team = spot.team;
   if (!team) {
     return (
       <div className="rn-bracket-team rn-bracket-tbd">
         <span className="rn-bracket-seed" />
-        <span className="rn-bracket-name">TBD</span>
+        <span className="rn-bracket-name">{spot.from ?? "TBD"}</span>
       </div>
     );
   }
@@ -57,7 +59,7 @@ export function PlayoffBracketView({
   if (!bracket) return <p className="rn-caption">The bracket shows here once the league&rsquo;s standings are in.</p>;
   return (
     <div className="rn-bracket">
-      <p className="rn-caption">{bracket.projected ? `If the season ended after week ${bracket.asOfWeek}` : `As of week ${bracket.asOfWeek}`}</p>
+      <p className="rn-caption">{bracketCaption(bracket)}</p>
       <div className="rn-bracket-rounds">
         {bracket.rounds.map((round, i) => (
           <div key={round.round} className="rn-bracket-round">
@@ -69,15 +71,15 @@ export function PlayoffBracketView({
               {round.games.map((game) => (
                 <div key={game.id} className="rn-bracket-game">
                   {game.note ? <span className="rn-bracket-note">{game.note}</span> : null}
-                  <TeamLine team={game.teams[0]} game={game} teams={teams} />
-                  <TeamLine team={game.teams[1]} game={game} teams={teams} />
+                  <TeamLine spot={game.spots[0]} game={game} teams={teams} />
+                  <TeamLine spot={game.spots[1]} game={game} teams={teams} />
                 </div>
               ))}
               {i === 0 && bracket.byes.length > 0 ? (
                 <div className="rn-bracket-game rn-bracket-byes">
                   <span className="rn-bracket-note">Byes</span>
                   {bracket.byes.map((t) => (
-                    <TeamLine key={t.rosterId} team={t} game={{ id: "bye", teams: [t, null], winner: null }} teams={teams} />
+                    <TeamLine key={t.rosterId} spot={{ team: t }} game={{ id: "bye", spots: [{ team: t }, { team: null }], winner: null }} teams={teams} />
                   ))}
                 </div>
               ) : null}
