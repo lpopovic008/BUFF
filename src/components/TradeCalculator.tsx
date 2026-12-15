@@ -691,11 +691,13 @@ export function TradeCalculator({
           ahead ? "give" : "get"
         )
       : [];
-  // Who's ahead in value, crowned: between two, the side the verdict has winning; among more, the side that comes
-  // out furthest up. None while it's fair, or nothing's in it.
+  // Who's ahead in value, crowned: between two, the side the verdict has winning — or, with no team picked on either
+  // side, the side whose pieces are worth more (those listed under its circle, as it reads), rather than the side that
+  // gets more (the other's); among more, the side that comes out furthest up. None while it's fair, or nothing's in it.
+  const blank = owners.every((o) => o === null);
   const crowned = (() => {
     if (!any) return null;
-    if (!many) return verdict.fair || total <= 0 ? null : verdict.margin > 0 ? 0 : 1;
+    if (!many) return verdict.fair || total <= 0 ? null : (verdict.margin > 0) !== blank ? 0 : 1;
     let best: number | null = null;
     tallies.forEach((t, i) => {
       if (!t.fair && t.shownNet > 0 && (best === null || t.shownNet > tallies[best].shownNet)) best = i;
@@ -782,7 +784,7 @@ export function TradeCalculator({
           {/* Who comes out ahead: each side's total (added value and all), a bar split between them, and the verdict. */}
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
             <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">{grade(verdict.give.total)}</span>
-            <ValueBar left={verdict.give.total} right={verdict.get.total} ahead={verdict.fair ? null : verdict.margin > 0 ? "left" : "right"} neon={member} />
+            <ValueBar left={verdict.give.total} right={verdict.get.total} ahead={verdict.fair ? null : crowned === 0 ? "left" : "right"} neon={member} />
             <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">{grade(verdict.get.total)}</span>
           </div>
           {/* Under it, each side's players' projected points for the rest of the season, at its own end. */}
