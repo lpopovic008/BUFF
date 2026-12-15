@@ -338,7 +338,24 @@ function Side({
  * A side's take, in a trade among three or more: what it gives (its total, at the left) against what it gets (at the
  * right), a bar split between them — the side's share of what changes hands its way, lit — and how it comes out under it.
  */
-function TradeBar({ gives, gets, net, fair, you, mineInk }: { gives: number; gets: number; net: number; fair: boolean; you: boolean; mineInk: string }) {
+function TradeBar({
+  gives,
+  gets,
+  net,
+  fair,
+  you,
+  mineInk,
+  points,
+}: {
+  gives: number;
+  gets: number;
+  net: number;
+  fair: boolean;
+  you: boolean;
+  mineInk: string;
+  /** The projected points for the rest of the season of the players it gives and of those it gets, and over how many weeks. */
+  points?: { gives: number | null; gets: number | null; weeks: number };
+}) {
   const total = gives + gets;
   return (
     <div className="flex flex-col gap-1 pt-1">
@@ -356,6 +373,7 @@ function TradeBar({ gives, gets, net, fair, you, mineInk }: { gives: number; get
           <span className="text-base font-extrabold tabular-nums text-ink-primary">{grade(gets)}</span>
         </span>
       </div>
+      {points ? <PointsUnder left={points.gives} right={points.gets} weeks={points.weeks} /> : null}
       <span
         className={`text-center text-[0.6875rem] font-extrabold uppercase tracking-wide tabular-nums ${
           fair ? (you ? mineInk : "text-ink-primary") : net > 0 ? (you ? "text-status-good" : "text-ink-primary") : you ? "text-status-critical" : "text-ink-secondary"
@@ -363,6 +381,29 @@ function TradeBar({ gives, gets, net, fair, you, mineInk }: { gives: number; get
       >
         {fair ? "Fair" : net > 0 ? `Up ${net}` : `Down ${Math.abs(net)}`}
       </span>
+    </div>
+  );
+}
+
+/**
+ * Under a value bar, projected points for the rest of the season at each end — each total to two places, and a week of
+ * it under it (grey, as big) — the left one at the left edge, the right one at the right. Nothing till they're in.
+ */
+function PointsUnder({ left, right, weeks }: { left: number | null; right: number | null; weeks: number }) {
+  if (left == null && right == null) return null;
+  const end = (points: number | null, align: "left" | "right") =>
+    points == null ? (
+      <span />
+    ) : (
+      <span className={`flex flex-col text-sm font-extrabold leading-tight tabular-nums text-ink-primary ${align === "right" ? "items-end text-right" : "items-start"}`}>
+        <span>{points.toFixed(2)} pts</span>
+        {weeks > 0 ? <span className="text-ink-secondary">{(points / weeks).toFixed(2)}/wk</span> : null}
+      </span>
+    );
+  return (
+    <div className="flex items-start justify-between gap-2">
+      {end(left, "left")}
+      {end(right, "right")}
     </div>
   );
 }
@@ -541,6 +582,11 @@ export function TradeCalculator({
 
   // What's in it, on the room's floor where there's one: each side's pieces, with their projected points for the rest
   // of the season, and those together.
+  // What each side gets: the other's, between two; among more, every other side's sent its way.
+  const getsOf = (i: number) =>
+    sides.flatMap((o, j) => (j === i ? [] : piecesOf(o).filter((p) => (many ? o.gives.find((g) => g.id === p.id)?.to === sides[i].key : true))));
+  // Some pieces' players' projected points for the rest of the season together — none till they're in.
+  const rosTotal = (list: Piece[]) => (ros ? list.reduce((t, p) => t + (rosOf(p) ?? 0), 0) : null);
   const toFloor = useContext(TradeCalcFloorContext);
   const floorKey = JSON.stringify([names, sides.map((s) => s.gives), !!ros]);
   useEffect(() => {
@@ -554,11 +600,6 @@ export function TradeCalculator({
       ros: rosOf(p),
       rosWeek: perWeek(rosOf(p)),
     });
-    // What each side gets: the other's, between two; among more, every other side's sent its way.
-    const getsOf = (i: number) =>
-      sides.flatMap((o, j) => (j === i ? [] : piecesOf(o).filter((p) => (many ? o.gives.find((g) => g.id === p.id)?.to === sides[i].key : true))));
-    // A side's players' projected points together.
-    const points = (i: number) => (ros ? piecesOf(sides[i]).reduce((t, p) => t + (rosOf(p) ?? 0), 0) : null);
     toFloor(
       any
         ? {
@@ -566,8 +607,6 @@ export function TradeCalculator({
               title: many ? names[i] : "",
               pieces: piecesOf(s).map(asPiece),
               gets: many ? getsOf(i).map(asPiece) : undefined,
-              points: points(i),
-              pointsWeek: perWeek(points(i)),
             })),
           }
         : null
@@ -658,7 +697,15 @@ export function TradeCalculator({
             onOpen={onOpen}
             footer={
               many && any ? (
-                <TradeBar gives={tallies[i].gives} gets={tallies[i].gets} net={tallies[i].shownNet} fair={tallies[i].fair} you={yours(i)} mineInk={mineInk} />
+                <TradeBar
+                  gives={tallies[i].gives}
+                  gets={tallies[i].gets}
+                  net={tallies[i].shownNet}
+                  fair={tallies[i].fair}
+                  you={yours(i)}
+                  mineInk={mineInk}
+                  points={{ gives: rosTotal(piecesOf(side)), gets: rosTotal(getsOf(i)), weeks: ros?.weeks ?? 0 }}
+                />
               ) : null
             }
           />
@@ -681,6 +728,8 @@ export function TradeCalculator({
             </div>
             <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">{grade(verdict.get.total)}</span>
           </div>
+          {/* Under it, each side's players' projected points for the rest of the season, at its own end. */}
+          <PointsUnder left={rosTotal(piecesOf(sides[0]))} right={rosTotal(piecesOf(sides[1]))} weeks={ros?.weeks ?? 0} />
           <span
             className={`text-center text-xs font-extrabold uppercase tracking-wide ${
               verdict.fair ? "text-ink-primary" : yours(verdict.margin > 0 ? 0 : 1) ? "text-status-good" : yours(0) || yours(1) ? "text-status-critical" : "text-ink-primary"

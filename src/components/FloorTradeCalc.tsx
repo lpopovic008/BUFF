@@ -25,9 +25,9 @@ export interface CalcPiece {
 
 /** What the trade calculator has in it (see TradeCalculator): what each side gives, and how it comes out. */
 export interface CalcFloor {
-  /** Each side: its name, what it gives — and, among three or more, what it gets — and its players' projected points
-   * for the rest of the season together, and a week (none till they're in). */
-  sides: { title: string; pieces: CalcPiece[]; gets?: CalcPiece[]; points?: number | null; pointsWeek?: number | null }[];
+  /** Each side: its name, what it gives — and, among three or more, what it gets. (Their projected points together are
+   * the calculator's own, under its value bar.) */
+  sides: { title: string; pieces: CalcPiece[]; gets?: CalcPiece[] }[];
 }
 
 /**
@@ -49,22 +49,19 @@ const FACE_TALL = 1.15;
 const STEP_UP = 0.5;
 /** A player's projected points stand this far into his photo's box from its inside edge (a share of its half-width:
  * the photo's narrower than its box), then this far out from it (px, at the front); drawn this big against the photo's
- * width, within these sizes (px, at the front); a side's total that much bigger again. */
+ * width, within these sizes (px, at the front). */
 const NUMBER_IN = 0.15;
 const NUMBER_GAP_PX = 4;
 const NUMBER_SHARE = 1 / 9;
 const NUMBER_LEAST_PX = 10;
 const NUMBER_MOST_PX = 22;
-const TOTAL_TIMES = 1.5;
 /** Three or more: the back row's foot, this share of the way from the horizon to the front. */
 const BACK_ROW = 0.3;
 /** A player's projected points' size, for his photo `w` wide (px). */
 const numberPx = (w: number) => Math.min(NUMBER_MOST_PX, Math.max(NUMBER_LEAST_PX, w * NUMBER_SHARE));
-/** Room kept between a photo and the screen's side (px); and under the front pieces, for the totals standing in front
- * of them — as tall as one stands (its number and its week under it, these many times its size), and this much more. */
+/** Room kept between a photo and the screen's side, and under the front pieces (px). */
 const EDGE_PX = 8;
-const TOTAL_TALL = 1.75;
-const UNDER_GAP_PX = 12;
+const UNDER_PX = 50;
 /** Three or more: how far apart across a row's pieces stand (a share of their width). */
 const ROW_STEP = 0.78;
 
@@ -169,7 +166,7 @@ function FloorNumber({ n }: { n: Standing }) {
     <span className={`flex flex-col whitespace-nowrap font-extrabold leading-none tabular-nums ${n.align === "left" ? "items-start" : "items-end"} ${n.className}`} style={{ fontSize: n.size }}>
       {n.text}
       {/* A week of it, under it. */}
-      {n.sub ? <span className="mt-[0.15em] text-[0.55em] font-bold text-ink-secondary">{n.sub}</span> : null}
+      {n.sub ? <span className="mt-[0.15em] text-ink-secondary">{n.sub}</span> : null}
     </span>
   );
   return (
@@ -193,9 +190,8 @@ function FloorNumber({ n }: { n: Standing }) {
  * them under it. Two: what the first gives on
  * the left, the second's on the right, each stacked back up the floor from the screen's side along its grid line, its
  * most valuable at the front, each next one a step further back, its head over the one in front — its players' points
- * along their own grid line just inside, and the side's total (its players' points together, and a week of them)
- * standing at the front of that line. Three or more: a row for each side, as the calculator lists them — the
- * first at the back, the last nearest you — each named at its left, with its total: what it gives on the left of its
+ * along their own grid line just inside. Three or more: a row for each side, as the calculator lists them — the
+ * first at the back, the last nearest you — each named at its left: what it gives on the left of its
  * row, most valuable first from its name; what it gets on the right, the most valuable out
  * by the screen's side. `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at
  * screen y `bottom`.
@@ -204,7 +200,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   const { width, height, share, bottom } = room;
   const horizon = height * share;
   const full = FACE_PX * Math.min(1, Math.max(FACE_LEAST_SHARE, width / FACE_FULL_WIDTH_PX));
-  const front = bottom - numberPx(full) * TOTAL_TIMES * TOTAL_TALL - UNDER_GAP_PX;
+  const front = bottom - UNDER_PX;
   const count = calc.sides.length;
   const byValue = (pieces: CalcPiece[]) =>
     [...pieces].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
@@ -218,7 +214,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   const backmost = depthAt(horizon + 4);
   const placed: Placed[] = [];
   const numbers: Standing[] = [];
-  const titles: { key: string; title: string; points: number | null; pointsWeek?: number | null; x: number; y: number; align: "left" | "right" }[] = [];
+  const titles: { key: string; title: string; x: number; y: number; align: "left" | "right" }[] = [];
   if (count <= 2) {
     // Each side in a line straight back up the floor from the screen's side, along its grid line toward the horizon's
     // middle: each piece a step further back than the one in front, smaller with the floor's perspective, its head over
@@ -227,7 +223,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
     const most = Math.max(1, ...calc.sides.map((s) => s.pieces.length));
     const step = Math.min(frontD - depthAt(front - rise), most > 1 ? (frontD - backmost) / (most - 1) : Infinity);
     // Beside each player, on his inside (toward the middle), his projected points stand on the floor in line with him —
-    // all of them along their own grid line, just inside his — and at the front of it, the side's total.
+    // all of them along their own grid line, just inside his.
     const scaleFront = floorScale(frontD);
     calc.sides.forEach((side, i) => {
       const inward = i === 0 ? 1 : -1;
@@ -244,22 +240,6 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
           numbers.push({ key: `ros-${piece.id}`, x: nx, y, size: numberPx(w), reach: reachAt(w), align, text: pointsText(piece.ros), sub: weekText(piece.rosWeek), className: "text-ink-primary" });
         }
       });
-      // The total, standing at the front of the same line.
-      if (side.pieces.length && side.points != null) {
-        const d = depthAt(bottom - 4);
-        const [x, y] = floorPoint(numbersAcross, d, width, height, share);
-        numbers.push({
-          key: `total-${i}`,
-          x,
-          y,
-          size: numberPx(sizeAt(d)) * TOTAL_TIMES,
-          reach: reachAt(sizeAt(d)),
-          align,
-          text: pointsText(side.points),
-          sub: weekText(side.pointsWeek),
-          className: "text-ink-primary",
-        });
-      }
     });
   } else {
     // A row for each side, the first at the back: evenly back up the floor from its front, each row's pieces drawn as
@@ -299,7 +279,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
         placed.push({ key: `get-${piece.id}`, piece, x, y, width: w });
         beside(piece, x, -1, `ros-get-${piece.id}`);
       });
-      if (gives.length || gets.length) titles.push({ key: String(i), title: side.title, points: side.points ?? null, pointsWeek: side.pointsWeek, x: EDGE_PX, y: y - 6, align: "left" });
+      if (gives.length || gets.length) titles.push({ key: String(i), title: side.title, x: EDGE_PX, y: y - 6, align: "left" });
     });
   }
 
@@ -325,13 +305,6 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
           style={{ left: t.x, top: t.y, transform: `translateY(-100%) ${t.align === "right" ? "translateX(-100%)" : ""}`, alignItems: t.align === "right" ? "flex-end" : "flex-start" }}
         >
           {t.title ? <span className="max-w-full truncate">{t.title}</span> : null}
-          {/* Its players' projected points for the rest of the season together, and a week of them. */}
-          {t.points != null ? (
-            <span className="flex flex-col text-sm tabular-nums text-ink-primary">
-              {pointsText(t.points)} pts
-              {t.pointsWeek != null ? <span className="text-[0.625rem] text-ink-secondary">{weekText(t.pointsWeek)}</span> : null}
-            </span>
-          ) : null}
         </span>
       ))}
     </div>
