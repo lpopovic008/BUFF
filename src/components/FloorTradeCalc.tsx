@@ -3,6 +3,7 @@
 import { PickFigure } from "@/components/ui/Icon";
 import { createContext, useEffect, useState } from "react";
 import { FACE_PX, PHOTO_FADE, REFLECTION_FADE } from "@/components/FloorTradeMove";
+import { floorAt, floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
 import { playerHeadshotUrl, playerPhotoUrl } from "@/lib/sleeper";
 
 /** A piece in the trade calculator, as the floor stands it up: a player (his photo), a pick — or a side's added value
@@ -40,10 +41,11 @@ const FACE_FULL_WIDTH_PX = 1000;
 const FACE_LEAST_SHARE = 0.5;
 /** A photo's box: as tall as so much of its width. */
 const FACE_TALL = 1.15;
-/** The least a photo's drawn, however many there are to fit (px). */
-const FACE_LEAST_PX = 48;
-/** Two sides: room between each piece's head and the foot of the one behind it (px). */
-const BEHIND_GAP_PX = 6;
+/** Two sides: how far back up the floor each next piece stands from the one in front — so far that its foot shows
+ * this share of the front one's height above that one's (further back, the floor's perspective draws it closer). */
+const STEP_UP = 0.5;
+/** Three or more: the back row's foot, this share of the way from the horizon to the front. */
+const BACK_ROW = 0.3;
 /** Room kept between a photo and the screen's side, and for the points under the front pieces (px). */
 const EDGE_PX = 8;
 const UNDER_PX = 50;
@@ -146,10 +148,11 @@ const pointsText = (points: number) => `${points >= 0 ? "+" : "−"}${Math.abs(p
 
 /**
  * The trade calculator's sides standing up off the room's floor, each piece risen up out of it as it's added — each a
- * player's photo, every one the same size, reflected in the floor, his projected points for the rest of the season at
- * its top — and behind them, a side's added value (KTC's), its number stood up as if it were another piece. Two: what
- * the first gives on the left, the second's on the right, each in a line straight back up the floor from the screen's
- * side, its most valuable at the front, each far enough behind the one in front that none hides another — and under
+ * player's photo, as big as the floor's perspective draws it where it stands, reflected in the floor, his projected
+ * points for the rest of the season at its top — and behind them, a side's added value (KTC's), its number stood up
+ * as if it were another piece. Two: what the first gives on the left, the second's on the right, each stacked back up
+ * the floor from the screen's side along its grid line, its most valuable at the front, each next one a step further
+ * back, its head over the one in front — and under
  * each, the points it's projected to gain for the rest of the season. Three or more: a row for each side, as the
  * calculator lists them — the first at the back, the last nearest you — each named at its left, with its points: what
  * it gives on the left of its row, most valuable first from its name; what it gets on the right, the most valuable out
@@ -166,31 +169,41 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   const byValue = (pieces: CalcPiece[]) =>
     [...pieces].sort((a, b) => Number(a.position === "ADJ") - Number(b.position === "ADJ") || (b.value ?? -1) - (a.value ?? -1));
 
-  // Every piece the same size: as big as lets `n` of them stand one behind another up the floor, each clear of the one
-  // behind it, the furthest back's head no higher than the horizon — and how far apart they stand.
-  const fit = (n: number) => {
-    const depth = Math.max(0, front - horizon);
-    const w = Math.max(FACE_LEAST_PX, Math.min(full, (depth - (n - 1) * BEHIND_GAP_PX) / n / FACE_TALL));
-    const h = w * FACE_TALL;
-    return { w, step: n > 1 ? Math.min(h + BEHIND_GAP_PX, Math.max(0, depth - h) / (n - 1)) : 0 };
-  };
+  // The floor's perspective: how far back a screen y is on it, where a floor point shows, and how big a piece is drawn
+  // standing there, against one at the front.
+  const depthAt = (y: number) => floorDepth(y, height, share);
+  const frontD = depthAt(front);
+  const sizeAt = (d: number) => full * (floorScale(Math.max(0, d)) / floorScale(frontD));
+  // As far back as a piece's foot goes: just short of the horizon.
+  const backmost = depthAt(horizon + 4);
   const placed: Placed[] = [];
   const titles: { key: string; title: string; points: number | null; x: number; y: number; align: "left" | "right" }[] = [];
   if (count <= 2) {
-    // As big as lets the longest line of them stand up the floor.
-    const { w, step } = fit(Math.max(1, ...calc.sides.map((s) => s.pieces.length)));
+    // Each side in a line straight back up the floor from the screen's side, along its grid line toward the horizon's
+    // middle: each piece a step further back than the one in front, smaller with the floor's perspective, its head over
+    // it — the steps closer together where there'd be too many to fit on the floor.
+    const rise = full * FACE_TALL * STEP_UP;
+    const most = Math.max(1, ...calc.sides.map((s) => s.pieces.length));
+    const step = Math.min(frontD - depthAt(front - rise), most > 1 ? (frontD - backmost) / (most - 1) : Infinity);
     calc.sides.forEach((side, i) => {
-      const x = i === 0 ? EDGE_PX + w / 2 : width - EDGE_PX - w / 2;
-      byValue(side.pieces).forEach((piece, k) => placed.push({ key: piece.id, piece, x, y: front - k * step, width: w, inside: i === 0 ? "right" : "left" }));
+      const [across] = floorAt(i === 0 ? EDGE_PX + full / 2 : width - EDGE_PX - full / 2, front, width, height, share);
+      byValue(side.pieces).forEach((piece, k) => {
+        const d = frontD - k * step;
+        const [x, y] = floorPoint(across, d, width, height, share);
+        placed.push({ key: piece.id, piece, x, y, width: sizeAt(d), inside: i === 0 ? "right" : "left" });
+      });
       if (side.pieces.length)
         titles.push({ key: String(i), title: "", points: side.points ?? null, x: i === 0 ? EDGE_PX : width - EDGE_PX, y: bottom - 2, align: i === 0 ? "left" : "right" });
     });
   } else {
-    // A row for each side, the first at the back — every photo in every row the same size, each row clear of the one
-    // behind it.
-    const { w, step } = fit(count);
+    // A row for each side, the first at the back: evenly back up the floor from its front, each row's pieces drawn as
+    // big as the floor's perspective draws them there — no taller than leaves the row behind's faces showing.
+    const backD = depthAt(horizon + (front - horizon) * BACK_ROW);
     calc.sides.forEach((side, i) => {
-      const y = front - (count - 1 - i) * step;
+      const d = backD + ((frontD - backD) * i) / Math.max(1, count - 1);
+      const y = floorPoint(0, d, width, height, share)[1];
+      const gap = i > 0 ? y - floorPoint(0, backD + ((frontD - backD) * (i - 1)) / Math.max(1, count - 1), width, height, share)[1] : Infinity;
+      const w = Math.min(sizeAt(d), (gap * 1.35) / FACE_TALL);
       // What it gives on the left of its row, from its name in, the most valuable first (its added value after);
       // what it gets on the right, the most valuable out by the screen's side — each half as far apart as fits.
       const gives = byValue(side.pieces);
