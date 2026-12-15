@@ -44,6 +44,15 @@ const FACE_TALL = 1.15;
 /** Two sides: how far back up the floor each next piece stands from the one in front — so far that its foot shows
  * this share of the front one's height above that one's (further back, the floor's perspective draws it closer). */
 const STEP_UP = 0.5;
+/** A player's projected points stand this far into his photo's box from its inside edge (a share of its half-width:
+ * the photo's narrower than its box), then this far out from it (px, at the front); drawn this big against the photo's
+ * width, within these sizes (px, at the front); a side's total that much bigger again. */
+const NUMBER_IN = 0.15;
+const NUMBER_GAP_PX = 4;
+const NUMBER_SHARE = 1 / 9;
+const NUMBER_LEAST_PX = 10;
+const NUMBER_MOST_PX = 22;
+const TOTAL_TIMES = 1.5;
 /** Three or more: the back row's foot, this share of the way from the horizon to the front. */
 const BACK_ROW = 0.3;
 /** Room kept between a photo and the screen's side, and for the points under the front pieces (px). */
@@ -73,10 +82,9 @@ function Rising({ children }: { children: React.ReactNode }) {
 
 /**
  * A piece standing on the floor as a player stands on his card: his photo, no frame round it, its edges faded away (a
- * pick, a figure in its place; a side's added value, its number stood up) — his projected points for the rest of the
- * season at the top of its inside (toward the middle: `inside`), and reflected in the floor under it.
+ * pick, a figure in its place; a side's added value, its number stood up) — reflected in the floor under it.
  */
-function CalcFace({ piece, width, inside }: { piece: CalcPiece; width: number; inside: "left" | "right" }) {
+function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
   // The full-size photo, then the thumbnail, then none.
   const [tries, setTries] = useState(0);
   const height = width * FACE_TALL;
@@ -104,18 +112,6 @@ function CalcFace({ piece, width, inside }: { piece: CalcPiece; width: number; i
           style={{ maskImage: PHOTO_FADE, WebkitMaskImage: PHOTO_FADE }}
         />
       )}
-      {/* His projected points for the rest of the season, at the top of the photo's inside. */}
-      {!reflected && piece.ros != null ? (
-        <span
-          className={`absolute top-0 flex flex-col font-extrabold leading-none tabular-nums text-ink-primary [filter:drop-shadow(0_0_2px_var(--page))] ${
-            inside === "right" ? "right-0 items-end" : "left-0 items-start"
-          }`}
-          style={{ fontSize: Math.max(10, Math.min(18, width / 11)) }}
-        >
-          {piece.ros.toFixed(1)}
-          <span className="mt-0.5 text-[0.5em] font-bold uppercase tracking-wide text-ink-muted">ROS</span>
-        </span>
-      ) : null}
     </div>
   );
   return (
@@ -133,29 +129,62 @@ function CalcFace({ piece, width, inside }: { piece: CalcPiece; width: number; i
 }
 
 /** A piece placed: which (a piece's on two rows, giving and getting, among three or more), where its foot is on the
- * screen, how wide its photo's drawn there, and which way its middle is. */
+ * screen, and how wide its photo's drawn there. */
 interface Placed {
   key: string;
   piece: CalcPiece;
   x: number;
   y: number;
   width: number;
-  inside: "left" | "right";
 }
 
-/** Points gained (or lost) in words: "+23.4 pts", "−5.1 pts". */
-const pointsText = (points: number) => `${points >= 0 ? "+" : "−"}${Math.abs(points).toFixed(1)} pts`;
+/** A number standing on the floor: its foot's screen point (`x` its left end, or with `align` "right", its right),
+ * how big it's drawn there, its text and its look. */
+interface Standing {
+  key: string;
+  x: number;
+  y: number;
+  size: number;
+  align: "left" | "right";
+  text: string;
+  className: string;
+}
+
+/** Points to two places: "68.25"; gained or lost, "+23.40", "−5.10". */
+const pointsText = (points: number, signed = false) => `${signed ? (points >= 0 ? "+" : "−") : ""}${Math.abs(points).toFixed(2)}`;
+const toneOf = (points: number) => (points > 0 ? "text-status-good" : points < 0 ? "text-status-critical" : "text-ink-primary");
+
+/** A number standing up on the floor, as a piece does: its foot on it, risen up out of it, reflected under it. */
+function FloorNumber({ n }: { n: Standing }) {
+  const side = n.align === "left" ? "left-0" : "right-0";
+  const text = (
+    <span className={`block whitespace-nowrap font-extrabold leading-none tabular-nums ${n.className}`} style={{ fontSize: n.size }}>
+      {n.text}
+    </span>
+  );
+  return (
+    <div className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${n.x}px, ${n.y}px)` }}>
+      <div className={`absolute bottom-0 ${side}`}>
+        <Rising>{text}</Rising>
+      </div>
+      <div className={`absolute bottom-0 ${side} scale-y-[-1]`} style={{ transformOrigin: "bottom center" }}>
+        <div style={{ maskImage: REFLECTION_FADE, WebkitMaskImage: REFLECTION_FADE }}>{text}</div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * The trade calculator's sides standing up off the room's floor, each piece risen up out of it as it's added — each a
- * player's photo, as big as the floor's perspective draws it where it stands, reflected in the floor, his projected
- * points for the rest of the season at its top — and behind them, a side's added value (KTC's), its number stood up
- * as if it were another piece. Two: what the first gives on the left, the second's on the right, each stacked back up
- * the floor from the screen's side along its grid line, its most valuable at the front, each next one a step further
- * back, its head over the one in front — and under
- * each, the points it's projected to gain for the rest of the season. Three or more: a row for each side, as the
- * calculator lists them — the first at the back, the last nearest you — each named at its left, with its points: what
- * it gives on the left of its row, most valuable first from its name; what it gets on the right, the most valuable out
+ * player's photo, as big as the floor's perspective draws it where it stands, reflected in the floor, and beside it on
+ * its inside, standing on the floor in line with it, his projected points for the rest of the season — and behind
+ * them, a side's added value (KTC's), its number stood up as if it were another piece. Two: what the first gives on
+ * the left, the second's on the right, each stacked back up the floor from the screen's side along its grid line, its
+ * most valuable at the front, each next one a step further back, its head over the one in front — its players' points
+ * along their own grid line just inside, and the side's total (the points it's projected to gain, less those it gives
+ * up) standing at the front of that line. Three or more: a row for each side, as the calculator lists them — the
+ * first at the back, the last nearest you — each named at its left, with its total: what it gives on the left of its
+ * row, most valuable first from its name; what it gets on the right, the most valuable out
  * by the screen's side. `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at
  * screen y `bottom`.
  */
@@ -177,6 +206,9 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   // As far back as a piece's foot goes: just short of the horizon.
   const backmost = depthAt(horizon + 4);
   const placed: Placed[] = [];
+  const numbers: Standing[] = [];
+  // A player's projected points' size, for his photo `w` wide.
+  const numberPx = (w: number) => Math.min(NUMBER_MOST_PX, Math.max(NUMBER_LEAST_PX, w * NUMBER_SHARE));
   const titles: { key: string; title: string; points: number | null; x: number; y: number; align: "left" | "right" }[] = [];
   if (count <= 2) {
     // Each side in a line straight back up the floor from the screen's side, along its grid line toward the horizon's
@@ -185,15 +217,30 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
     const rise = full * FACE_TALL * STEP_UP;
     const most = Math.max(1, ...calc.sides.map((s) => s.pieces.length));
     const step = Math.min(frontD - depthAt(front - rise), most > 1 ? (frontD - backmost) / (most - 1) : Infinity);
+    // Beside each player, on his inside (toward the middle), his projected points stand on the floor in line with him —
+    // all of them along their own grid line, just inside his — and at the front of it, the side's total.
+    const scaleFront = floorScale(frontD);
     calc.sides.forEach((side, i) => {
+      const inward = i === 0 ? 1 : -1;
       const [across] = floorAt(i === 0 ? EDGE_PX + full / 2 : width - EDGE_PX - full / 2, front, width, height, share);
+      const numbersAcross = across + (inward * (full / 2) * (1 - NUMBER_IN) + inward * NUMBER_GAP_PX) / scaleFront;
+      const align = i === 0 ? "left" : "right";
       byValue(side.pieces).forEach((piece, k) => {
         const d = frontD - k * step;
         const [x, y] = floorPoint(across, d, width, height, share);
-        placed.push({ key: piece.id, piece, x, y, width: sizeAt(d), inside: i === 0 ? "right" : "left" });
+        const w = sizeAt(d);
+        placed.push({ key: piece.id, piece, x, y, width: w });
+        if (piece.ros != null) {
+          const [nx] = floorPoint(numbersAcross, d, width, height, share);
+          numbers.push({ key: `ros-${piece.id}`, x: nx, y, size: numberPx(w), align, text: pointsText(piece.ros), className: "text-ink-primary" });
+        }
       });
-      if (side.pieces.length)
-        titles.push({ key: String(i), title: "", points: side.points ?? null, x: i === 0 ? EDGE_PX : width - EDGE_PX, y: bottom - 2, align: i === 0 ? "left" : "right" });
+      // The total, standing at the front of the same line.
+      if (side.pieces.length && side.points != null) {
+        const d = depthAt(bottom - 4);
+        const [x, y] = floorPoint(numbersAcross, d, width, height, share);
+        numbers.push({ key: `total-${i}`, x, y, size: numberPx(sizeAt(d)) * TOTAL_TIMES, align, text: pointsText(side.points, true), className: toneOf(side.points) });
+      }
     });
   } else {
     // A row for each side, the first at the back: evenly back up the floor from its front, each row's pieces drawn as
@@ -212,11 +259,27 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
       const left = EDGE_PX + (width < 600 ? 60 : 92);
       const right = width - EDGE_PX;
       const middle = (left + right) / 2;
-      const stepIn = (n: number, room: number) => (n > 1 ? Math.min(w * ROW_STEP, Math.max(0, room - w) / (n - 1)) : 0);
+      // (Each piece's projected points stand beside it, on its inside: room kept for them where there's room.)
+      const size = numberPx(w);
+      const numberRoom = size * 3.6;
+      const stepIn = (n: number, room: number) => (n > 1 ? Math.min(w * ROW_STEP + numberRoom, Math.max(0, room - w) / (n - 1)) : 0);
       const giveStep = stepIn(gives.length, middle - left - 6);
       const getStep = stepIn(gets.length, right - middle - 6);
-      gives.forEach((piece, k) => placed.push({ key: `give-${piece.id}`, piece, x: left + w / 2 + k * giveStep, y, width: w, inside: "right" }));
-      gets.forEach((piece, k) => placed.push({ key: `get-${piece.id}`, piece, x: right - w / 2 - k * getStep, y, width: w, inside: "left" }));
+      const beside = (piece: CalcPiece, x: number, inward: 1 | -1, key: string) => {
+        if (piece.ros == null) return;
+        const nx = x + inward * ((w / 2) * (1 - NUMBER_IN) + NUMBER_GAP_PX);
+        numbers.push({ key, x: nx, y, size, align: inward > 0 ? "left" : "right", text: pointsText(piece.ros), className: "text-ink-primary" });
+      };
+      gives.forEach((piece, k) => {
+        const x = left + w / 2 + k * giveStep;
+        placed.push({ key: `give-${piece.id}`, piece, x, y, width: w });
+        beside(piece, x, 1, `ros-give-${piece.id}`);
+      });
+      gets.forEach((piece, k) => {
+        const x = right - w / 2 - k * getStep;
+        placed.push({ key: `get-${piece.id}`, piece, x, y, width: w });
+        beside(piece, x, -1, `ros-get-${piece.id}`);
+      });
       if (gives.length || gets.length) titles.push({ key: String(i), title: side.title, points: side.points ?? null, x: EDGE_PX, y: y - 6, align: "left" });
     });
   }
@@ -224,14 +287,18 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   return (
     // Over the horizon's line (see FloorGrid), as all that stands up out of the floor is.
     <div className="pointer-events-none fixed inset-0 z-[6]" aria-hidden>
-      {placed
+      {[...placed.map((p) => ({ y: p.y, face: p, number: null })), ...numbers.map((n) => ({ y: n.y, face: null, number: n }))]
         // The furthest up the floor drawn first: nearer ones stand in front of them.
         .sort((a, b) => a.y - b.y)
-        .map(({ key, piece, x, y, width: w, inside }) => (
-          <div key={key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${x}px, ${y}px)` }}>
-            <CalcFace piece={piece} width={w} inside={inside} />
-          </div>
-        ))}
+        .map(({ face, number }) =>
+          face ? (
+            <div key={face.key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${face.x}px, ${face.y}px)` }}>
+              <CalcFace piece={face.piece} width={face.width} />
+            </div>
+          ) : (
+            <FloorNumber key={number!.key} n={number!} />
+          )
+        )}
       {titles.map((t) => (
         <span
           key={t.key}
@@ -241,7 +308,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
           {t.title ? <span className="max-w-full truncate">{t.title}</span> : null}
           {/* The points it's projected to gain for the rest of the season. */}
           {t.points != null ? (
-            <span className={`text-sm tabular-nums ${t.points > 0 ? "text-status-good" : t.points < 0 ? "text-status-critical" : "text-ink-primary"}`}>{pointsText(t.points)}</span>
+            <span className={`text-sm tabular-nums ${toneOf(t.points)}`}>{pointsText(t.points, true)} pts</span>
           ) : null}
         </span>
       ))}
