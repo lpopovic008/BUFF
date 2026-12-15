@@ -43,7 +43,7 @@ const NEON_ID = "tabbar-neon";
  * On a phone, the app's pages along the bottom of the screen: Profile & settings,
  * League, Home, Values and Trades — wider, the header has them (see NavBar), Home
  * there the logo. On a page with views of its own (the League's, the Trades', see
- * PageViews), its button fans its other views out over it in a half circle (see
+ * PageViews), its button fans its other views out over it in a straight row (see
  * ViewFan) — at once when it's gone to, and at a press when it's up; pressed again, it
  * puts up the view it opens on, and a view picked from the fan is put up, the fan
  * folding back into the button either way — the view picked then standing in the
@@ -168,56 +168,34 @@ export function TabBar() {
   );
 }
 
-/** How far from its button's middle a fan's views stand (px), and how far up the half circle's middle is lifted off it. */
-const FAN_RADIUS = 52;
-const FAN_LIFT = 14;
-/** How far apart, along the half circle, the views stand (px, middle to middle): their icons close, not touching. */
-const FAN_GAP = 34;
-/** The half circle's ends, short of level (degrees), so the views at them sit over the bar, not on its other buttons. */
-const FAN_END = 10;
+/** How far up over its button's middle a fan's row of views stands (px), and how far apart they stand (middle to
+ * middle): their icons close, not touching. */
+const FAN_LIFT = 58;
+const FAN_GAP = 40;
 /** Room kept between a view's middle and the screen's side (px). */
-const FAN_SIDE = 18;
+const FAN_SIDE = 26;
+/** How far the bubble round the row reaches past its end views' middles, and how tall it is (px). */
+const FAN_PAD = 22;
+const FAN_TALL = 44;
 /** How long after the one before each view shoots out (ms), and how long it takes. */
 const FAN_STAGGER = 35;
 const FAN_MS = 170;
 
-/** Where along the half circle (degrees, 0 at the right, 180 at the left) each of `count` views stands, for a button
- * whose middle is `cx` across a screen `width` wide: FAN_GAP apart, as near straight up over the button as staying on
- * the screen lets them be (spread over all the room there is, if they'd not fit). */
-function fanAngles(count: number, cx: number, width: number): number[] {
-  const deg = (r: number) => (r * 180) / Math.PI;
-  const lo = Math.max(FAN_END, deg(Math.acos(Math.max(-1, Math.min(1, (width - FAN_SIDE - cx) / FAN_RADIUS)))));
-  const hi = Math.min(180 - FAN_END, deg(Math.acos(Math.max(-1, Math.min(1, (FAN_SIDE - cx) / FAN_RADIUS)))));
-  const step = Math.min(deg(FAN_GAP / FAN_RADIUS), count > 1 ? (hi - lo) / (count - 1) : 0);
-  const span = step * (count - 1);
-  const middle = Math.min(Math.max(90, lo + span / 2), hi - span / 2);
-  // From the left end round to the right, in the views' order.
-  return Array.from({ length: count }, (_, k) => middle + span / 2 - step * k);
-}
-
-/** How far the bubble round a fan's views reaches either side of the half circle they stand on (px): their icons in it
- * with room round them. */
-const FAN_BUBBLE = 20;
-/** The box the bubble's drawn in, round the button's middle (px): wide and tall enough for the whole half circle. */
-const BUBBLE_BOX = { left: -(FAN_RADIUS + FAN_BUBBLE + 4), top: -(FAN_LIFT + FAN_RADIUS + FAN_BUBBLE + 4), width: 2 * (FAN_RADIUS + FAN_BUBBLE + 4), height: FAN_LIFT + FAN_RADIUS + 2 * FAN_BUBBLE + 8 };
-
-/** The outline of one bubble bent along the half circle from angle `from` round to `to` (degrees, as fanAngles gives
- * them), round at both ends — in BUBBLE_BOX's own px. */
-function bubblePath(from: number, to: number): string {
-  const at = (deg: number, r: number) => {
-    const t = (deg * Math.PI) / 180;
-    return `${(r * Math.cos(t) - BUBBLE_BOX.left).toFixed(2)} ${(-FAN_LIFT - r * Math.sin(t) - BUBBLE_BOX.top).toFixed(2)}`;
-  };
-  const [outer, inner, end] = [FAN_RADIUS + FAN_BUBBLE, FAN_RADIUS - FAN_BUBBLE, FAN_BUBBLE];
-  const large = from - to > 180 ? 1 : 0;
-  // Over the top from the left end to the right, round the right end, back under, and round the left end.
-  return `M${at(from, outer)}A${outer} ${outer} 0 ${large} 1 ${at(to, outer)}A${end} ${end} 0 0 1 ${at(to, inner)}A${inner} ${inner} 0 ${large} 0 ${at(from, inner)}A${end} ${end} 0 0 1 ${at(from, outer)}Z`;
+/** How far across from its button's middle each of `count` views stands, for a button whose middle is `cx` across a
+ * screen `width` wide: FAN_GAP apart in a straight row, centred over the button as far as staying on the screen lets
+ * it be (squeezed together, if they'd not fit). */
+function fanOffsets(count: number, cx: number, width: number): number[] {
+  const room = Math.max(0, width - 2 * FAN_SIDE);
+  const gap = count > 1 ? Math.min(FAN_GAP, room / (count - 1)) : 0;
+  const span = gap * (count - 1);
+  const left = Math.min(Math.max(cx - span / 2, FAN_SIDE), width - FAN_SIDE - span);
+  return Array.from({ length: count }, (_, k) => left + gap * k - cx);
 }
 
 /**
  * A page's other views (all but the one it opens on, which its button stands for), fanned out over its button in a
- * half circle when `open`, in one bubble bent along it — each shooting out of the button in turn, very quickly — and folded back into it, all at
- * once, when not. The one that's up drawn in full ink.
+ * straight row when `open`, in one bubble round them — each shooting out of the button in turn, very quickly — and
+ * folded back into it, all at once, when not. The one that's up drawn in full ink.
  */
 function ViewFan({
   views,
@@ -244,33 +222,31 @@ function ViewFan({
     return () => window.removeEventListener("resize", place);
   }, []);
   const others = views.views.slice(1);
-  const angles = at ? fanAngles(others.length, at.cx, at.width) : others.map(() => 90);
-  const bubble = others.length > 0 ? bubblePath(angles[0], angles[others.length - 1]) : null;
+  const offsets = at ? fanOffsets(others.length, at.cx, at.width) : others.map((_, k) => (k - (others.length - 1) / 2) * FAN_GAP);
+  // The bubble round them all, from its button's middle: as long as the row, round at its ends.
+  const bubble =
+    others.length > 0
+      ? { left: offsets[0] - FAN_PAD, top: -FAN_LIFT - FAN_TALL / 2, width: offsets[others.length - 1] - offsets[0] + 2 * FAN_PAD, height: FAN_TALL }
+      : null;
   return (
     <div ref={ref} role="group" aria-label="Views" className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
-      {/* All of them in one bubble, bent along the half circle: the bar's glass, blurring what's behind — growing out of
-          the button with them, and back into it. */}
+      {/* All of them in one bubble, a straight one: the bar's glass, blurring what's behind — growing out of the button
+          with them, and back into it. */}
       {bubble ? (
         <div
           aria-hidden
-          className={`absolute transition-[transform,opacity] ease-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`}
+          className={`absolute rounded-full border border-ink-primary/25 bg-page/70 backdrop-blur-[3px] transition-[transform,opacity] ease-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`}
           style={{
-            ...BUBBLE_BOX,
-            transformOrigin: `${-BUBBLE_BOX.left}px ${-BUBBLE_BOX.top}px`,
+            ...bubble,
+            transformOrigin: `${-bubble.left}px ${-bubble.top}px`,
             transform: open ? "none" : "scale(0.3)",
             transitionDuration: `${open ? FAN_MS + FAN_STAGGER * (others.length - 1) : FAN_MS * 0.8}ms`,
           }}
-        >
-          <div className="absolute inset-0 bg-page/70 backdrop-blur-[3px]" style={{ clipPath: `path("${bubble}")` }} />
-          <svg className="absolute inset-0 h-full w-full overflow-visible">
-            <path d={bubble} fill="none" className="stroke-ink-primary/25" strokeWidth={1} />
-          </svg>
-        </div>
+        />
       ) : null}
       {others.map((v, k) => {
         const up = views.active === v.id;
-        const t = (angles[k] * Math.PI) / 180;
-        const [dx, dy] = [FAN_RADIUS * Math.cos(t), -FAN_LIFT - FAN_RADIUS * Math.sin(t)];
+        const [dx, dy] = [offsets[k], -FAN_LIFT];
         return (
           <button
             key={v.id}
