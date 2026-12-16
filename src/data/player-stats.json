@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T10:23:08.401Z",
+  "updatedAt": "2026-12-16T06:11:26.479Z",
   "season": "2026",
   "throughWeek": 14,
   "players": [
@@ -1850,6 +1850,14 @@
       "ptsPpr": 8.3,
       "ptsHalfPpr": 8.3,
       "ptsStd": 8.3
+    },
+    {
+      "playerId": "12946",
+      "position": "WR",
+      "gamesPlayed": 1,
+      "ptsPpr": 0,
+      "ptsHalfPpr": 0,
+      "ptsStd": 0
     },
     {
       "playerId": "12961",
