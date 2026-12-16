@@ -414,6 +414,8 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
   // Each side's color (see tradeSideColors): a Commish Pro member's own in the neon.
   const colors = tradeSideColors(trade.sides, useProMember());
   const colorOf = (side: TradeSide) => colors[Math.max(0, trade.sides.indexOf(side))];
+  // A Commish Pro member's: the crown in the neon (else the cyan).
+  const member = colors.includes(NEON_SIDE);
   // The sides side by side — the same columns at the top (their names) as at the foot (their totals) — the last
   // against the right wall, mirrored (see `mirrored`).
   const n = trade.sides.length;
@@ -482,7 +484,7 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
                   {/* Ahead now: its crown. */}
                   {side === leader && side.now > 0 ? (
                     <span className="absolute bottom-full left-1/2 -translate-x-1/2" title={`${side.team} — worth the most now`}>
-                      <Crown className="h-3.5 w-[1.15rem]" />
+                      <Crown neon={member} className="h-3.5 w-[1.15rem]" />
                     </span>
                   ) : null}
                 </span>

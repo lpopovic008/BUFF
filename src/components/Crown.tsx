@@ -37,14 +37,16 @@ const BAND = (() => {
 const node = (x: number, y: number, r: number) => `M${x} ${y - r} L${x + r} ${y} L${x} ${y + r} L${x - r} ${y} Z`;
 
 /**
- * A crown for whoever comes out ahead, in the neon: drawn in sharp lines — three straight points, the middle one
+ * A crown for whoever comes out ahead — in the neon for a Commish Pro member (`neon`), else in the theme's cyan: drawn
+ * in sharp lines — three straight points, the middle one
  * highest, a band over its foot, and a node at each tip. It's filled with the page's color and ringed in it, so it
  * stands in front of what's behind it — a team's circle, a logo, a line. Its foot curves over a head below it (see
  * HEAD): a team's circle, worn as a crown. `className` sizes it (its shape is 34 by 29; its foot's ends are at 0 and 32
  * across it, 27.6 down it).
  */
-export function Crown({ className = "h-3 w-4" }: { className?: string }) {
+export function Crown({ neon = false, className = "h-3 w-4" }: { neon?: boolean; className?: string }) {
   const id = `crown-${useId().replace(/:/g, "")}`;
+  const paint = neon ? `url(#${id})` : "var(--accent)";
   return (
     <svg viewBox="-1 -1 34 29" aria-hidden className={className} overflow="visible">
       <defs>
@@ -59,12 +61,12 @@ export function Crown({ className = "h-3 w-4" }: { className?: string }) {
       {TIPS.map(([x, y]) => (
         <path key={x} d={node(x, y, 3.6)} fill="var(--page)" />
       ))}
-      {/* Its lines in the neon. */}
-      <g stroke={`url(#${id})`} strokeWidth={2} fill="none" strokeLinejoin="miter" strokeMiterlimit={8}>
+      {/* Its lines in the neon, or the cyan. */}
+      <g stroke={paint} strokeWidth={2} fill="none" strokeLinejoin="miter" strokeMiterlimit={8}>
         <path d={OUTLINE} />
         <path d={BAND} />
       </g>
-      <g fill={`url(#${id})`}>
+      <g fill={paint}>
         {TIPS.map(([x, y]) => (
           <path key={x} d={node(x, y, 2.3)} />
         ))}

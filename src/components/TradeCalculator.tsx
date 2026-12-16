@@ -16,7 +16,7 @@ import { Crown } from "@/components/Crown";
 import { CountUp } from "@/components/CountUp";
 import { useKeyboardOpen } from "@/hooks/useKeyboardOpen";
 import { NEON_GRADIENT } from "@/lib/neon";
-import { afterMoves, evenUps, FAIR_SHARE, MONITOR_POSITIONS, MonitorPlayer, PICK_TIERS, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
+import { afterMoves, evenUps, MONITOR_POSITIONS, MonitorPlayer, PICK_TIERS, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
 
 /** A piece a team could trade: a player, or a future draft pick — and whose it is (none: a pick not yet anyone's). */
 interface Piece {
@@ -151,6 +151,7 @@ function TeamCircle({
   mineClass = "text-ink-primary",
   onRemove,
   crowned = false,
+  neon = false,
 }: {
   label: string;
   /** The side's letter: A, B, C… */
@@ -166,8 +167,9 @@ function TeamCircle({
   mineClass?: string;
   /** Taking the side out of the trade (with three sides or more). */
   onRemove?: () => void;
-  /** Ahead in value: a crown sat on its circle (see Crown). */
+  /** Ahead in value: a crown sat on its circle (see Crown) — in the neon for a Commish Pro member (`neon`). */
   crowned?: boolean;
+  neon?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const logo = shown?.logo && failed !== shown.logo ? shown.logo : null;
@@ -211,7 +213,7 @@ function TeamCircle({
             style={{ transformOrigin: "20px 48.5px" }}
             title="Ahead in value"
           >
-            <Crown className="block h-full w-full" />
+            <Crown neon={neon} className="block h-full w-full" />
           </span>
         ) : null}
         {onRemove ? (
@@ -369,18 +371,12 @@ function Side({
   );
 }
 
-/** Where the split between two sides' values falls, as a share of the bar from its left, at the edges of fair (see
- * FAIR_SHARE): the smaller within FAIR_SHARE of the bigger. */
-const FAIR_FROM = (1 - FAIR_SHARE) / (2 - FAIR_SHARE);
-const FAIR_TO = 1 / (2 - FAIR_SHARE);
-
 /**
- * Two values against each other: a bar split between them, the winner's share (`ahead`, none while it's fair) in color
- * — the neon for a Commish Pro member (`neon`), else the theme's cyan — and the other's in the ink; and marked over its
- * middle, the span the split falls in when they're within FAIR_SHARE of each other — fair — so it shows at a glance
- * how near fair it is.
+ * Two values against each other: a bar split between them, the winner's share (`ahead`, if it's lit) in color — the
+ * neon for a Commish Pro member (`neon`), else the theme's cyan — and the other's in the ink. `fair` (within FAIR_SHARE
+ * in trade-monitor.ts of each other): both in the ink, and the whole bar outlined in the color instead.
  */
-function ValueBar({ left, right, ahead, neon }: { left: number; right: number; ahead: "left" | "right" | null; neon: boolean }) {
+function ValueBar({ left, right, ahead, fair, neon }: { left: number; right: number; ahead: "left" | "right" | null; fair: boolean; neon: boolean }) {
   const total = left + right;
   const paint = (side: "left" | "right") =>
     side !== ahead ? { className: "bg-ink-primary" } : neon ? { className: "", style: { background: NEON_GRADIENT } } : { className: "bg-accent" };
@@ -389,12 +385,23 @@ function ValueBar({ left, right, ahead, neon }: { left: number; right: number; a
     <div className="relative flex h-1.5 w-full gap-0.5" aria-hidden>
       <span className={`h-full ${l.className}`} style={{ ...l.style, width: `${total > 0 ? (left / total) * 100 : 50}%` }} />
       <span className={`h-full ${r.className}`} style={{ ...r.style, width: `${total > 0 ? (right / total) * 100 : 50}%` }} />
-      {/* The fair span: a faint box over the middle, a tick at each edge standing above and below the bar. */}
-      <span
-        className="absolute -bottom-1 -top-1 border-x border-ink-primary bg-ink-primary/15"
-        style={{ left: `${FAIR_FROM * 100}%`, width: `${(FAIR_TO - FAIR_FROM) * 100}%` }}
-        title="Fair: within 5%"
-      />
+      {/* Fair: an outline round the whole bar, a little off it — the neon's a ring of the gradient (cut out of a box
+          of it), the cyan a border. Over the bar, so it doesn't move what's round it. */}
+      {fair ? (
+        neon ? (
+          <span
+            className="pointer-events-none absolute -inset-[3px] p-px"
+            style={{
+              background: NEON_GRADIENT,
+              WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+              WebkitMaskComposite: "xor",
+              maskComposite: "exclude",
+            }}
+          />
+        ) : (
+          <span className="pointer-events-none absolute -inset-[3px] border border-accent" />
+        )
+      ) : null}
     </div>
   );
 }
@@ -437,7 +444,7 @@ function TradeBar({
           </span>
         </span>
         {/* Its own share (what it gives, as a side's own share is between two) lit when it comes out ahead. */}
-        <ValueBar left={gives} right={gets} ahead={!fair && net > 0 ? "left" : null} neon={neon} />
+        <ValueBar left={gives} right={gets} ahead={!fair && net > 0 ? "left" : null} fair={fair} neon={neon} />
         <span className="flex flex-col items-end leading-none">
           <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Gets</span>
           <span className="text-base font-extrabold tabular-nums text-ink-primary">
@@ -768,6 +775,7 @@ export function TradeCalculator({
                 blankClass={i === 0 && owners[0] !== null && side.team === null && mine ? mineInk : undefined}
                 onRemove={many ? () => removeSide(i) : undefined}
                 crowned={crowned === i}
+                neon={member}
               />
             }
             pieces={piecesOf(side)}
@@ -821,7 +829,7 @@ export function TradeCalculator({
             <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">
               <CountUp value={grade(verdict.give.total)} hold={keyboard} />
             </span>
-            <ValueBar left={verdict.give.total} right={verdict.get.total} ahead={verdict.fair ? null : crowned === 0 ? "left" : "right"} neon={member} />
+            <ValueBar left={verdict.give.total} right={verdict.get.total} ahead={verdict.fair ? null : crowned === 0 ? "left" : "right"} fair={verdict.fair} neon={member} />
             <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">
               <CountUp value={grade(verdict.get.total)} hold={keyboard} />
             </span>
