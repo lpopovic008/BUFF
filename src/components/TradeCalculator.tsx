@@ -13,6 +13,8 @@ import { ordinal } from "@/lib/format";
 import { shownGrade, valueGrade } from "@/lib/player-values";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { Crown } from "@/components/Crown";
+import { CountUp } from "@/components/CountUp";
+import { useKeyboardOpen } from "@/hooks/useKeyboardOpen";
 import { NEON_GRADIENT } from "@/lib/neon";
 import { afterMoves, evenUps, FAIR_SHARE, MONITOR_POSITIONS, MonitorPlayer, PICK_TIERS, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
 
@@ -54,9 +56,18 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
     const within = pool.filter((p) => !starts.includes(p) && words(p).includes(typed));
     return [...starts, ...within];
   }, [pool, text]);
-  // The one lit from the keyboard kept in sight as it moves down the list.
+  // The one lit from the keyboard's arrows kept in sight as it moves down the list — by scrolling the list alone. (Not
+  // scrollIntoView, which scrolls the page too to bring it into view; nor when it's lit by a touch, as a finger
+  // scrolling the list on a phone lights what it lands on.)
+  const fromKeys = useRef(false);
   useEffect(() => {
-    if (open) document.getElementById(listId)?.children[lit]?.scrollIntoView({ block: "nearest" });
+    if (!open || !fromKeys.current) return;
+    fromKeys.current = false;
+    const list = document.getElementById(listId);
+    const option = list?.children[lit] as HTMLElement | undefined;
+    if (!list || !option) return;
+    if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop;
+    else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight;
   }, [lit, open, listId]);
   const add = (piece: Piece | undefined) => {
     if (!piece) return;
@@ -83,6 +94,7 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
           if (e.key === "Escape") return setOpen(false);
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter") return;
           e.preventDefault();
+          fromKeys.current = e.key !== "Enter";
           if (e.key === "ArrowDown") setLit((i) => Math.min(offered.length - 1, i + 1));
           else if (e.key === "ArrowUp") setLit((i) => Math.max(0, i - 1));
           else add(offered[lit]);
@@ -282,6 +294,7 @@ function Side({
   onAdd,
   onRemove,
   onOpen,
+  hold,
 }: {
   /** The side's team to pick, over the rest. */
   team: React.ReactNode;
@@ -297,6 +310,8 @@ function Side({
   onOpen: (p: MonitorPlayer) => void;
   /** Under it all: in a trade among three or more, what it gives against what it gets (see TradeBar). */
   footer?: React.ReactNode;
+  /** Its values held where they are, not yet counting up, while the keyboard's up (see CountUp). */
+  hold: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -325,7 +340,7 @@ function Side({
                 )}
               </span>
               {p.player ? <span className={`shrink-0 text-[0.625rem] font-semibold uppercase ${POSITION_TEXT_COLOR[p.position] ?? "text-ink-muted"}`}>{p.position}</span> : null}
-              <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-ink-primary">{p.value != null ? grade(p.value) : "–"}</span>
+              <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-ink-primary">{p.value != null ? <CountUp value={grade(p.value)} hold={hold} /> : "–"}</span>
               <button type="button" onClick={() => onRemove(p.id)} aria-label={`Take ${p.label} out`} className="flex h-5 w-4 shrink-0 items-center justify-center text-sm text-ink-muted hover:text-ink-primary">
                 ×
               </button>
@@ -341,7 +356,9 @@ function Side({
               +
             </span>
             <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary">Value adjustment</span>
-            <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-status-good">{grade(added)}</span>
+            <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-status-good">
+              <CountUp value={grade(added)} hold={hold} />
+            </span>
             <span className="w-4 shrink-0" aria-hidden />
             {destination ? <span className="w-7 shrink-0" aria-hidden /> : null}
           </li>
@@ -395,6 +412,7 @@ function TradeBar({
   mineInk,
   neon,
   points,
+  hold,
 }: {
   gives: number;
   gets: number;
@@ -406,22 +424,28 @@ function TradeBar({
   neon: boolean;
   /** The projected points for the rest of the season of the players it gives and of those it gets, and over how many weeks. */
   points?: { gives: number | null; gets: number | null; weeks: number };
+  /** Its numbers held where they are, not yet counting up, while the keyboard's up (see CountUp). */
+  hold: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1 pt-1">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
         <span className="flex flex-col leading-none">
           <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Gives</span>
-          <span className="text-base font-extrabold tabular-nums text-ink-primary">{grade(gives)}</span>
+          <span className="text-base font-extrabold tabular-nums text-ink-primary">
+            <CountUp value={grade(gives)} hold={hold} />
+          </span>
         </span>
         {/* Its own share (what it gives, as a side's own share is between two) lit when it comes out ahead. */}
         <ValueBar left={gives} right={gets} ahead={!fair && net > 0 ? "left" : null} neon={neon} />
         <span className="flex flex-col items-end leading-none">
           <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Gets</span>
-          <span className="text-base font-extrabold tabular-nums text-ink-primary">{grade(gets)}</span>
+          <span className="text-base font-extrabold tabular-nums text-ink-primary">
+            <CountUp value={grade(gets)} hold={hold} />
+          </span>
         </span>
       </div>
-      {points ? <PointsUnder left={points.gives} right={points.gets} weeks={points.weeks} /> : null}
+      {points ? <PointsUnder left={points.gives} right={points.gets} weeks={points.weeks} hold={hold} /> : null}
       <span
         className={`text-center text-[0.6875rem] font-extrabold uppercase tracking-wide tabular-nums ${
           fair ? (you ? mineInk : "text-ink-primary") : net > 0 ? (you ? "text-status-good" : "text-ink-primary") : you ? "text-status-critical" : "text-ink-secondary"
@@ -437,15 +461,22 @@ function TradeBar({
  * Under a value bar, projected points for the rest of the season at each end — each total to two places, and a week of
  * it under it (grey, as big) — the left one at the left edge, the right one at the right. Nothing till they're in.
  */
-function PointsUnder({ left, right, weeks }: { left: number | null; right: number | null; weeks: number }) {
+function PointsUnder({ left, right, weeks, hold }: { left: number | null; right: number | null; weeks: number; hold: boolean }) {
   if (left == null && right == null) return null;
   const end = (points: number | null, align: "left" | "right") =>
     points == null ? (
       <span />
     ) : (
       <span className={`flex flex-col text-sm font-extrabold leading-tight tabular-nums text-ink-primary ${align === "right" ? "items-end text-right" : "items-start"}`}>
-        <span>{points.toFixed(2)} pts</span>
-        {weeks > 0 ? <span className="text-ink-secondary">{(points / weeks).toFixed(2)}/wk</span> : null}
+        <span>
+          <CountUp value={points} digits={2} hold={hold} /> pts
+        </span>
+        {weeks > 0 ? (
+          <span className="text-ink-secondary">
+            <CountUp value={points / weeks} digits={2} hold={hold} />
+            /wk
+          </span>
+        ) : null}
       </span>
     );
   return (
@@ -490,6 +521,8 @@ export function TradeCalculator({
   const mine = monitor.teams.find((t) => t.mine);
   // Your own team's name lit wherever it's named — the theme's cyan, or the neon for a Commish Pro member.
   const member = useProMember();
+  // While the keyboard's up (a phone's, adding players), the numbers hold; they count up once it's put away.
+  const keyboard = useKeyboardOpen();
   const mineInk = member ? "pro-ink" : "text-accent";
   const nextKey = useRef(2);
   const [sides, setSides] = useState<SideState[]>([
@@ -756,6 +789,7 @@ export function TradeCalculator({
             onAdd={(id) => addPiece(i, id)}
             onRemove={(id) => removePiece(i, id)}
             onOpen={onOpen}
+            hold={keyboard}
             footer={
               many && any ? (
                 <TradeBar
@@ -766,6 +800,7 @@ export function TradeCalculator({
                   you={yours(i)}
                   mineInk={mineInk}
                   neon={member}
+                  hold={keyboard}
                   points={{ gives: rosTotal(piecesOf(side)), gets: rosTotal(getsOf(i)), weeks: ros?.weeks ?? 0 }}
                 />
               ) : null
@@ -783,12 +818,16 @@ export function TradeCalculator({
         <div className="flex flex-col gap-2 pt-1">
           {/* Who comes out ahead: each side's total (added value and all), a bar split between them, and the verdict. */}
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-            <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">{grade(verdict.give.total)}</span>
+            <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">
+              <CountUp value={grade(verdict.give.total)} hold={keyboard} />
+            </span>
             <ValueBar left={verdict.give.total} right={verdict.get.total} ahead={verdict.fair ? null : crowned === 0 ? "left" : "right"} neon={member} />
-            <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">{grade(verdict.get.total)}</span>
+            <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">
+              <CountUp value={grade(verdict.get.total)} hold={keyboard} />
+            </span>
           </div>
           {/* Under it, each side's players' projected points for the rest of the season, at its own end. */}
-          <PointsUnder left={rosTotal(piecesOf(sides[0]))} right={rosTotal(piecesOf(sides[1]))} weeks={ros?.weeks ?? 0} />
+          <PointsUnder left={rosTotal(piecesOf(sides[0]))} right={rosTotal(piecesOf(sides[1]))} weeks={ros?.weeks ?? 0} hold={keyboard} />
           {/* Fair, said so; else the bar's colored side says who's ahead. */}
           {verdict.fair ? <span className="text-center text-xs font-extrabold uppercase tracking-wide text-ink-primary">Fair</span> : null}
 

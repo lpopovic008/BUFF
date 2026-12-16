@@ -3,6 +3,8 @@
 import { PickFigure } from "@/components/ui/Icon";
 import { BlurredReflection } from "@/components/ReflectionBlur";
 import { bobPhase } from "@/lib/bob";
+import { useCountUp } from "@/hooks/useCountUp";
+import { useKeyboardOpen } from "@/hooks/useKeyboardOpen";
 import { createContext, useEffect, useState } from "react";
 import { FACE_PX, PHOTO_FADE } from "@/components/FloorTradeMove";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
@@ -157,24 +159,27 @@ interface Standing {
   size: number;
   reach: number;
   align: "left" | "right";
-  text: string;
-  sub?: string;
+  /** His projected points for the rest of the season, and a week of them (none, without). */
+  points: number;
+  week?: number | null;
   className: string;
 }
 
-/** Points to two places: "68.25". */
-const pointsText = (points: number) => points.toFixed(2);
-/** Points a week, to two places: "17.06/wk". */
-const weekText = (points: number | null | undefined) => (points != null ? `${points.toFixed(2)}/wk` : undefined);
-
-/** A number standing up on the floor, as a piece does: its foot on it, risen up out of it, reflected under it. */
+/**
+ * A number standing up on the floor, as a piece does: its foot on it, risen up out of it, reflected under it — his
+ * points to two places ("68.25") and a week of them under it ("17.06/wk"), counting up from nothing as he's added, and
+ * from where they were as they change; held while the keyboard's up (see useCountUp), its reflection counting with it.
+ */
 function FloorNumber({ n }: { n: Standing }) {
   const side = n.align === "left" ? "left-0" : "right-0";
+  const hold = useKeyboardOpen();
+  const points = useCountUp(n.points, { hold });
+  const week = useCountUp(n.week ?? 0, { hold });
   const text = (
     <span className={`flex flex-col whitespace-nowrap font-extrabold leading-none tabular-nums ${n.align === "left" ? "items-start" : "items-end"} ${n.className}`} style={{ fontSize: n.size }}>
-      {n.text}
+      {points.toFixed(2)}
       {/* A week of it, under it. */}
-      {n.sub ? <span className="mt-[0.15em] text-ink-secondary">{n.sub}</span> : null}
+      {n.week != null ? <span className="mt-[0.15em] text-ink-secondary">{week.toFixed(2)}/wk</span> : null}
     </span>
   );
   return (
@@ -245,7 +250,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
         placed.push({ key: piece.id, piece, x, y, width: w });
         if (piece.ros != null) {
           const [nx] = floorPoint(numbersAcross, d, width, height, share);
-          numbers.push({ key: `ros-${piece.id}`, x: nx, y, size: numberPx(w), reach: reachAt(w), align, text: pointsText(piece.ros), sub: weekText(piece.rosWeek), className: "text-ink-primary" });
+          numbers.push({ key: `ros-${piece.id}`, x: nx, y, size: numberPx(w), reach: reachAt(w), align, points: piece.ros, week: piece.rosWeek, className: "text-ink-primary" });
         }
       });
     });
@@ -275,7 +280,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
       const beside = (piece: CalcPiece, x: number, inward: 1 | -1, key: string) => {
         if (piece.ros == null) return;
         const nx = x + inward * ((w / 2) * (1 - NUMBER_IN) + NUMBER_GAP_PX);
-        numbers.push({ key, x: nx, y, size, reach: reachAt(w), align: inward > 0 ? "left" : "right", text: pointsText(piece.ros), sub: weekText(piece.rosWeek), className: "text-ink-primary" });
+        numbers.push({ key, x: nx, y, size, reach: reachAt(w), align: inward > 0 ? "left" : "right", points: piece.ros, week: piece.rosWeek, className: "text-ink-primary" });
       };
       gives.forEach((piece, k) => {
         const x = left + w / 2 + k * giveStep;

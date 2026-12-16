@@ -106,6 +106,32 @@ export function FloatingList({
     if (takeFocus) (picked ?? el.querySelector<HTMLElement>("[data-option]:not(:disabled)"))?.focus({ preventScroll: true });
   }, [open, takeFocus]);
 
+  // A finger dragging the list scrolls the list and nothing else: dragged on past its top or its bottom, or on a list
+  // too short to scroll, the page under it isn't dragged along (as a phone's browser does, more so with its keyboard
+  // up — its own scroll chaining, past what overscroll-behavior stops).
+  useEffect(() => {
+    const el = list.current;
+    if (!open || !el) return;
+    let lastY = 0;
+    const start = (e: TouchEvent) => {
+      lastY = e.touches[0]?.clientY ?? 0;
+    };
+    const move = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY ?? lastY;
+      const down = y > lastY;
+      lastY = y;
+      const atTop = el.scrollTop <= 0;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+      if ((down && atTop) || (!down && atBottom)) e.preventDefault();
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+    };
+  }, [open]);
+
   // A tap anywhere else, or Escape, puts it away.
   useEffect(() => {
     if (!open) return;
