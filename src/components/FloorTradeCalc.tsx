@@ -3,8 +3,6 @@
 import { PickFigure } from "@/components/ui/Icon";
 import { HoloPick } from "@/components/HoloPick";
 import { BlurredReflection } from "@/components/ReflectionBlur";
-import { useCountUp } from "@/hooks/useCountUp";
-import { useKeyboardOpen } from "@/hooks/useKeyboardOpen";
 import { createContext, useEffect, useState } from "react";
 import { FACE_PX, FLOAT, PHOTO_FADE } from "@/components/FloorTradeMove";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
@@ -20,17 +18,13 @@ export interface CalcPiece {
   /** A player's position, or "PICK". */
   position: string;
   value: number | null;
-  /** A player's projected points for the rest of the season, and a week of the weeks left (none for a pick, or till
-   * they're in). */
-  ros?: number | null;
-  rosWeek?: number | null;
 }
 
 /** What the trade calculator has in it (see TradeCalculator): what each side gives, and how it comes out. */
 export interface CalcFloor {
-  /** Each side: its name, what it gives — and, among three or more, what it gets. (Their projected points together are
-   * the calculator's own, under its value bar.) */
-  sides: { title: string; pieces: CalcPiece[]; gets?: CalcPiece[] }[];
+  /** Each side: its name, its circle (its team's logo, else a letter), what it gives — and, among three or more, what
+   * it gets. (Their projected points are the calculator's own, in its value bars.) */
+  sides: { title: string; badge: { letter: string; logo: string | null }; pieces: CalcPiece[]; gets?: CalcPiece[] }[];
 }
 
 /**
@@ -50,18 +44,8 @@ const FACE_TALL = 1.15;
 /** Two sides: how far back up the floor each next piece stands from the one in front — so far that its foot shows
  * this share of the front one's height above that one's (further back, the floor's perspective draws it closer). */
 const STEP_UP = 0.5;
-/** A player's projected points stand this far into his photo's box from its inside edge (a share of its half-width:
- * the photo's narrower than its box), then this far out from it (px, at the front); drawn this big against the photo's
- * width, within these sizes (px, at the front). */
-const NUMBER_IN = 0.15;
-const NUMBER_GAP_PX = 4;
-const NUMBER_SHARE = 1 / 9;
-const NUMBER_LEAST_PX = 10;
-const NUMBER_MOST_PX = 22;
 /** Three or more: the back row's foot, this share of the way from the horizon to the front. */
 const BACK_ROW = 0.3;
-/** A player's projected points' size, for his photo `w` wide (px). */
-const numberPx = (w: number) => Math.min(NUMBER_MOST_PX, Math.max(NUMBER_LEAST_PX, w * NUMBER_SHARE));
 /** Room kept between a photo and the screen's side, and under the front pieces (px). */
 const EDGE_PX = 8;
 const UNDER_PX = 50;
@@ -151,64 +135,58 @@ interface Placed {
  * reflection.ts), that much shorter for a smaller one — farther back, or on a narrower screen. */
 const reachAt = (w: number) => REFLECTION_REACH_PX * (w / FACE_PX);
 
-/** A number standing on the floor: its foot's screen point (`x` its left end, or with `align` "right", its right),
- * how big it's drawn there and how far down its reflection reaches, its text (a line under it: `sub`) and its look. */
-interface Standing {
-  key: string;
-  x: number;
-  y: number;
-  size: number;
-  reach: number;
-  align: "left" | "right";
-  /** His projected points for the rest of the season, and a week of them (none, without). */
-  points: number;
-  week?: number | null;
-  className: string;
-}
+/** Three or more: each row's team circle, in its middle, this big against the row's photos (within these sizes, px). */
+const BADGE_SHARE = 0.42;
+const BADGE_LEAST_PX = 22;
+const BADGE_MOST_PX = 60;
 
 /**
- * A number standing up on the floor, as a piece does: its foot on it, risen up out of it, reflected under it — his
- * points to two places ("68.25") and a week of them under it ("17.06/wk"), counting up from nothing as he's added, and
- * from where they were as they change; held while the keyboard's up (see useCountUp), its reflection counting with it.
+ * A team's circle standing on the floor in the middle of its row (among three or more), as the calculator shows it:
+ * its team's logo, or a letter — its foot at the point, risen up out of the floor as it comes, reflected under it.
  */
-function FloorNumber({ n }: { n: Standing }) {
-  const side = n.align === "left" ? "left-0" : "right-0";
-  const hold = useKeyboardOpen();
-  const points = useCountUp(n.points, { hold });
-  const week = useCountUp(n.week ?? 0, { hold });
-  const text = (
-    <span className={`flex flex-col whitespace-nowrap font-extrabold leading-none tabular-nums ${n.align === "left" ? "items-start" : "items-end"} ${n.className}`} style={{ fontSize: n.size }}>
-      {points.toFixed(2)}
-      {/* A week of it, under it. */}
-      {n.week != null ? <span className="mt-[0.15em] text-ink-secondary">{week.toFixed(2)}/wk</span> : null}
+function FloorBadge({ badge, size }: { badge: { letter: string; logo: string | null }; size: number }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const logo = badge.logo && failed !== badge.logo ? badge.logo : null;
+  const reach = reachAt(size * 2);
+  const circle = (reflected: boolean) => (
+    <span
+      className="flex items-center justify-center overflow-hidden rounded-full border-[1.5px] border-ink-primary bg-page"
+      style={{ width: size, height: size }}
+      aria-hidden={reflected || undefined}
+    >
+      {logo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper avatar on a static export
+        <img src={logo} alt="" className="h-full w-full object-cover" onError={() => setFailed(logo)} />
+      ) : (
+        <span className="font-extrabold uppercase leading-none text-ink-primary" style={{ fontSize: size * 0.42 }}>
+          {badge.letter}
+        </span>
+      )}
     </span>
   );
   return (
-    <div className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${n.x}px, ${n.y}px)` }}>
-      <div className={`absolute bottom-0 ${side}`}>
-        <Rising>{text}</Rising>
+    <>
+      <div className="absolute left-0 -translate-x-1/2" style={{ bottom: size * FLOAT }}>
+        <Rising>{circle(false)}</Rising>
       </div>
-      <div className={`absolute bottom-0 ${side} scale-y-[-1]`} style={{ transformOrigin: "bottom center" }}>
-        <div style={{ maskImage: reflectionFade(n.reach), WebkitMaskImage: reflectionFade(n.reach) }}>
-          <BlurredReflection reach={n.reach}>{text}</BlurredReflection>
+      <div className="absolute left-0 -translate-x-1/2 scale-y-[-1]" style={{ bottom: -size * FLOAT, transformOrigin: "bottom center" }}>
+        <div style={{ maskImage: reflectionFade(reach), WebkitMaskImage: reflectionFade(reach) }}>
+          <BlurredReflection reach={reach}>{circle(true)}</BlurredReflection>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
 /**
  * The trade calculator's sides standing up off the room's floor, each piece risen up out of it as it's added — each a
- * player's photo, as big as the floor's perspective draws it where it stands, reflected in the floor, and beside it on
- * its inside, standing on the floor in line with it, his projected points for the rest of the season and a week of
- * them under it. Two: what the first gives on
- * the left, the second's on the right, each stacked back up the floor from the screen's side along its grid line, its
- * most valuable at the front, each next one a step further back, its head over the one in front — its players' points
- * along their own grid line just inside. Three or more: a row for each side, as the calculator lists them — the
- * first at the back, the last nearest you — each named at its left: what it gives on the left of its
- * row, most valuable first from its name; what it gets on the right, the most valuable out
- * by the screen's side. `room`: the screen it's on, its horizon `share` of the way down, the floor's front edge at
- * screen y `bottom`.
+ * player's photo (a pick, projected), as big as the floor's perspective draws it where it stands, reflected in the
+ * floor. Two: what the first gives on the left, the second's on the right, each stacked back up the floor from the
+ * screen's side along its grid line, its most valuable at the front, each next one a step further back, its head over
+ * the one in front. Three or more: a row for each side, as the calculator lists them — the first at the back, the last
+ * nearest you — its team's circle in the middle, what it gives out to the left of it and what it gets out to the right,
+ * the most valuable of each out by the screen's side. `room`: the screen it's on, its horizon `share` of the way down,
+ * the floor's front edge at screen y `bottom`.
  */
 export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width: number; height: number; share: number; bottom: number } }) {
   const { width, height, share, bottom } = room;
@@ -227,8 +205,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   // As far back as a piece's foot goes: just short of the horizon.
   const backmost = depthAt(horizon + 4);
   const placed: Placed[] = [];
-  const numbers: Standing[] = [];
-  const titles: { key: string; title: string; x: number; y: number; align: "left" | "right" }[] = [];
+  const badges: { key: string; badge: CalcFloor["sides"][number]["badge"]; x: number; y: number; size: number }[] = [];
   if (count <= 2) {
     // Each side in a line straight back up the floor from the screen's side, along its grid line toward the horizon's
     // middle: each piece a step further back than the one in front, smaller with the floor's perspective, its head over
@@ -236,23 +213,12 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
     const rise = full * FACE_TALL * STEP_UP;
     const most = Math.max(1, ...calc.sides.map((s) => s.pieces.length));
     const step = Math.min(frontD - depthAt(front - rise), most > 1 ? (frontD - backmost) / (most - 1) : Infinity);
-    // Beside each player, on his inside (toward the middle), his projected points stand on the floor in line with him —
-    // all of them along their own grid line, just inside his.
-    const scaleFront = floorScale(frontD);
     calc.sides.forEach((side, i) => {
-      const inward = i === 0 ? 1 : -1;
       const [across] = floorAt(i === 0 ? EDGE_PX + full / 2 : width - EDGE_PX - full / 2, front, width, height, share);
-      const numbersAcross = across + (inward * (full / 2) * (1 - NUMBER_IN) + inward * NUMBER_GAP_PX) / scaleFront;
-      const align = i === 0 ? "left" : "right";
       byValue(side.pieces).forEach((piece, k) => {
         const d = frontD - k * step;
         const [x, y] = floorPoint(across, d, width, height, share);
-        const w = sizeAt(d);
-        placed.push({ key: piece.id, piece, x, y, width: w });
-        if (piece.ros != null) {
-          const [nx] = floorPoint(numbersAcross, d, width, height, share);
-          numbers.push({ key: `ros-${piece.id}`, x: nx, y, size: numberPx(w), reach: reachAt(w), align, points: piece.ros, week: piece.rosWeek, className: "text-ink-primary" });
-        }
+        placed.push({ key: piece.id, piece, x, y, width: sizeAt(d) });
       });
     });
   } else {
@@ -264,63 +230,37 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
       const y = floorPoint(0, d, width, height, share)[1];
       const gap = i > 0 ? y - floorPoint(0, backD + ((frontD - backD) * (i - 1)) / Math.max(1, count - 1), width, height, share)[1] : Infinity;
       const w = Math.min(sizeAt(d), (gap * 1.35) / FACE_TALL);
-      // What it gives on the left of its row, from its name in, the most valuable first;
-      // what it gets on the right, the most valuable out by the screen's side — each half as far apart as fits.
+      // Its team's circle in the middle of its row; what it gives out to its left, the most valuable out by the
+      // screen's side; what it gets out to its right, the same — each half as far apart as fits beside the circle.
       const gives = byValue(side.pieces);
       const gets = byValue(side.gets ?? []);
-      // (Room at the left for the row's name: less on a phone.)
-      const left = EDGE_PX + (width < 600 ? 60 : 92);
-      const right = width - EDGE_PX;
-      const middle = (left + right) / 2;
-      // (Each piece's projected points stand beside it, on its inside: room kept for them where there's room.)
-      const size = numberPx(w);
-      const numberRoom = size * 3.6;
-      const stepIn = (n: number, room: number) => (n > 1 ? Math.min(w * ROW_STEP + numberRoom, Math.max(0, room - w) / (n - 1)) : 0);
-      const giveStep = stepIn(gives.length, middle - left - 6);
-      const getStep = stepIn(gets.length, right - middle - 6);
-      const beside = (piece: CalcPiece, x: number, inward: 1 | -1, key: string) => {
-        if (piece.ros == null) return;
-        const nx = x + inward * ((w / 2) * (1 - NUMBER_IN) + NUMBER_GAP_PX);
-        numbers.push({ key, x: nx, y, size, reach: reachAt(w), align: inward > 0 ? "left" : "right", points: piece.ros, week: piece.rosWeek, className: "text-ink-primary" });
-      };
+      const size = Math.min(BADGE_MOST_PX, Math.max(BADGE_LEAST_PX, w * BADGE_SHARE));
+      const [left, right] = [EDGE_PX, width - EDGE_PX];
+      const middle = width / 2;
+      const room = middle - size / 2 - 8 - left;
+      const stepIn = (n: number) => (n > 1 ? Math.min(w * ROW_STEP, Math.max(0, room - w) / (n - 1)) : 0);
+      const [giveStep, getStep] = [stepIn(gives.length), stepIn(gets.length)];
       gives.forEach((piece, k) => {
-        const x = left + w / 2 + k * giveStep;
-        placed.push({ key: `give-${piece.id}`, piece, x, y, width: w });
-        beside(piece, x, 1, `ros-give-${piece.id}`);
+        placed.push({ key: `give-${piece.id}`, piece, x: left + w / 2 + k * giveStep, y, width: w });
       });
       gets.forEach((piece, k) => {
-        const x = right - w / 2 - k * getStep;
-        placed.push({ key: `get-${piece.id}`, piece, x, y, width: w });
-        beside(piece, x, -1, `ros-get-${piece.id}`);
+        placed.push({ key: `get-${piece.id}`, piece, x: right - w / 2 - k * getStep, y, width: w });
       });
-      if (gives.length || gets.length) titles.push({ key: String(i), title: side.title, x: EDGE_PX, y: y - 6, align: "left" });
+      badges.push({ key: `badge-${i}`, badge: side.badge, x: middle, y, size });
     });
   }
 
   return (
     // Over the horizon's line (see FloorGrid), as all that stands up out of the floor is.
     <div className="pointer-events-none fixed inset-0 z-[6]" aria-hidden>
-      {[...placed.map((p) => ({ y: p.y, face: p, number: null })), ...numbers.map((n) => ({ y: n.y, face: null, number: n }))]
+      {[...placed.map((p) => ({ key: p.key, y: p.y, x: p.x, face: p, badge: null })), ...badges.map((b) => ({ key: b.key, y: b.y, x: b.x, face: null, badge: b }))]
         // The furthest up the floor drawn first: nearer ones stand in front of them.
         .sort((a, b) => a.y - b.y)
-        .map(({ face, number }) =>
-          face ? (
-            <div key={face.key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${face.x}px, ${face.y}px)` }}>
-              <CalcFace piece={face.piece} width={face.width} />
-            </div>
-          ) : (
-            <FloorNumber key={number!.key} n={number!} />
-          )
-        )}
-      {titles.map((t) => (
-        <span
-          key={t.key}
-          className="absolute top-0 flex max-w-[45%] flex-col whitespace-nowrap text-[0.6875rem] font-extrabold uppercase tracking-wide text-ink-secondary [filter:drop-shadow(0_0_2px_var(--page))]"
-          style={{ left: t.x, top: t.y, transform: `translateY(-100%) ${t.align === "right" ? "translateX(-100%)" : ""}`, alignItems: t.align === "right" ? "flex-end" : "flex-start" }}
-        >
-          {t.title ? <span className="max-w-full truncate">{t.title}</span> : null}
-        </span>
-      ))}
+        .map(({ key, x, y, face, badge }) => (
+          <div key={key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${x}px, ${y}px)` }}>
+            {face ? <CalcFace piece={face.piece} width={face.width} /> : <FloorBadge badge={badge!.badge} size={badge!.size} />}
+          </div>
+        ))}
     </div>
   );
 }
