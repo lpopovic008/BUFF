@@ -3,7 +3,6 @@
 import { PickFigure } from "@/components/ui/Icon";
 import { HoloPick } from "@/components/HoloPick";
 import { BlurredReflection } from "@/components/ReflectionBlur";
-import { bobPhase } from "@/lib/bob";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useKeyboardOpen } from "@/hooks/useKeyboardOpen";
 import { createContext, useEffect, useState } from "react";
@@ -96,8 +95,7 @@ function Rising({ children }: { children: React.ReactNode }) {
 
 /**
  * A piece on the floor as a player stands on his card: his photo, no frame round it, its edges faded away — a pick,
- * projected (see HoloPick) from a lens on the floor straight under it — floating a little over the floor and bobbing
- * there, and reflected in the floor as far under it, as far down as every reflection (see reflection.ts), at its size.
+ * projected (see HoloPick) from a lens on the floor straight under it — floating a little over the floor, and reflected in the floor as far under it, as far down as every reflection (see reflection.ts), at its size.
  */
 function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
   // The full-size photo, then the thumbnail, then none.
@@ -127,19 +125,12 @@ function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
     <>
       {/* Floating over the floor: its foot over the point, everything above it. */}
       <div className="absolute left-0 -translate-x-1/2" style={{ bottom: float }}>
-        <Rising>
-          {/* Bobbing a little, slowly (see bob.ts) — its reflection with it. */}
-          <div className="bob" style={bobPhase(piece.id)}>
-            {photo(false)}
-          </div>
-        </Rising>
+        <Rising>{photo(false)}</Rising>
       </div>
       {/* Its reflection: the same turned over about its foot, as far under the floor, fading away from it. */}
       <div className="absolute left-0 -translate-x-1/2 scale-y-[-1]" style={{ bottom: -float, transformOrigin: "bottom center" }}>
         <div style={{ maskImage: reflectionFade(reachAt(width)), WebkitMaskImage: reflectionFade(reachAt(width)) }}>
-          <div className="bob" style={bobPhase(piece.id)}>
-            <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
-          </div>
+          <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
         </div>
       </div>
     </>

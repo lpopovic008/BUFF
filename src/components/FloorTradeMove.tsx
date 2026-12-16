@@ -2,7 +2,6 @@
 
 import { BlurredReflection, SvgBlurredReflection } from "@/components/ReflectionBlur";
 import { HoloPick } from "@/components/HoloPick";
-import { bobPhase } from "@/lib/bob";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
 import { createContext, useId, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
@@ -367,7 +366,7 @@ function TradeDiagram({
   );
 }
 
-/** How far a face floats over the floor, a share of its width — bobbing there (the trade calculator's too). */
+/** How far a face floats over the floor, a share of its width (the trade calculator's too). */
 export const FLOAT = 0.08;
 
 /**
@@ -380,7 +379,7 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
   const w = FACE_PX * scale;
   const h = w * 1.15;
   const pick = person?.position === PICK;
-  // Floating a little over the floor (as the trade calculator's pieces do), bobbing there.
+  // Floating a little over the floor (as the trade calculator's pieces do).
   const float = w * FLOAT;
   const face = (reflected: boolean) => (
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
@@ -413,18 +412,13 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
     <>
       {/* Standing on the floor: its foot level with its dot, everything above it. */}
       <div className="absolute left-0" style={{ bottom: float, transform: "translateX(-50%)" }}>
-        {/* Bobbing a little, slowly (see bob.ts) — its reflection with it. */}
-        <div className="bob" style={bobPhase(id)}>
-          {face(false)}
-        </div>
+        {face(false)}
       </div>
       {/* Its reflection: the same turned over about its foot, fading away from it. */}
       <div className="absolute left-0" style={{ bottom: -float, transform: "translateX(-50%) scaleY(-1)", transformOrigin: "bottom center" }}>
         {/* (Gone as far down the floor as every reflection is, at this face's size: see reflection.ts.) */}
         <div style={{ maskImage: reflectionFade(REFLECTION_REACH_PX * scale), WebkitMaskImage: reflectionFade(REFLECTION_REACH_PX * scale) }}>
-          <div className="bob" style={bobPhase(id)}>
-            <BlurredReflection reach={REFLECTION_REACH_PX * scale}>{face(true)}</BlurredReflection>
-          </div>
+          <BlurredReflection reach={REFLECTION_REACH_PX * scale}>{face(true)}</BlurredReflection>
         </div>
       </div>
     </>

@@ -319,27 +319,6 @@ body {
   }
 }
 
-/* A faceshot standing on the floor, bobbing a little, slowly: up a sliver of its height and back down (see bob.ts).
-   Its reflection, turned over, bobs with it — the same rise moving it down, as a reflection does. By translate, so
-   the transforms it's under carry on. */
-@keyframes bob {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 0 -1.6%;
-  }
-}
-.bob {
-  animation: bob 4.6s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .bob {
-    animation: none;
-  }
-}
-
 @keyframes rise {
   from {
     opacity: 0;
