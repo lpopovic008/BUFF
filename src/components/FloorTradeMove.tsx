@@ -366,7 +366,8 @@ function TradeDiagram({
   );
 }
 
-/** How far a face floats over the floor, a share of its width (the trade calculator's too). */
+/** How far a pick's projected figure floats over the floor, a share of its width — room for the light from the lens
+ * under it (see HoloPick); a player's photo stands on the floor itself (the trade calculator's too). */
 export const FLOAT = 0.08;
 
 /**
@@ -380,7 +381,7 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
   const h = w * 1.15;
   const pick = person?.position === PICK;
   // Floating a little over the floor (as the trade calculator's pieces do).
-  const float = w * FLOAT;
+  const float = pick ? w * FLOAT : 0;
   const face = (reflected: boolean) => (
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
       {pick ? (

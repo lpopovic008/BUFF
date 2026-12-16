@@ -79,14 +79,15 @@ function Rising({ children }: { children: React.ReactNode }) {
 
 /**
  * A piece on the floor as a player stands on his card: his photo, no frame round it, its edges faded away — a pick,
- * projected (see HoloPick) from a lens on the floor straight under it — floating a little over the floor, and reflected in the floor as far under it, as far down as every reflection (see reflection.ts), at its size.
+ * projected (see HoloPick) from a lens on the floor straight under it, floating a little over it — standing on the
+ * floor, and reflected in the floor under it, as far down as every reflection (see reflection.ts), at its size.
  */
 function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
   // The full-size photo, then the thumbnail, then none.
   const [tries, setTries] = useState(0);
   const height = width * FACE_TALL;
   const pick = piece.position === "PICK";
-  const float = width * FLOAT;
+  const float = pick ? width * FLOAT : 0;
   const photo = (reflected: boolean) => (
     <div className="relative" style={{ width, height }} aria-hidden={reflected || undefined}>
       {pick ? (
@@ -166,10 +167,10 @@ function FloorBadge({ badge, size }: { badge: { letter: string; logo: string | n
   );
   return (
     <>
-      <div className="absolute left-0 -translate-x-1/2" style={{ bottom: size * FLOAT }}>
+      <div className="absolute bottom-0 left-0 -translate-x-1/2">
         <Rising>{circle(false)}</Rising>
       </div>
-      <div className="absolute left-0 -translate-x-1/2 scale-y-[-1]" style={{ bottom: -size * FLOAT, transformOrigin: "bottom center" }}>
+      <div className="absolute bottom-0 left-0 -translate-x-1/2 scale-y-[-1]" style={{ transformOrigin: "bottom center" }}>
         <div style={{ maskImage: reflectionFade(reach), WebkitMaskImage: reflectionFade(reach) }}>
           <BlurredReflection reach={reach}>{circle(true)}</BlurredReflection>
         </div>
@@ -230,21 +231,22 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
       const y = floorPoint(0, d, width, height, share)[1];
       const gap = i > 0 ? y - floorPoint(0, backD + ((frontD - backD) * (i - 1)) / Math.max(1, count - 1), width, height, share)[1] : Infinity;
       const w = Math.min(sizeAt(d), (gap * 1.35) / FACE_TALL);
-      // Its team's circle in the middle of its row; what it gives out to its left, the most valuable out by the
-      // screen's side; what it gets out to its right, the same — each half as far apart as fits beside the circle.
+      // Its team's circle in the middle of its row; what it gives out to its left and what it gets out to its right,
+      // each starting next to the circle, the most valuable nearest it — each half as far apart as fits out to the
+      // screen's side. (The outermost drawn first, so the nearer the circle the more in front.)
       const gives = byValue(side.pieces);
       const gets = byValue(side.gets ?? []);
       const size = Math.min(BADGE_MOST_PX, Math.max(BADGE_LEAST_PX, w * BADGE_SHARE));
-      const [left, right] = [EDGE_PX, width - EDGE_PX];
       const middle = width / 2;
-      const room = middle - size / 2 - 8 - left;
+      const near = size / 2 + 8 + w / 2;
+      const room = middle - size / 2 - 8 - EDGE_PX;
       const stepIn = (n: number) => (n > 1 ? Math.min(w * ROW_STEP, Math.max(0, room - w) / (n - 1)) : 0);
       const [giveStep, getStep] = [stepIn(gives.length), stepIn(gets.length)];
-      gives.forEach((piece, k) => {
-        placed.push({ key: `give-${piece.id}`, piece, x: left + w / 2 + k * giveStep, y, width: w });
+      [...gives.entries()].reverse().forEach(([k, piece]) => {
+        placed.push({ key: `give-${piece.id}`, piece, x: middle - near - k * giveStep, y, width: w });
       });
-      gets.forEach((piece, k) => {
-        placed.push({ key: `get-${piece.id}`, piece, x: right - w / 2 - k * getStep, y, width: w });
+      [...gets.entries()].reverse().forEach(([k, piece]) => {
+        placed.push({ key: `get-${piece.id}`, piece, x: middle + near + k * getStep, y, width: w });
       });
       badges.push({ key: `badge-${i}`, badge: side.badge, x: middle, y, size });
     });
