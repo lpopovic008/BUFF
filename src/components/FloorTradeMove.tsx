@@ -2,6 +2,7 @@
 
 import { PickFigure } from "@/components/ui/Icon";
 import { BlurredReflection, SvgBlurredReflection } from "@/components/ReflectionBlur";
+import { bobPhase } from "@/lib/bob";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
 import { createContext, useId, useRef, useState } from "react";
 import { PICK, TimelinePlayer } from "@/lib/league-trades";
@@ -406,13 +407,18 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
     <>
       {/* Standing on the floor: its foot level with its dot, everything above it. */}
       <div className="absolute bottom-0 left-0" style={{ transform: "translateX(-50%)" }}>
-        {face(false)}
+        {/* Bobbing a little, slowly (see bob.ts) — its reflection with it. */}
+        <div className="bob" style={bobPhase(id)}>
+          {face(false)}
+        </div>
       </div>
       {/* Its reflection: the same turned over about its foot, fading away from it. */}
       <div className="absolute bottom-0 left-0" style={{ transform: "translateX(-50%) scaleY(-1)", transformOrigin: "bottom center" }}>
         {/* (Gone as far down the floor as every reflection is, at this face's size: see reflection.ts.) */}
         <div style={{ maskImage: reflectionFade(REFLECTION_REACH_PX * scale), WebkitMaskImage: reflectionFade(REFLECTION_REACH_PX * scale) }}>
-          <BlurredReflection reach={REFLECTION_REACH_PX * scale}>{face(true)}</BlurredReflection>
+          <div className="bob" style={bobPhase(id)}>
+            <BlurredReflection reach={REFLECTION_REACH_PX * scale}>{face(true)}</BlurredReflection>
+          </div>
         </div>
       </div>
     </>

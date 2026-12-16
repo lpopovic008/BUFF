@@ -2,6 +2,7 @@
 
 import { PickFigure } from "@/components/ui/Icon";
 import { BlurredReflection } from "@/components/ReflectionBlur";
+import { bobPhase } from "@/lib/bob";
 import { createContext, useEffect, useState } from "react";
 import { FACE_PX, PHOTO_FADE } from "@/components/FloorTradeMove";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
@@ -114,12 +115,19 @@ function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
     <>
       {/* Standing on the floor: its foot at the point, everything above it. */}
       <div className="absolute bottom-0 left-0 -translate-x-1/2">
-        <Rising>{photo(false)}</Rising>
+        <Rising>
+          {/* Bobbing a little, slowly (see bob.ts) — its reflection with it. */}
+          <div className="bob" style={bobPhase(piece.id)}>
+            {photo(false)}
+          </div>
+        </Rising>
       </div>
       {/* Its reflection: the same turned over about its foot, fading away from it. */}
       <div className="absolute bottom-0 left-0 -translate-x-1/2 scale-y-[-1]" style={{ transformOrigin: "bottom center" }}>
         <div style={{ maskImage: reflectionFade(reachAt(width)), WebkitMaskImage: reflectionFade(reachAt(width)) }}>
-          <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
+          <div className="bob" style={bobPhase(piece.id)}>
+            <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
+          </div>
         </div>
       </div>
     </>

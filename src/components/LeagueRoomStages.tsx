@@ -2,6 +2,7 @@
 
 import { PlayerMarks } from "@/components/PlayerMarks";
 import { BlurredReflection } from "@/components/ReflectionBlur";
+import { bobPhase } from "@/lib/bob";
 import { reflectionFade } from "@/lib/reflection";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronLeftIcon } from "@/components/ui/Icon";
@@ -384,19 +385,28 @@ function PlayerDossier({
     transform: `translate3d(${(x - room.width / 2) / scale}px, ${depth * TILT_COS}px, ${depth * TILT_SIN}px) rotateX(${FLOOR_TILT - 90}deg) rotateY(${turn}deg) scale(${1 / scale})`,
   });
   // A piece standing on the floor, and its reflection in the floor under it: the same, turned over about its foot,
-  // faint and fading away from it. Its content (`draw`) told which it's drawing.
-  const piece = (key: string, x: number, turn: number, draw: (reflected: boolean) => React.ReactNode) => (
+  // faint and fading away from it. Its content (`draw`) told which it's drawing. `bob`: it bobs a little, slowly, its
+  // reflection with it (see bob.ts) — his photo.
+  const bobbing = (bob: boolean, children: React.ReactNode) =>
+    bob ? (
+      <div className="bob" style={bobPhase(player.playerId)}>
+        {children}
+      </div>
+    ) : (
+      children
+    );
+  const piece = (key: string, x: number, turn: number, draw: (reflected: boolean) => React.ReactNode, bob = false) => (
     <Fragment key={key}>
       {/* Each centred on its foot's middle as a whole box, so the reflection's fade covers all of it. */}
       <div aria-hidden className="absolute" style={{ ...standing(x, turn), transform: `${standing(x, turn).transform} scaleY(-1)` }}>
         {/* Lifted off the floor, its reflection as far under it (turned over, its bottom's the floor's surface). */}
         <div className="absolute left-0 -translate-x-1/2" style={{ bottom: lift, maskImage: REFLECTION_FADE, WebkitMaskImage: REFLECTION_FADE }}>
-          <BlurredReflection>{draw(true)}</BlurredReflection>
+          {bobbing(bob, <BlurredReflection>{draw(true)}</BlurredReflection>)}
         </div>
       </div>
       <div className="absolute" style={standing(x, turn)}>
         <div className="absolute left-0 -translate-x-1/2" style={{ bottom: lift }}>
-          {draw(false)}
+          {bobbing(bob, draw(false))}
         </div>
       </div>
     </Fragment>
@@ -436,7 +446,7 @@ function PlayerDossier({
             </div>
           </Upright>
         </div>
-      ))}
+      ), true)}
       {/* His name on a line; his position (his number just after it), height and weight under it. */}
       {piece("name", middleX, 0, (reflected) => (
         <div className="flex flex-col items-center text-center" style={{ width: middle }}>
