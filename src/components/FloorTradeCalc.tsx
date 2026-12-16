@@ -49,12 +49,20 @@ const FACE_LEAST_SHARE = 0.5;
 /** A photo's box: as tall as so much of its width. */
 const FACE_TALL = 1.15;
 /** Two sides: how far back up the floor each next piece stands from the one in front — so far that its foot shows
- * this share of the front one's height above that one's (further back, the floor's perspective draws it closer): its
- * pedestal, and the points on it, over the front one's head (and over what it floats over and stands on). Squeezed
- * closer where there's not the floor for so many. */
-const STEP_UP = 1.12;
+ * this share of the front one's height above that one's (further back, the floor's perspective draws it closer). */
+const STEP_UP = 0.5;
+/** A player's projected points stand this far into his photo's box from its inside edge (a share of its half-width:
+ * the photo's narrower than its box), then this far out from it (px, at the front); drawn this big against the photo's
+ * width, within these sizes (px, at the front). */
+const NUMBER_IN = 0.15;
+const NUMBER_GAP_PX = 4;
+const NUMBER_SHARE = 1 / 9;
+const NUMBER_LEAST_PX = 10;
+const NUMBER_MOST_PX = 22;
 /** Three or more: the back row's foot, this share of the way from the horizon to the front. */
 const BACK_ROW = 0.3;
+/** A player's projected points' size, for his photo `w` wide (px). */
+const numberPx = (w: number) => Math.min(NUMBER_MOST_PX, Math.max(NUMBER_LEAST_PX, w * NUMBER_SHARE));
 /** Room kept between a photo and the screen's side, and under the front pieces (px). */
 const EDGE_PX = 8;
 const UNDER_PX = 50;
@@ -86,87 +94,17 @@ function Rising({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The floor a piece stands on: the screen's size and its horizon's share of the way down. */
-interface Room {
-  width: number;
-  height: number;
-  share: number;
-}
-
-/** A piece's pedestal: a square block as wide as so much of its photo, risen out of the floor under it. */
-const PEDESTAL_WIDE = 1.06;
-/** Its points along its front, in one row — his points at the left, a week of them at the right — this big against
- * its width (so both fit, with room between), at most so big (px); and the block as tall as so much of that. Where
- * that'd be smaller than the least that reads (px), his points alone, as big as fit. */
-const PEDESTAL_TEXT_SHARE = 1 / 10.5;
-const PEDESTAL_ALONE_SHARE = 1 / 4.6;
-const PEDESTAL_TEXT_LEAST_PX = 6;
-const PEDESTAL_TEXT_MOST_PX = 18;
-const PEDESTAL_TALL = 1.7;
-
-/** A pedestal's top: as deep (front to back, on the screen) as so much of its width — a slab, its foot the middle. */
-const PEDESTAL_DEEP = 0.16;
-
 /**
- * A pedestal's corners on the screen, from the foot of what stands on it (`x`, `y`): a slab on the floor centred
- * there, `wide` px across at that depth and as deep on the screen as PEDESTAL_DEEP of that, risen `up` px there — each
- * corner where the floor's perspective puts it (its front's corners, `f`, its back's, `b`; on the floor, and risen,
- * `…t`), so it stands out of the floor as the grid lies.
+ * A piece on the floor as a player stands on his card: his photo, no frame round it, its edges faded away — a pick,
+ * projected (see HoloPick) from a lens on the floor straight under it — floating a little over the floor and bobbing
+ * there, and reflected in the floor as far under it, as far down as every reflection (see reflection.ts), at its size.
  */
-function pedestalCorners(x: number, y: number, wide: number, up: number, room: Room) {
-  const { width, height, share } = room;
-  const [across, d] = floorAt(x, y, width, height, share);
-  const k = floorScale(d);
-  const half = wide / 2 / k;
-  const corner = (a: number, depth: number, risen: boolean): [number, number] => {
-    const [px, py] = floorPoint(a, depth, width, height, share);
-    return [px - x, py - y - (risen ? (up * floorScale(depth)) / k : 0)];
-  };
-  const deep = (wide * PEDESTAL_DEEP) / 2;
-  const [front, back] = [floorDepth(y + deep, height, share), floorDepth(y - deep, height, share)];
-  return {
-    fl: corner(across - half, front, false),
-    fr: corner(across + half, front, false),
-    flt: corner(across - half, front, true),
-    frt: corner(across + half, front, true),
-    bl: corner(across - half, back, false),
-    br: corner(across + half, back, false),
-    blt: corner(across - half, back, true),
-    brt: corner(across + half, back, true),
-    /** Left of the middle: its right side shows, else its left. */
-    left: x < width / 2,
-  };
-}
-
-const poly = (points: [number, number][]) => points.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(" ");
-
-/**
- * A piece on the floor (its foot at the point it's put at): a pedestal under it, risen out of the floor once the
- * keyboard's put away (see useKeyboardOpen) — the floor's grid staying where it lies round it — just tall enough for
- * his points along its front in one row, his projected points for the rest of the season at the left and a week of
- * them at the right, counting up as it rises. On it, floating a little over it and bobbing there, he stands as he
- * stands on his player card: his photo, no frame round it, its edges faded away — a pick, projected (see HoloPick),
- * from a lens on top of it straight under it. All of it reflected in the floor under it, as far down as every
- * reflection reaches (see reflection.ts), at its size.
- */
-function CalcStandee({ piece, x, width, base, room }: { piece: CalcPiece; x: number; width: number; base?: number; room: Room & { y: number } }) {
+function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
   // The full-size photo, then the thumbnail, then none.
   const [tries, setTries] = useState(0);
   const height = width * FACE_TALL;
   const pick = piece.position === "PICK";
   const float = width * FLOAT;
-  // The pedestal: its size, and how far it's risen (0 till the keyboard's put away, then up — its numbers counting).
-  const hold = useKeyboardOpen();
-  const risen = useCountUp(1, { hold });
-  const wide = base ?? width * PEDESTAL_WIDE;
-  const both = wide * PEDESTAL_TEXT_SHARE >= PEDESTAL_TEXT_LEAST_PX;
-  const text = Math.min(PEDESTAL_TEXT_MOST_PX, both ? wide * PEDESTAL_TEXT_SHARE : Math.max(PEDESTAL_TEXT_LEAST_PX, wide * PEDESTAL_ALONE_SHARE));
-  const tall = text * PEDESTAL_TALL;
-  const up = tall * risen;
-  const c = pedestalCorners(x, room.y, wide, up, room);
-  const frontUp = c.fl[1] - c.flt[1];
-  const points = useCountUp(piece.ros ?? 0, { hold });
-  const week = useCountUp(piece.rosWeek ?? 0, { hold });
   const photo = (reflected: boolean) => (
     <div className="relative" style={{ width, height }} aria-hidden={reflected || undefined}>
       {pick ? (
@@ -185,64 +123,24 @@ function CalcStandee({ piece, x, width, base, room }: { piece: CalcPiece; x: num
       )}
     </div>
   );
-  // The block: its inner side (toward the middle), its front, its top — the nearer drawn over the farther.
-  const side = c.left ? [c.fr, c.br, c.brt, c.frt] : [c.fl, c.bl, c.blt, c.flt];
-  const block =
-    up > 0.5 ? (
-      <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width={1} height={1}>
-        <polygon points={poly(side)} fill="color-mix(in srgb, var(--ink-primary) 5%, var(--page))" stroke="var(--ink-primary)" strokeOpacity={0.18} strokeWidth={0.75} />
-        <polygon points={poly([c.fl, c.fr, c.frt, c.flt])} fill="color-mix(in srgb, var(--ink-primary) 9%, var(--page))" stroke="var(--ink-primary)" strokeOpacity={0.22} strokeWidth={0.75} />
-        <polygon points={poly([c.flt, c.frt, c.brt, c.blt])} fill="color-mix(in srgb, var(--ink-primary) 15%, var(--page))" stroke="var(--ink-primary)" strokeOpacity={0.35} strokeWidth={0.75} />
-      </svg>
-    ) : null;
   return (
     <>
-      {/* Its reflection: the pedestal's front turned over under it, fading; under that, the piece, turned over about
-          its foot, as far under the floor as it floats over it. */}
-      {up > 0.5 ? (
-        <span
-          className="pointer-events-none absolute"
-          style={{
-            left: c.fl[0],
-            top: c.fl[1],
-            width: c.fr[0] - c.fl[0],
-            height: frontUp,
-            background: "linear-gradient(to bottom, color-mix(in srgb, var(--ink-primary) 9%, transparent), transparent)",
-          }}
-        />
-      ) : null}
-      <div className="absolute left-0 -translate-x-1/2 scale-y-[-1]" style={{ bottom: -(up + float), transformOrigin: "bottom center" }}>
-        <div style={{ maskImage: reflectionFade(reachAt(width)), WebkitMaskImage: reflectionFade(reachAt(width)) }}>
-          <div className="bob" style={bobPhase(piece.id)}>
-            <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
-          </div>
-        </div>
-      </div>
-      {block}
-      {/* His points along the pedestal's front, in one row — risen out of the floor with it, cut off at the floor. */}
-      {up > 0.5 && piece.ros != null ? (
-        <div
-          className="pointer-events-none absolute overflow-hidden"
-          // (Along its front — kept on the screen, where the front pieces' reach past its sides.)
-          style={{ left: Math.max(c.flt[0], 4 - x), top: c.flt[1], width: Math.min(c.frt[0], room.width - 4 - x) - Math.max(c.flt[0], 4 - x), height: frontUp }}
-        >
-          <div
-            className="flex items-center justify-between whitespace-nowrap font-extrabold leading-none tabular-nums"
-            style={{ height: tall * (frontUp / Math.max(0.01, up)), fontSize: text, paddingInline: text * 0.35 }}
-          >
-            <span className="text-ink-primary">{points.toFixed(2)}</span>
-            {both && piece.rosWeek != null ? <span className="text-ink-secondary">{week.toFixed(2)}/wk</span> : null}
-          </div>
-        </div>
-      ) : null}
-      {/* Standing on it: floating over it, its foot over the point. */}
-      <div className="absolute left-0 -translate-x-1/2" style={{ bottom: up + float }}>
+      {/* Floating over the floor: its foot over the point, everything above it. */}
+      <div className="absolute left-0 -translate-x-1/2" style={{ bottom: float }}>
         <Rising>
           {/* Bobbing a little, slowly (see bob.ts) — its reflection with it. */}
           <div className="bob" style={bobPhase(piece.id)}>
             {photo(false)}
           </div>
         </Rising>
+      </div>
+      {/* Its reflection: the same turned over about its foot, as far under the floor, fading away from it. */}
+      <div className="absolute left-0 -translate-x-1/2 scale-y-[-1]" style={{ bottom: -float, transformOrigin: "bottom center" }}>
+        <div style={{ maskImage: reflectionFade(reachAt(width)), WebkitMaskImage: reflectionFade(reachAt(width)) }}>
+          <div className="bob" style={bobPhase(piece.id)}>
+            <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
+          </div>
+        </div>
       </div>
     </>
   );
@@ -256,8 +154,6 @@ interface Placed {
   x: number;
   y: number;
   width: number;
-  /** Its pedestal's width, where a row's too crowded for it to be its own (see PEDESTAL_WIDE). */
-  base?: number;
 }
 
 /** How far down a reflection reaches under a photo `w` wide: the floor's reach at a photo's full size (see
@@ -266,6 +162,50 @@ const reachAt = (w: number) => REFLECTION_REACH_PX * (w / FACE_PX);
 
 /** A number standing on the floor: its foot's screen point (`x` its left end, or with `align` "right", its right),
  * how big it's drawn there and how far down its reflection reaches, its text (a line under it: `sub`) and its look. */
+interface Standing {
+  key: string;
+  x: number;
+  y: number;
+  size: number;
+  reach: number;
+  align: "left" | "right";
+  /** His projected points for the rest of the season, and a week of them (none, without). */
+  points: number;
+  week?: number | null;
+  className: string;
+}
+
+/**
+ * A number standing up on the floor, as a piece does: its foot on it, risen up out of it, reflected under it — his
+ * points to two places ("68.25") and a week of them under it ("17.06/wk"), counting up from nothing as he's added, and
+ * from where they were as they change; held while the keyboard's up (see useCountUp), its reflection counting with it.
+ */
+function FloorNumber({ n }: { n: Standing }) {
+  const side = n.align === "left" ? "left-0" : "right-0";
+  const hold = useKeyboardOpen();
+  const points = useCountUp(n.points, { hold });
+  const week = useCountUp(n.week ?? 0, { hold });
+  const text = (
+    <span className={`flex flex-col whitespace-nowrap font-extrabold leading-none tabular-nums ${n.align === "left" ? "items-start" : "items-end"} ${n.className}`} style={{ fontSize: n.size }}>
+      {points.toFixed(2)}
+      {/* A week of it, under it. */}
+      {n.week != null ? <span className="mt-[0.15em] text-ink-secondary">{week.toFixed(2)}/wk</span> : null}
+    </span>
+  );
+  return (
+    <div className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${n.x}px, ${n.y}px)` }}>
+      <div className={`absolute bottom-0 ${side}`}>
+        <Rising>{text}</Rising>
+      </div>
+      <div className={`absolute bottom-0 ${side} scale-y-[-1]`} style={{ transformOrigin: "bottom center" }}>
+        <div style={{ maskImage: reflectionFade(n.reach), WebkitMaskImage: reflectionFade(n.reach) }}>
+          <BlurredReflection reach={n.reach}>{text}</BlurredReflection>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The trade calculator's sides standing up off the room's floor, each piece risen up out of it as it's added — each a
  * player's photo, as big as the floor's perspective draws it where it stands, reflected in the floor, and beside it on
@@ -296,6 +236,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   // As far back as a piece's foot goes: just short of the horizon.
   const backmost = depthAt(horizon + 4);
   const placed: Placed[] = [];
+  const numbers: Standing[] = [];
   const titles: { key: string; title: string; x: number; y: number; align: "left" | "right" }[] = [];
   if (count <= 2) {
     // Each side in a line straight back up the floor from the screen's side, along its grid line toward the horizon's
@@ -304,12 +245,23 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
     const rise = full * FACE_TALL * STEP_UP;
     const most = Math.max(1, ...calc.sides.map((s) => s.pieces.length));
     const step = Math.min(frontD - depthAt(front - rise), most > 1 ? (frontD - backmost) / (most - 1) : Infinity);
+    // Beside each player, on his inside (toward the middle), his projected points stand on the floor in line with him —
+    // all of them along their own grid line, just inside his.
+    const scaleFront = floorScale(frontD);
     calc.sides.forEach((side, i) => {
+      const inward = i === 0 ? 1 : -1;
       const [across] = floorAt(i === 0 ? EDGE_PX + full / 2 : width - EDGE_PX - full / 2, front, width, height, share);
+      const numbersAcross = across + (inward * (full / 2) * (1 - NUMBER_IN) + inward * NUMBER_GAP_PX) / scaleFront;
+      const align = i === 0 ? "left" : "right";
       byValue(side.pieces).forEach((piece, k) => {
         const d = frontD - k * step;
         const [x, y] = floorPoint(across, d, width, height, share);
-        placed.push({ key: piece.id, piece, x, y, width: sizeAt(d) });
+        const w = sizeAt(d);
+        placed.push({ key: piece.id, piece, x, y, width: w });
+        if (piece.ros != null) {
+          const [nx] = floorPoint(numbersAcross, d, width, height, share);
+          numbers.push({ key: `ros-${piece.id}`, x: nx, y, size: numberPx(w), reach: reachAt(w), align, points: piece.ros, week: piece.rosWeek, className: "text-ink-primary" });
+        }
       });
     });
   } else {
@@ -329,20 +281,26 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
       const left = EDGE_PX + (width < 600 ? 60 : 92);
       const right = width - EDGE_PX;
       const middle = (left + right) / 2;
-      // (Each piece's pedestal a little wider than it: room kept between them where there's room.)
-      const stepIn = (n: number, room: number) => (n > 1 ? Math.min(w * ROW_STEP, Math.max(0, room - w) / (n - 1)) : 0);
+      // (Each piece's projected points stand beside it, on its inside: room kept for them where there's room.)
+      const size = numberPx(w);
+      const numberRoom = size * 3.6;
+      const stepIn = (n: number, room: number) => (n > 1 ? Math.min(w * ROW_STEP + numberRoom, Math.max(0, room - w) / (n - 1)) : 0);
       const giveStep = stepIn(gives.length, middle - left - 6);
       const getStep = stepIn(gets.length, right - middle - 6);
-      // Each pedestal as wide as its own (see PEDESTAL_WIDE), or where they're closer than that, a little less than
-      // the room between them, so they don't cover each other's points.
-      const baseOf = (n: number, step: number) => (n > 1 ? Math.min(w * PEDESTAL_WIDE, step * 0.94) : undefined);
+      const beside = (piece: CalcPiece, x: number, inward: 1 | -1, key: string) => {
+        if (piece.ros == null) return;
+        const nx = x + inward * ((w / 2) * (1 - NUMBER_IN) + NUMBER_GAP_PX);
+        numbers.push({ key, x: nx, y, size, reach: reachAt(w), align: inward > 0 ? "left" : "right", points: piece.ros, week: piece.rosWeek, className: "text-ink-primary" });
+      };
       gives.forEach((piece, k) => {
         const x = left + w / 2 + k * giveStep;
-        placed.push({ key: `give-${piece.id}`, piece, x, y, width: w, base: baseOf(gives.length, giveStep) });
+        placed.push({ key: `give-${piece.id}`, piece, x, y, width: w });
+        beside(piece, x, 1, `ros-give-${piece.id}`);
       });
       gets.forEach((piece, k) => {
         const x = right - w / 2 - k * getStep;
-        placed.push({ key: `get-${piece.id}`, piece, x, y, width: w, base: baseOf(gets.length, getStep) });
+        placed.push({ key: `get-${piece.id}`, piece, x, y, width: w });
+        beside(piece, x, -1, `ros-get-${piece.id}`);
       });
       if (gives.length || gets.length) titles.push({ key: String(i), title: side.title, x: EDGE_PX, y: y - 6, align: "left" });
     });
@@ -351,14 +309,18 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   return (
     // Over the horizon's line (see FloorGrid), as all that stands up out of the floor is.
     <div className="pointer-events-none fixed inset-0 z-[6]" aria-hidden>
-      {[...placed]
+      {[...placed.map((p) => ({ y: p.y, face: p, number: null })), ...numbers.map((n) => ({ y: n.y, face: null, number: n }))]
         // The furthest up the floor drawn first: nearer ones stand in front of them.
         .sort((a, b) => a.y - b.y)
-        .map((p) => (
-          <div key={p.key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
-            <CalcStandee piece={p.piece} x={p.x} width={p.width} base={p.base} room={{ width, height, share, y: p.y }} />
-          </div>
-        ))}
+        .map(({ face, number }) =>
+          face ? (
+            <div key={face.key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${face.x}px, ${face.y}px)` }}>
+              <CalcFace piece={face.piece} width={face.width} />
+            </div>
+          ) : (
+            <FloorNumber key={number!.key} n={number!} />
+          )
+        )}
       {titles.map((t) => (
         <span
           key={t.key}

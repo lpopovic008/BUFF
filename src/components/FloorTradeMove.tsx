@@ -367,7 +367,7 @@ function TradeDiagram({
   );
 }
 
-/** How far a face floats over the floor (its pedestal, in the trade calculator), a share of its width — bobbing there. */
+/** How far a face floats over the floor, a share of its width — bobbing there (the trade calculator's too). */
 export const FLOAT = 0.08;
 
 /**
