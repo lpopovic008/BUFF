@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T10:45:20.319Z",
+  "updatedAt": "2026-12-16T06:28:27.679Z",
   "source": "yafsb",
   "dynastyOneQB": [
     {
@@ -1651,6 +1651,12 @@
       "position": "WR",
       "team": "NO",
       "adp": 247.5
+    },
+    {
+      "name": "Joe Mixon",
+      "position": "RB",
+      "team": "SEA",
+      "adp": 248
     },
     {
       "name": "Will Kacmarek",
