@@ -21,6 +21,16 @@ import { formatRecord } from "@/lib/format";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { MONITOR_POSITIONS, PlayoffStanding } from "@/lib/trade-monitor";
 
+/** A team's name, cut short with "…" where its column's too narrow — its ink on the name itself, so the neon (`pro-ink`)
+ * runs its whole length rather than the column's, however short the name. */
+function TeamName({ name, ink }: { name: string; ink: string }) {
+  return (
+    <span className={`min-w-0 truncate font-bold ${ink === "pro-ink" ? "text-[var(--pro-green)]" : ink}`}>
+      <span className={ink}>{name}</span>
+    </span>
+  );
+}
+
 const MODE: Record<PlayoffStanding["mode"], string> = { buying: "Buying", selling: "Selling", either: "Either way" };
 
 const games = (n: number) => `${n % 1 ? n.toFixed(1) : n} game${n === 1 ? "" : "s"}`;
@@ -46,7 +56,7 @@ function PlayoffPicture({ monitor, row }: { monitor: TradeMonitor; row: number }
             style={{ height: row }}
           >
             <span className="text-right font-bold tabular-nums text-ink-muted">{t.rank}</span>
-            <span className={`min-w-0 truncate font-bold ${t.mine ? mineInk : "text-ink-primary"}`}>{t.name}</span>
+            <TeamName name={t.name} ink={t.mine ? mineInk : "text-ink-primary"} />
             <span className="whitespace-nowrap text-right tabular-nums text-ink-secondary">{formatRecord(t.wins, t.losses, t.ties)}</span>
             <span className="hidden w-14 text-right tabular-nums text-ink-secondary lg:inline">{Math.round(t.pointsFor)} PF</span>
             <span className="justify-self-end">
@@ -85,7 +95,7 @@ function Positions({ monitor, row }: { monitor: TradeMonitor; row: number }) {
         const t = byId.get(r.rosterId)!;
         return (
           <div key={r.rosterId} className={cols} style={{ height: row }}>
-            <span className={`min-w-0 truncate font-bold ${t.mine ? mineInk : "text-ink-primary"}`}>{t.name}</span>
+            <TeamName name={t.name} ink={t.mine ? mineInk : "text-ink-primary"} />
             {MONITOR_POSITIONS.map((p) => {
               const s = r.positions[p];
               const tone = r.needs.includes(p) ? "text-status-critical" : r.surplus.includes(p) ? "text-status-good" : "text-ink-secondary";

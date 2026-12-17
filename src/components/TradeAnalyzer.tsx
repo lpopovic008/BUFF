@@ -445,11 +445,12 @@ function TradeCard({ trade, leagueName, height }: { trade: AnalyzedTrade; league
         {trade.sides.map((side, i) => (
           <span
             key={side.rosterId}
-            className={`min-w-0 truncate text-xs font-bold ${mirrored(i) ? "text-right" : ""} ${inkClass(colorOf(side))} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
-            style={{ color: inkColor(colorOf(side)) }}
+            className={`min-w-0 truncate text-xs font-bold ${mirrored(i) ? "text-right" : ""} ${side.mine ? "underline decoration-2 underline-offset-2" : ""}`}
+            style={{ color: inkColor(colorOf(side)) ?? "var(--pro-green)" }}
             title={side.team}
           >
-            {side.team}
+            {/* (The neon on the name itself, so it runs the name's whole length, not the column's.) */}
+            <span className={inkClass(colorOf(side))}>{side.team}</span>
           </span>
         ))}
       </div>

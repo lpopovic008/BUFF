@@ -47,8 +47,11 @@ const FACE_TALL = 1.15;
 /** Two sides: how far back up the floor each next piece stands from the one in front — so far that its foot shows
  * this share of the front one's height above that one's (further back, the floor's perspective draws it closer). */
 const STEP_UP = 0.5;
-/** Three or more: the back row's foot, this share of the way from the horizon to the front. */
+/** Three or more: the back row's foot no further back than this share of the way from the horizon to the front. */
 const BACK_ROW = 0.3;
+/** Three or more: how far back up the floor each row stands from the one in front — so far that its foot shows this
+ * share of the front row's height above that row's, its faces showing over it. */
+const ROW_STEP_UP = 0.75;
 /** Room kept between a photo and the screen's side, and under the front pieces (px). */
 const EDGE_PX = 8;
 const UNDER_PX = 50;
@@ -239,14 +242,35 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
       });
     });
   } else {
-    // A row for each side, the first at the back: evenly back up the floor from its front, each row's pieces drawn as
-    // big as the floor's perspective draws them there — no taller than leaves the row behind's faces showing.
-    const backD = depthAt(horizon + (front - horizon) * BACK_ROW);
+    // A row for each side, the first at the back: the last at the floor's front, each row behind it far enough back that
+    // its faces show over the row in front (see ROW_STEP_UP), every row drawn as big as the floor's perspective draws it
+    // where it stands — all of them made smaller together, never one alone, where they'd otherwise run back past the
+    // back row's furthest (see BACK_ROW), so they stay in proportion with each other and with the floor.
+    const backmostY = horizon + (front - horizon) * BACK_ROW;
+    const rowsAt = (k: number) => {
+      const rows: { y: number; w: number }[] = [];
+      let y = front;
+      for (let i = count - 1; i >= 0; i--) {
+        const w = sizeAt(depthAt(y)) * k;
+        rows[i] = { y, w };
+        y -= w * FACE_TALL * ROW_STEP_UP;
+      }
+      return rows;
+    };
+    let k = 1;
+    if (rowsAt(1)[0].y < backmostY) {
+      // (Smaller all together, the rows nearer each other: as big as still keeps the back row at or before its furthest.)
+      let [lo, hi] = [0, 1];
+      for (let n = 0; n < 24; n++) {
+        const mid = (lo + hi) / 2;
+        if (rowsAt(mid)[0].y >= backmostY) lo = mid;
+        else hi = mid;
+      }
+      k = lo;
+    }
+    const rows = rowsAt(k);
     calc.sides.forEach((side, i) => {
-      const d = backD + ((frontD - backD) * i) / Math.max(1, count - 1);
-      const y = floorPoint(0, d, width, height, share)[1];
-      const gap = i > 0 ? y - floorPoint(0, backD + ((frontD - backD) * (i - 1)) / Math.max(1, count - 1), width, height, share)[1] : Infinity;
-      const w = Math.min(sizeAt(d), (gap * 1.35) / FACE_TALL);
+      const { y, w } = rows[i];
       // Its team's circle in the middle of its row; what it gives out to its left and what it gets out to its right,
       // each starting next to the circle, the most valuable nearest it — each half as far apart as fits out to the
       // screen's side. (The outermost drawn first, so the nearer the circle the more in front.)
