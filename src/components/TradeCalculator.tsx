@@ -323,7 +323,76 @@ function DestinationCircle({ dest, label }: { dest: Destination; label: string }
 }
 
 /**
- * A team in a trade, as a block of its own: its circle at the left (a "+" on it to add more);
+ * One side of a trade between two, a column of its own: its team in the middle at its top, what it gives under it —
+ * each piece's name (a tap on it takes it out), its position and its value — and KTC's added value it's due; the search
+ * to add more over them while it's open (from its circle's "+"). (Among three or more, see TeamBlock.)
+ */
+function Side({
+  team,
+  adding,
+  onAddDone,
+  pieces,
+  pool,
+  label,
+  added,
+  onAdd,
+  onRemove,
+  hold,
+}: {
+  /** The side's team to pick, over the rest. */
+  team: React.ReactNode;
+  /** The search to add to what it gives, opened from its circle's "+" — and put away (`onAddDone`). */
+  adding: boolean;
+  onAddDone: () => void;
+  pieces: Piece[];
+  pool: Piece[];
+  label: string;
+  /** KTC's added value this side's due on top of its pieces (see weighTrades), shown as a line of its own. */
+  added: number;
+  onAdd: (id: string) => void;
+  onRemove: (id: string) => void;
+  /** Its values held where they are, not yet counting up, while the keyboard's up (see CountUp). */
+  hold: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {/* Its team in the middle of its column, the search under it while it's open. */}
+      {team}
+      {adding ? <PieceSearch pool={pool} label={label} onAdd={onAdd} autoFocus onLeave={onAddDone} /> : null}
+      <ul className="flex flex-col">
+        {pieces.map((p) => (
+          <li key={p.id} className="flex items-center gap-1.5 py-1">
+            <button
+              type="button"
+              onClick={() => onRemove(p.id)}
+              title={`${p.label} — tap to take out`}
+              aria-label={`Take ${p.label} out`}
+              className="min-w-0 flex-1 truncate text-left text-xs font-bold text-ink-primary hover:line-through"
+            >
+              {p.label}
+            </button>
+            {p.player ? <span className={`shrink-0 text-[0.625rem] font-semibold uppercase ${POSITION_TEXT_COLOR[p.position] ?? "text-ink-muted"}`}>{p.position}</span> : null}
+            <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-ink-primary">{p.value != null ? <CountUp value={grade(p.value)} hold={hold} /> : "–"}</span>
+          </li>
+        ))}
+        {/* KTC's adjustment, as its calculator shows it: a line under the pieces, for fewer, better ones. */}
+        {added > 0 ? (
+          <li className="flex items-center gap-1.5 py-1" title="KTC's value adjustment: fewer, better pieces are worth more than the plain sum">
+            <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary">
+              <span className="font-extrabold text-status-good">+</span> Value adjustment
+            </span>
+            <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-status-good">
+              <CountUp value={grade(added)} hold={hold} />
+            </span>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * A team in a trade among three or more, as a block of its own: its circle at the left (a "+" on it to add more);
  * beside it, what it gives — each piece's name (a tap on it takes it out), its value, and where it goes (see
  * DestinationCircle) — with the search to add more under them while it's open; and at the right, the names of what it
  * gets from the others (a tap on one takes it out too).
@@ -867,35 +936,56 @@ export function TradeCalculator({
     >
       {/* Pulled down past the wall's top: the trade cleared on letting go (see usePullToClear). */}
       <PullToClear pull={pull} armed={pull >= PULL_TO_CLEAR_PX} />
-      {/* A block for each team, one over the other — then how it comes out, in one bar. (Room over the first for its
-          circle's crown.) */}
+      {/* Among three or more, a block for each team, one over the other; between two, their columns side by side —
+          then how it comes out, in one bar. (Room over the first for its circle's crown.) */}
         <div className="flex flex-col gap-3 pt-5">
-          {sides.map((side, i) => (
-              <div key={side.key} className="flex flex-col gap-2">
-                <TeamBlock
+          {many ? (
+            sides.map((side, i) => (
+                <div key={side.key} className="flex flex-col gap-2">
+                  <TeamBlock
+                    team={circleFor(side, i)}
+                    adding={adding === side.key}
+                    onAddDone={() => setAdding((k) => (k === side.key ? null : k))}
+                    pieces={piecesOf(side)}
+                    gets={getsOf(i)}
+                    pool={poolFor(i)}
+                    label={`Add to what ${gives(names[i])}`}
+                    added={tallies[i].added}
+                    destination={(p) => ({
+                      to: side.gives.find((g) => g.id === p.id)?.to ?? null,
+                      options: sides.flatMap((s, j) =>
+                        j === i ? [] : [{ key: s.key, name: names[j], logo: logoOf(j), initial: owners[j] === null ? "ABCD"[j] : names[j].charAt(0), className: yours(j) ? mineInk : undefined }]
+                      ),
+                      onMove: (to) => movePiece(i, p.id, to),
+                      openNow: many && askWhere === p.id,
+                    })}
+                    onAdd={(id) => addPiece(i, id)}
+                    onRemove={(id) => removePiece(i, id)}
+                    onRemoveGot={removeAnywhere}
+                    hold={keyboard}
+                  />
+                </div>
+            ))
+          ) : (
+            // Two: side by side, or one over the other in a column of its own.
+            <div className={stacked ? "flex flex-col gap-4" : "grid grid-cols-2 gap-3"}>
+              {sides.map((side, i) => (
+                <Side
+                  key={side.key}
                   team={circleFor(side, i)}
                   adding={adding === side.key}
                   onAddDone={() => setAdding((k) => (k === side.key ? null : k))}
                   pieces={piecesOf(side)}
-                  gets={getsOf(i)}
                   pool={poolFor(i)}
                   label={`Add to what ${gives(names[i])}`}
                   added={tallies[i].added}
-                  destination={(p) => ({
-                    to: side.gives.find((g) => g.id === p.id)?.to ?? null,
-                    options: sides.flatMap((s, j) =>
-                      j === i ? [] : [{ key: s.key, name: names[j], logo: logoOf(j), initial: owners[j] === null ? "ABCD"[j] : names[j].charAt(0), className: yours(j) ? mineInk : undefined }]
-                    ),
-                    onMove: (to) => movePiece(i, p.id, to),
-                    openNow: many && askWhere === p.id,
-                  })}
                   onAdd={(id) => addPiece(i, id)}
                   onRemove={(id) => removePiece(i, id)}
-                  onRemoveGot={removeAnywhere}
                   hold={keyboard}
                 />
-              </div>
-          ))}
+              ))}
+            </div>
+          )}
           {/* How it comes out, in one bar: a section for each team, as wide as what it gets. */}
           {any ? (
             <TeamsBar
