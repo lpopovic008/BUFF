@@ -957,6 +957,7 @@ export function TradeCalculator({
       playerId: p.player ? baseId(p.id) : undefined,
       label: p.label,
       position: p.position,
+      team: p.player?.team ?? null,
       value: p.value,
     });
     toFloor(

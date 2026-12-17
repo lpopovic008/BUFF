@@ -9,6 +9,7 @@ import { FACE_PX, PHOTO_FADE } from "@/components/FloorTradeMove";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
 import { floorAt, floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
 import { playerHeadshotUrl, playerPhotoUrl } from "@/lib/sleeper";
+import { teamSecondary } from "@/lib/team-colors";
 
 /** A piece in the trade calculator, as the floor stands it up: a player (his photo), or a pick. */
 export interface CalcPiece {
@@ -18,6 +19,8 @@ export interface CalcPiece {
   label: string;
   /** A player's position, or "PICK". */
   position: string;
+  /** A player's NFL team (its secondary color his value bar's). */
+  team?: string | null;
   value: number | null;
 }
 
@@ -57,6 +60,14 @@ const EDGE_PX = 8;
 const UNDER_PX = 50;
 /** Three or more: how far apart across a row's pieces stand (a share of their width). */
 const ROW_STEP = 0.78;
+/** Two sides: each piece's value bar (see ValueBar) — out from its inner shoulder, this share of its photo's width out
+ * from its middle, at nothing; as far as this short of the screen's middle (px, at the front), for the most valuable
+ * piece in the trade; as tall as this share of its photo. */
+const SHOULDER = 0.34;
+const BAR_MIDDLE_GAP_PX = 12;
+const BAR_TALL = 0.4;
+/** A value bar with no team to color it (a pick's). */
+const BAR_NEUTRAL = "#22d3ee";
 
 /** Something standing up off the floor, its foot on it, risen up out of it as it comes — cut off at its foot only while
  * it rises, so what reaches out past its box (a pick's light) shows once it's up. */
@@ -127,6 +138,38 @@ function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
   );
 }
 
+/**
+ * A piece's value, a bar of light standing on the floor behind it, in its team's secondary color: from its photo's
+ * outer edge — the same for every piece — in past its inner shoulder, as far as its value reaches (see FloorTradeCalc),
+ * reflected in the floor under it. `left` and `width` against the piece's foot (px).
+ */
+function ValueBar({ left, width, height, color }: { left: number; width: number; height: number; color: string }) {
+  const reach = Math.min(height, reachAt(height / (BAR_TALL * FACE_TALL)));
+  const bar = (reflected: boolean) => (
+    <div
+      aria-hidden={reflected || undefined}
+      className="rounded-[2px] border-[1.5px] transition-[width] duration-500 ease-out motion-reduce:transition-none"
+      style={{
+        width,
+        height,
+        borderColor: color,
+        background: `linear-gradient(to top, color-mix(in srgb, ${color} 34%, transparent), color-mix(in srgb, ${color} 10%, transparent))`,
+        boxShadow: `0 0 10px color-mix(in srgb, ${color} 70%, transparent), inset 0 0 8px color-mix(in srgb, ${color} 45%, transparent)`,
+      }}
+    />
+  );
+  return (
+    <>
+      <div className="absolute bottom-0" style={{ left }}>
+        <Rising>{bar(false)}</Rising>
+      </div>
+      <div className="absolute bottom-0 scale-y-[-1]" style={{ left, transformOrigin: "bottom center" }}>
+        <div style={{ maskImage: reflectionFade(reach), WebkitMaskImage: reflectionFade(reach) }}>{bar(true)}</div>
+      </div>
+    </>
+  );
+}
+
 /** A piece placed: which (a piece's on two rows, giving and getting, among three or more), where its foot is on the
  * screen, and how wide its photo's drawn there. */
 interface Placed {
@@ -135,6 +178,8 @@ interface Placed {
   x: number;
   y: number;
   width: number;
+  /** Two sides: its value bar (see ValueBar). */
+  bar?: { left: number; width: number; height: number; color: string };
 }
 
 /** How far down a reflection reaches under a photo `w` wide: the floor's reach at a photo's full size (see
@@ -233,12 +278,30 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
     const rise = full * FACE_TALL * STEP_UP;
     const most = Math.max(1, ...calc.sides.map((s) => s.pieces.length));
     const step = Math.min(frontD - depthAt(front - rise), most > 1 ? (frontD - backmost) / (most - 1) : Infinity);
+    // Each piece's value bar, measured across the floor, so the floor's perspective draws it as it does the piece: out
+    // from its inner shoulder, nothing at no value; the trade's most valuable piece — on either side — out to just
+    // short of the screen's middle from the front piece's shoulder, and every other as far as its value is of that one.
+    // (A photo is as wide across the floor wherever it stands: the perspective draws it smaller just as it does the floor.)
+    const frontScale = floorScale(frontD);
+    const half = full / 2 / frontScale;
+    const shoulder = (SHOULDER * full) / frontScale;
+    const [leftAcross] = floorAt(EDGE_PX + full / 2, front, width, height, share);
+    const longest = Math.max(0, -BAR_MIDDLE_GAP_PX / frontScale - (leftAcross + shoulder));
+    const top = Math.max(0, ...calc.sides.flatMap((s) => s.pieces.map((p) => p.value ?? 0)));
     calc.sides.forEach((side, i) => {
       const [across] = floorAt(i === 0 ? EDGE_PX + full / 2 : width - EDGE_PX - full / 2, front, width, height, share);
+      // Inward: toward the screen's middle.
+      const inward = i === 0 ? 1 : -1;
       byValue(side.pieces).forEach((piece, k) => {
         const d = frontD - k * step;
         const [x, y] = floorPoint(across, d, width, height, share);
-        placed.push({ key: piece.id, piece, x, y, width: sizeAt(d) });
+        const w = sizeAt(d);
+        const worth = top > 0 ? Math.max(0, piece.value ?? 0) / top : 0;
+        const [outer] = floorPoint(across - inward * half, d, width, height, share);
+        const [end] = floorPoint(across + inward * (shoulder + worth * longest), d, width, height, share);
+        const color = teamSecondary(piece.team) ?? BAR_NEUTRAL;
+        const bar = { left: Math.min(outer, end) - x, width: Math.abs(end - outer), height: w * FACE_TALL * BAR_TALL, color };
+        placed.push({ key: piece.id, piece, x, y, width: w, bar });
       });
     });
   } else {
@@ -301,6 +364,7 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
         .sort((a, b) => a.y - b.y)
         .map(({ key, x, y, face, badge }) => (
           <div key={key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${x}px, ${y}px)` }}>
+            {face?.bar ? <ValueBar {...face.bar} /> : null}
             {face ? <CalcFace piece={face.piece} width={face.width} /> : <FloorBadge badge={badge!.badge} size={badge!.size} crowned={badge!.crowned} neon={!!calc.neon} />}
           </div>
         ))}

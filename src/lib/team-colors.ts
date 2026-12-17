@@ -47,6 +47,65 @@ const HOME: Record<string, [helmet: string, jersey: string, numbers: string, pan
 };
 
 
+/**
+ * A team's secondary color, by Sleeper's team abbreviation — the bars that stand for its players' value on the trade
+ * calculator's floor (see FloorTradeCalc) — lifted toward white where it's too dark to glow on the dark floor. Null for
+ * a team it doesn't know.
+ */
+export function teamSecondary(team: string | null | undefined): string | null {
+  const hex = team ? SECONDARY[team] : undefined;
+  return hex ? lifted(hex) : null;
+}
+
+/** Each team's secondary color: the accent worn with its main one. */
+const SECONDARY: Record<string, string> = {
+  ARI: "#ffb612",
+  ATL: "#a5acaf",
+  BAL: "#9e7c0c",
+  BUF: "#c60c30",
+  CAR: "#0085ca",
+  CHI: "#c83803",
+  CIN: "#fb4f14",
+  CLE: "#ff3c00",
+  DAL: "#869397",
+  DEN: "#002244",
+  DET: "#b0b7bc",
+  GB: "#ffb612",
+  HOU: "#a71930",
+  IND: "#a2aaad",
+  JAX: "#d7a22a",
+  KC: "#ffb81c",
+  LAC: "#ffc20e",
+  LAR: "#ffd100",
+  LV: "#a5acaf",
+  MIA: "#fc4c02",
+  MIN: "#ffc62f",
+  NE: "#c60c30",
+  NO: "#d3bc8d",
+  NYG: "#a71930",
+  NYJ: "#ffffff",
+  PHI: "#a5acaf",
+  PIT: "#ffb612",
+  SEA: "#69be28",
+  SF: "#b3995d",
+  TB: "#ff7900",
+  TEN: "#0c2340",
+  WAS: "#ffb612",
+};
+
+/** How bright a color has to be to glow on the dark floor (relative luminance). */
+const LEAST_GLOW = 0.12;
+
+/** `hex`, mixed toward white as little as brings it up to LEAST_GLOW. */
+function lifted(hex: string): string {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const luminance = (c: number[]) =>
+    c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  let mixed = rgb;
+  for (let t = 0; t <= 1 && luminance(mixed) < LEAST_GLOW; t += 0.05) mixed = rgb.map((v) => Math.round(v + (255 - v) * t));
+  return `#${mixed.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Each team's name, as painted in its end zone (see FloorFields), by Sleeper's team abbreviation. */
 const NAMES: Record<string, string> = {
   ARI: "Cardinals",
