@@ -41,7 +41,7 @@ const grade = (value: number) => shownGrade(valueGrade(value));
  * most valuable first. Offered as every dropdown's options are (see FloatingList), as many at once as there's room for
  * under it, the rest scrolled to.
  */
-function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onAdd: (id: string) => void }) {
+function PieceSearch({ pool, label, onAdd, className = "" }: { pool: Piece[]; label: string; onAdd: (id: string) => void; className?: string }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(0);
@@ -79,7 +79,7 @@ function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onA
     setOpen(false);
   };
   return (
-    <div ref={setBox} className="relative">
+    <div ref={setBox} className={`relative ${className}`}>
       <input
         type="search"
         value={text}
@@ -413,7 +413,10 @@ function TeamBlock({
           {pieces.map((p) => (
             <li key={p.id} className="flex items-center gap-1.5 py-1">
               {name(p, onRemove)}
-              <DestinationCircle dest={destination(p)} label={`Where ${p.label} goes`} />
+              {/* Where it goes — pulled in a way from what it gets, for a gap between them. */}
+              <span className="mr-10 shrink-0">
+                <DestinationCircle dest={destination(p)} label={`Where ${p.label} goes`} />
+              </span>
             </li>
           ))}
           {added > 0 ? (
@@ -424,11 +427,12 @@ function TeamBlock({
               <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-status-good">
                 <CountUp value={grade(added)} hold={hold} />
               </span>
-              <span className="w-7 shrink-0" aria-hidden />
+              <span className="mr-10 w-7 shrink-0" aria-hidden />
             </li>
           ) : null}
         </ul>
-        <PieceSearch pool={pool} label={label} onAdd={onAdd} />
+        {/* (Its line ending short of where the pieces go.) */}
+        <PieceSearch pool={pool} label={label} onAdd={onAdd} className="mr-[4.75rem]" />
       </div>
       {/* What it gets: each one's name and value, a little way off where what it gives goes. */}
       <ul className="flex min-w-0 flex-col pl-2">
