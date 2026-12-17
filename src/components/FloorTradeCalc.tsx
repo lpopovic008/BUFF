@@ -2,6 +2,7 @@
 
 import { PickFigure } from "@/components/ui/Icon";
 import { HoloPick } from "@/components/HoloPick";
+import { Crown } from "@/components/Crown";
 import { BlurredReflection } from "@/components/ReflectionBlur";
 import { createContext, useEffect, useState } from "react";
 import { FACE_PX, PHOTO_FADE } from "@/components/FloorTradeMove";
@@ -24,7 +25,9 @@ export interface CalcPiece {
 export interface CalcFloor {
   /** Each side: its name, its circle (its team's logo, else a letter), what it gives — and, among three or more, what
    * it gets. (Their projected points are the calculator's own, in its value bars.) */
-  sides: { title: string; badge: { letter: string; logo: string | null }; pieces: CalcPiece[]; gets?: CalcPiece[] }[];
+  sides: { title: string; badge: { letter: string; logo: string | null }; pieces: CalcPiece[]; gets?: CalcPiece[]; crowned?: boolean }[];
+  /** A Commish Pro member's: the crown in the neon (else the cyan). */
+  neon?: boolean;
 }
 
 /**
@@ -144,15 +147,25 @@ const BADGE_MOST_PX = 60;
  * A team's circle standing on the floor in the middle of its row (among three or more), as the calculator shows it:
  * its team's logo, or a letter — its foot at the point, risen up out of the floor as it comes, reflected under it.
  */
-function FloorBadge({ badge, size }: { badge: { letter: string; logo: string | null }; size: number }) {
+function FloorBadge({ badge, size, crowned, neon }: { badge: { letter: string; logo: string | null }; size: number; crowned: boolean; neon: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
   const logo = badge.logo && failed !== badge.logo ? badge.logo : null;
   const reach = reachAt(size * 2);
-  const circle = (reflected: boolean) => (
+  // Its crown, as the calculator's circle wears it (see TradeCalculator's TeamCircle), at its size: 40 of its 48 wide,
+  // its top 24.5 of them over the circle's, tipped round the circle's middle.
+  const k = size / 48;
+  const crown = crowned ? (
     <span
-      className="flex items-center justify-center overflow-hidden rounded-full border-[1.5px] border-ink-primary bg-page"
-      style={{ width: size, height: size }}
-      aria-hidden={reflected || undefined}
+      className="pointer-events-none absolute left-1/2 block -rotate-[10deg]"
+      style={{ top: -24.5 * k, width: 40 * k, height: 34.1 * k, marginLeft: -20 * k, transformOrigin: `${20 * k}px ${48.5 * k}px` }}
+    >
+      <Crown neon={neon} className="block h-full w-full" />
+    </span>
+  ) : null;
+  const circle = (reflected: boolean) => (
+    <span className="relative block" style={{ width: size, height: size }} aria-hidden={reflected || undefined}>
+    <span
+      className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border-[1.5px] border-ink-primary bg-page"
     >
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper avatar on a static export
@@ -162,6 +175,8 @@ function FloorBadge({ badge, size }: { badge: { letter: string; logo: string | n
           {badge.letter}
         </span>
       )}
+    </span>
+    {crown}
     </span>
   );
   return (
@@ -205,7 +220,9 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
   // As far back as a piece's foot goes: just short of the horizon.
   const backmost = depthAt(horizon + 4);
   const placed: Placed[] = [];
-  const badges: { key: string; badge: CalcFloor["sides"][number]["badge"]; x: number; y: number; size: number }[] = [];
+  const badges: { key: string; badge: CalcFloor["sides"][number]["badge"]; x: number; y: number; size: number; crowned: boolean }[] = [];
+  // Among three or more: over each half of the floor, at its back, what that half is — sent, and received.
+  let titled = false;
   if (count <= 2) {
     // Each side in a line straight back up the floor from the screen's side, along its grid line toward the horizon's
     // middle: each piece a step further back than the one in front, smaller with the floor's perspective, its head over
@@ -247,7 +264,8 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
       [...gets.entries()].reverse().forEach(([k, piece]) => {
         placed.push({ key: `get-${piece.id}`, piece, x: middle + near + k * getStep, y, width: w });
       });
-      badges.push({ key: `badge-${i}`, badge: side.badge, x: middle, y, size });
+      badges.push({ key: `badge-${i}`, badge: side.badge, x: middle, y, size, crowned: !!side.crowned });
+      titled = true;
     });
   }
 
@@ -259,9 +277,20 @@ export function FloorTradeCalc({ calc, room }: { calc: CalcFloor; room: { width:
         .sort((a, b) => a.y - b.y)
         .map(({ key, x, y, face, badge }) => (
           <div key={key} className="absolute left-0 top-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translate(${x}px, ${y}px)` }}>
-            {face ? <CalcFace piece={face.piece} width={face.width} /> : <FloorBadge badge={badge!.badge} size={badge!.size} />}
+            {face ? <CalcFace piece={face.piece} width={face.width} /> : <FloorBadge badge={badge!.badge} size={badge!.size} crowned={badge!.crowned} neon={!!calc.neon} />}
           </div>
         ))}
+      {titled
+        ? (["Sends", "Receives"] as const).map((title, k) => (
+            <span
+              key={title}
+              className="absolute -translate-x-1/2 text-[0.6875rem] font-extrabold uppercase tracking-[0.2em] text-ink-secondary [filter:drop-shadow(0_0_2px_var(--page))]"
+              style={{ left: width * (k === 0 ? 0.25 : 0.75), top: horizon + 6 }}
+            >
+              {title}
+            </span>
+          ))
+        : null}
     </div>
   );
 }

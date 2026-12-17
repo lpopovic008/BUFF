@@ -432,3 +432,15 @@ body {
     animation: none;
   }
 }
+
+/* Taps answered at once: no wait on a phone to see whether a tap's the first of a double tap to zoom. */
+a,
+button,
+input,
+select,
+label,
+[role="button"],
+[role="option"],
+[role="combobox"] {
+  touch-action: manipulation;
+}

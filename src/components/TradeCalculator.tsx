@@ -41,21 +41,7 @@ const grade = (value: number) => shownGrade(valueGrade(value));
  * most valuable first. Offered as every dropdown's options are (see FloatingList), as many at once as there's room for
  * under it, the rest scrolled to.
  */
-function PieceSearch({
-  pool,
-  label,
-  onAdd,
-  autoFocus = false,
-  onLeave,
-}: {
-  pool: Piece[];
-  label: string;
-  onAdd: (id: string) => void;
-  /** Focused as soon as it's shown (opened from a team's "+"). */
-  autoFocus?: boolean;
-  /** Left with nothing typed: put it away. */
-  onLeave?: () => void;
-}) {
+function PieceSearch({ pool, label, onAdd }: { pool: Piece[]; label: string; onAdd: (id: string) => void }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(0);
@@ -103,12 +89,6 @@ function PieceSearch({
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => {
-          // Put away a moment after it's left — so a tap that left it lands where it was aimed before what's under it
-          // moves up into its place.
-          if (!text.trim() && onLeave) window.setTimeout(onLeave, 200);
-        }}
-        autoFocus={autoFocus}
         onKeyDown={(e) => {
           if (e.key === "Escape") return setOpen(false);
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Enter") return;
@@ -118,7 +98,7 @@ function PieceSearch({
           else if (e.key === "ArrowUp") setLit((i) => Math.max(0, i - 1));
           else add(offered[lit]);
         }}
-        placeholder="Player or pick"
+        placeholder="+ add"
         aria-label={label}
         aria-controls={listId}
         aria-expanded={open}
@@ -171,7 +151,6 @@ function TeamCircle({
   onRemove,
   crowned = false,
   neon = false,
-  onAddClick,
 }: {
   label: string;
   /** The side's letter: A, B, C… */
@@ -190,13 +169,11 @@ function TeamCircle({
   /** Ahead in value: a crown sat on its circle (see Crown) — in the neon for a Commish Pro member (`neon`). */
   crowned?: boolean;
   neon?: boolean;
-  /** Adding to what it gives, from a "+" at the circle's bottom right (under its ×). */
-  onAddClick?: () => void;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const logo = shown?.logo && failed !== shown.logo ? shown.logo : null;
   return (
-    <div className="flex min-w-0 flex-col items-center gap-1 pb-1 pt-6">
+    <div className="flex min-w-0 flex-col items-center gap-1 pb-1 pt-5">
       <div className="relative">
         <span
           className={`flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-[1.5px] ${
@@ -238,30 +215,16 @@ function TeamCircle({
             <Crown neon={neon} className="block h-full w-full" />
           </span>
         ) : null}
-        {/* Taking the side out, at the circle's bottom left (a red ×); adding to what it gives, at its bottom right (a
-            green +) — each a little way off it, its arms thick. */}
+        {/* Taking the side out (among three or more): on a screen worked by a mouse, a small × at the circle's top right
+            (by touch, its block's swiped over instead — see SwipeToRemove). */}
         {onRemove ? (
           <button
             type="button"
             onClick={onRemove}
             aria-label={`Take ${shown?.name ?? `Side ${letter}`} out of the trade`}
-            className="absolute -bottom-1.5 -left-2.5 flex h-6 w-6 items-center justify-center text-status-critical hover:brightness-125"
+            className="absolute -right-4 -top-1 hidden h-5 w-4 items-center justify-center text-sm text-ink-muted hover:text-ink-primary [@media(pointer:fine)]:flex"
           >
-            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
-              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" />
-            </svg>
-          </button>
-        ) : null}
-        {onAddClick ? (
-          <button
-            type="button"
-            onClick={onAddClick}
-            aria-label={`Add to what ${shown?.name ?? `Side ${letter}`} gives`}
-            className="absolute -bottom-1.5 -right-2.5 flex h-6 w-6 items-center justify-center text-status-good hover:brightness-125"
-          >
-            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
-              <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" />
-            </svg>
+            ×
           </button>
         ) : null}
       </div>
@@ -324,13 +287,11 @@ function DestinationCircle({ dest, label }: { dest: Destination; label: string }
 
 /**
  * One side of a trade between two, a column of its own: its team in the middle at its top, what it gives under it —
- * each piece's name (a tap on it takes it out), its position and its value — and KTC's added value it's due; the search
- * to add more over them while it's open (from its circle's "+"). (Among three or more, see TeamBlock.)
+ * each piece's name (a tap on it takes it out), its position and its value — and KTC's added value it's due, and under
+ * them the search to add more ("+ add"). (Among three or more, see TeamBlock.)
  */
 function Side({
   team,
-  adding,
-  onAddDone,
   pieces,
   pool,
   label,
@@ -341,9 +302,6 @@ function Side({
 }: {
   /** The side's team to pick, over the rest. */
   team: React.ReactNode;
-  /** The search to add to what it gives, opened from its circle's "+" — and put away (`onAddDone`). */
-  adding: boolean;
-  onAddDone: () => void;
   pieces: Piece[];
   pool: Piece[];
   label: string;
@@ -356,9 +314,8 @@ function Side({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {/* Its team in the middle of its column, the search under it while it's open. */}
+      {/* Its team in the middle of its column, what it gives under it, and the search under them. */}
       {team}
-      {adding ? <PieceSearch pool={pool} label={label} onAdd={onAdd} autoFocus onLeave={onAddDone} /> : null}
       <ul className="flex flex-col">
         {pieces.map((p) => (
           <li key={p.id} className="flex items-center gap-1.5 py-1">
@@ -387,20 +344,19 @@ function Side({
           </li>
         ) : null}
       </ul>
+      <PieceSearch pool={pool} label={label} onAdd={onAdd} />
     </div>
   );
 }
 
 /**
- * A team in a trade among three or more, as a block of its own: its circle at the left (a "+" on it to add more);
- * beside it, what it gives — each piece's name (a tap on it takes it out), its value, and where it goes (see
- * DestinationCircle) — with the search to add more under them while it's open; and at the right, the names of what it
- * gets from the others (a tap on one takes it out too).
+ * A team in a trade among three or more, as a block of its own: its circle at the left; beside it, what it gives —
+ * each piece's name (a tap on it takes it out) and where it goes (see DestinationCircle) — with the search to add more
+ * under them ("+ add"); and at the right, what it gets from the others, each one's name (a tap on one takes it out too)
+ * and value.
  */
 function TeamBlock({
   team,
-  adding,
-  onAddDone,
   pieces,
   gets,
   pool,
@@ -414,9 +370,6 @@ function TeamBlock({
 }: {
   /** The team to pick, at the block's left. */
   team: React.ReactNode;
-  /** The search to add to what it gives, opened from its circle's "+" — and put away (`onAddDone`). */
-  adding: boolean;
-  onAddDone: () => void;
   pieces: Piece[];
   gets: Piece[];
   pool: Piece[];
@@ -460,7 +413,6 @@ function TeamBlock({
           {pieces.map((p) => (
             <li key={p.id} className="flex items-center gap-1.5 py-1">
               {name(p, onRemove)}
-              {worth(p)}
               <DestinationCircle dest={destination(p)} label={`Where ${p.label} goes`} />
             </li>
           ))}
@@ -476,16 +428,122 @@ function TeamBlock({
             </li>
           ) : null}
         </ul>
-        {adding ? <PieceSearch pool={pool} label={label} onAdd={onAdd} autoFocus onLeave={onAddDone} /> : null}
+        <PieceSearch pool={pool} label={label} onAdd={onAdd} />
       </div>
-      {/* What it gets: their names, a little way off where what it gives goes. */}
+      {/* What it gets: each one's name and value, a little way off where what it gives goes. */}
       <ul className="flex min-w-0 flex-col pl-2">
         {gets.map((p) => (
-          <li key={p.id} className="flex h-9 items-center">
+          <li key={p.id} className="flex h-9 items-center gap-1.5">
             {name(p, onRemoveGot)}
+            {worth(p)}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** How far a team's block slides over to show the × that takes it out (px); and, let go further than this share of its
+ * width, it's taken out there and then. */
+const SWIPE_SHOW_PX = 56;
+const SWIPE_TAKE_SHARE = 0.5;
+
+/**
+ * A team's block, swiped left — by touch or a mouse drag — sliding over to show a red × at its right that takes the
+ * team out of the trade, as a list row does on iOS (and as a game's box does in Starters by Game); swiped all the way
+ * (past half its width), the team's taken out at once. Swiped back, or tapped anywhere but the ×, it slides home.
+ */
+function SwipeToRemove({ children, onRemove, label }: { children: React.ReactNode; onRemove: () => void; label: string }) {
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ x: number; y: number; start: number; sideways: boolean | null; width: number } | null>(null);
+  const swallowClick = useRef(false);
+  const action = useRef<HTMLButtonElement>(null);
+  const letGo = (at: number, width: number) => {
+    setDragging(false);
+    if (-at > width * SWIPE_TAKE_SHARE) {
+      setOffset(0);
+      onRemove();
+    } else setOffset(at < -SWIPE_SHOW_PX / 2 ? -SWIPE_SHOW_PX : 0);
+  };
+  return (
+    <div
+      // (Cut off at its sides only, as it slides — not over its top, where its circle's crown stands.)
+      className="relative touch-pan-y overflow-x-clip"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        // A text box keeps its own drags (selecting its text).
+        if ((e.target as Element).closest("input")) return;
+        swallowClick.current = false;
+        drag.current = { x: e.clientX, y: e.clientY, start: offset, sideways: null, width: e.currentTarget.offsetWidth };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        const dx = e.clientX - d.x;
+        const dy = e.clientY - d.y;
+        if (d.sideways === null) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          // Sideways, and leftward (or back from open): its own; else the wall's to scroll.
+          d.sideways = Math.abs(dx) > Math.abs(dy) * 1.2 && (dx < 0 || d.start < 0);
+          if (!d.sideways) {
+            drag.current = null;
+            return;
+          }
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragging(true);
+        }
+        setOffset(Math.min(0, Math.max(-d.width, d.start + dx)));
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d?.sideways) return;
+        swallowClick.current = true;
+        letGo(Math.min(0, d.start + e.clientX - d.x), d.width);
+      }}
+      onPointerCancel={() => {
+        const d = drag.current;
+        drag.current = null;
+        if (d?.sideways) letGo(d.start, d.width);
+      }}
+      onClickCapture={(e) => {
+        // A swipe's release isn't a tap; nor, while it's open, is a tap anywhere but the ×.
+        if (swallowClick.current) {
+          swallowClick.current = false;
+          e.stopPropagation();
+          e.preventDefault();
+        } else if (offset !== 0 && !action.current?.contains(e.target as Node)) {
+          e.stopPropagation();
+          e.preventDefault();
+          setOffset(0);
+        }
+      }}
+    >
+      {/* The × opens from the right edge as the block slides off it. */}
+      <div
+        className={`absolute inset-y-0 right-0 flex justify-end overflow-hidden ${dragging ? "" : "transition-[width] duration-200 ease-out"}`}
+        style={{ width: Math.max(0, -offset) }}
+      >
+        <button
+          ref={action}
+          type="button"
+          onClick={onRemove}
+          aria-label={label}
+          className="flex h-full shrink-0 items-center justify-center bg-status-critical text-page"
+          style={{ width: Math.max(SWIPE_SHOW_PX, -offset) }}
+        >
+          <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
+            <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div
+        className={`relative ${dragging ? "select-none" : "transition-transform duration-200 ease-out"}`}
+        style={{ transform: offset ? `translateX(${offset}px)` : undefined }}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -504,11 +562,10 @@ function FairRing({ neon }: { neon: boolean }) {
 }
 
 /**
- * A trade, weighed in one bar: a section for each team, as wide as its share of all that changes hands — what it gets.
- * In each section its team's logo (or letter) and how far up or down it comes out (what it gets less what it gives);
- * under each, a week of the projected points of the players it gets. The team that comes out furthest up (`lit`) in
- * the neon for a Commish Pro member (`neon`), else the theme's cyan, the rest in the ink; every team fair (`fair`),
- * the whole bar ringed in the color instead.
+ * A trade, weighed in one bar: a section for each team, as wide as its share (`value`): at its left its team's logo
+ * (or letter) and that value, at its right end how far it's over or under (`net`); under it, a week of the projected
+ * points it stands for (`points`). The crowned team (`lit`) in the neon for a Commish Pro member (`neon`), else the
+ * theme's cyan, the rest in the ink; fair (`fair`), the whole bar ringed in the color instead.
  */
 function TeamsBar({
   teams,
@@ -518,7 +575,7 @@ function TeamsBar({
   weeks,
   hold,
 }: {
-  teams: { key: number; letter: string; logo: string | null; gets: number; net: number; points: number | null }[];
+  teams: { key: number; letter: string; logo: string | null; value: number; net: number; points: number | null }[];
   lit: number | null;
   fair: boolean;
   neon: boolean;
@@ -529,14 +586,17 @@ function TeamsBar({
     <div className="relative flex w-full min-w-0 gap-0.5">
       {teams.map((t, i) => (
         // Each as wide as its share (however little, room for what's in it).
-        <div key={t.key} className="flex min-w-[3.75rem] flex-col gap-1" style={{ flex: `${Math.max(1, t.gets)} 1 0%` }}>
+        <div key={t.key} className="flex min-w-[5.5rem] flex-col gap-1" style={{ flex: `${Math.max(1, t.value)} 1 0%` }}>
           <span
             className={`flex h-6 min-w-0 items-center gap-1 overflow-hidden px-1 text-page ${i === lit ? (neon ? "" : "bg-accent") : "bg-ink-primary"}`}
             style={i === lit && neon ? { background: NEON_GRADIENT } : undefined}
           >
             <BarBadge letter={t.letter} logo={t.logo} />
-            <span className="truncate whitespace-nowrap text-xs font-extrabold tabular-nums">
-              {t.net > 0 ? "+" : t.net < 0 ? "−" : ""}
+            <span className="whitespace-nowrap text-xs font-extrabold tabular-nums">
+              <CountUp value={grade(t.value)} hold={hold} />
+            </span>
+            <span className="ml-auto whitespace-nowrap pl-1 text-xs font-extrabold tabular-nums">
+              {t.net > 0 ? "+" : t.net < 0 ? "−" : "±"}
               <CountUp value={Math.abs(t.net)} hold={hold} />
             </span>
           </span>
@@ -595,11 +655,18 @@ function usePullToClear(root: HTMLElement | null, onClear: (() => void) | null):
     let finger: number | null = null;
     let dragged = 0;
     let most = 0;
+    // (Set only when it changes — the wall scrolling within its ends leaves the calculator alone.)
+    let last = { pull: 0, dragged: 0 };
+    const set = (next: { pull: number; dragged: number }) => {
+      if (next.pull === last.pull && next.dragged === last.dragged) return;
+      last = next;
+      setPull(next);
+    };
     const read = () => {
       const bounced = Math.max(0, -listPosition(list), -list.scrollTop);
-      const now = Math.max(bounced, dragged);
+      const now = Math.round(Math.max(bounced, dragged));
       most = Math.max(most, now);
-      setPull({ pull: now, dragged });
+      set({ pull: now, dragged: Math.round(dragged) });
     };
     const start = (e: TouchEvent) => {
       finger = list.scrollTop <= 0 ? e.touches[0].clientY : null;
@@ -617,7 +684,7 @@ function usePullToClear(root: HTMLElement | null, onClear: (() => void) | null):
       if (most >= PULL_TO_CLEAR_PX) clearRef.current?.();
       finger = null;
       dragged = most = 0;
-      setPull({ pull: 0, dragged: 0 });
+      set({ pull: 0, dragged: 0 });
     };
     list.addEventListener(LIST_MOVE, read);
     list.addEventListener("scroll", read, { passive: true });
@@ -690,8 +757,6 @@ export function TradeCalculator({
   const keyboard = useKeyboardOpen();
   const mineInk = member ? "pro-ink" : "text-accent";
   const nextKey = useRef(2);
-  // Among three or more, the team whose search is open (from its circle's "+") — none.
-  const [adding, setAdding] = useState<number | null>(null);
   const [sides, setSides] = useState<SideState[]>([
     { key: 0, team: null, gives: [] },
     { key: 1, team: null, gives: [] },
@@ -840,32 +905,6 @@ export function TradeCalculator({
   // what it gets).
   const toFloor = useContext(TradeCalcFloorContext);
   const floorKey = JSON.stringify([names, sides.map((s) => s.gives), sides.map((_, i) => logoOf(i))]);
-  useEffect(() => {
-    if (!toFloor) return;
-    const asPiece = (p: Piece): CalcPiece => ({
-      id: p.id,
-      playerId: p.player ? baseId(p.id) : undefined,
-      label: p.label,
-      position: p.position,
-      value: p.value,
-    });
-    toFloor(
-      any
-        ? {
-            sides: sides.map((s, i) => ({
-              title: many ? names[i] : "",
-              // Its circle, as the calculator shows it: its team's logo, or its initial — or the side's own letter.
-              badge: { letter: owners[i] === null ? "ABCD"[i] : names[i].charAt(0).toUpperCase(), logo: logoOf(i) },
-              pieces: piecesOf(s).map(asPiece),
-              gets: many ? getsOf(i).map(asPiece) : undefined,
-            })),
-          }
-        : null
-    );
-    // (What's in it is the key's: it says when that changes.)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toFloor, floorKey]);
-  useEffect(() => (toFloor ? () => toFloor(null) : undefined), [toFloor]);
 
   // Between two, as before: the first side's view of it.
   const [left, right] = [sides[0].gives.map((g) => g.id), sides[1].gives.map((g) => g.id)];
@@ -893,10 +932,12 @@ export function TradeCalculator({
           ahead ? "give" : "get"
         )
       : [];
-  // Who's ahead in value, crowned (and lit in the bar): the team that comes out furthest up — gets the most more than
-  // it gives. None while it's fair, or nothing's in it.
+  // Who's crowned (and lit in the bar): between two, the side whose pieces are worth more — those listed in its own
+  // column; among more, the team that comes out furthest up (gets the most more than it gives). None while it's fair,
+  // or nothing's in it.
   const crowned = (() => {
     if (!any) return null;
+    if (!many) return verdict.fair ? null : verdict.give.total > verdict.get.total ? 0 : 1;
     let best: number | null = null;
     tallies.forEach((t, i) => {
       if (!t.fair && t.shownNet > 0 && (best === null || t.shownNet > tallies[best].shownNet)) best = i;
@@ -904,6 +945,35 @@ export function TradeCalculator({
     return best;
   })();
   const [leftName, rightName] = names;
+  // What's in it, laid on the floor (see above) — with who's crowned.
+  useEffect(() => {
+    if (!toFloor) return;
+    const asPiece = (p: Piece): CalcPiece => ({
+      id: p.id,
+      playerId: p.player ? baseId(p.id) : undefined,
+      label: p.label,
+      position: p.position,
+      value: p.value,
+    });
+    toFloor(
+      any
+        ? {
+            sides: sides.map((s, i) => ({
+              title: many ? names[i] : "",
+              // Its circle, as the calculator shows it: its team's logo, or its initial — or the side's own letter.
+              badge: { letter: owners[i] === null ? "ABCD"[i] : names[i].charAt(0).toUpperCase(), logo: logoOf(i) },
+              pieces: piecesOf(s).map(asPiece),
+              gets: many ? getsOf(i).map(asPiece) : undefined,
+              crowned: crowned === i,
+            })),
+            neon: member,
+          }
+        : null
+    );
+    // (What's in it is the key's: it says when that changes.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toFloor, floorKey, crowned, member]);
+  useEffect(() => (toFloor ? () => toFloor(null) : undefined), [toFloor]);
   const pickedElsewhere = (i: number) => new Set(sides.filter((_, j) => j !== i).map((s) => s.team));
   const teamOptions = (i: number) =>
     monitor.teams.map((t) => ({ value: t.rosterId, label: t.name, className: t.mine ? mineInk : undefined, disabled: pickedElsewhere(i).has(t.rosterId) }));
@@ -923,7 +993,6 @@ export function TradeCalculator({
       onRemove={many ? () => removeSide(i) : undefined}
       crowned={crowned === i}
       neon={member}
-      onAddClick={() => setAdding(side.key)}
     />
   );
 
@@ -937,15 +1006,14 @@ export function TradeCalculator({
       {/* Pulled down past the wall's top: the trade cleared on letting go (see usePullToClear). */}
       <PullToClear pull={pull} armed={pull >= PULL_TO_CLEAR_PX} />
       {/* Among three or more, a block for each team, one over the other; between two, their columns side by side —
-          then how it comes out, in one bar. (Room over the first for its circle's crown.) */}
-        <div className="flex flex-col gap-3 pt-5">
+          then how it comes out, in one bar. (Among more, room over the first for its circle's crown; between two, the
+          circles keep their own.) */}
+        <div className={`flex flex-col gap-3 ${many ? "pt-3" : ""}`}>
           {many ? (
             sides.map((side, i) => (
-                <div key={side.key} className="flex flex-col gap-2">
+                <SwipeToRemove key={side.key} onRemove={() => removeSide(i)} label={`Take ${names[i]} out of the trade`}>
                   <TeamBlock
                     team={circleFor(side, i)}
-                    adding={adding === side.key}
-                    onAddDone={() => setAdding((k) => (k === side.key ? null : k))}
                     pieces={piecesOf(side)}
                     gets={getsOf(i)}
                     pool={poolFor(i)}
@@ -964,7 +1032,7 @@ export function TradeCalculator({
                     onRemoveGot={removeAnywhere}
                     hold={keyboard}
                   />
-                </div>
+                </SwipeToRemove>
             ))
           ) : (
             // Two: side by side, or one over the other in a column of its own.
@@ -973,8 +1041,6 @@ export function TradeCalculator({
                 <Side
                   key={side.key}
                   team={circleFor(side, i)}
-                  adding={adding === side.key}
-                  onAddDone={() => setAdding((k) => (k === side.key ? null : k))}
                   pieces={piecesOf(side)}
                   pool={poolFor(i)}
                   label={`Add to what ${gives(names[i])}`}
@@ -986,30 +1052,37 @@ export function TradeCalculator({
               ))}
             </div>
           )}
-          {/* How it comes out, in one bar: a section for each team, as wide as what it gets. */}
+          {/* Room for another team, over how it comes out. */}
+          {sides.length < Math.min(MOST_SIDES, monitor.teams.length) ? (
+            <button type="button" onClick={addSide} data-sound="toggleOn" className="self-start text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary">
+              + Add a team
+            </button>
+          ) : null}
+          {/* How it comes out, in one bar: a section for each team — between two, as wide as what its own column's worth
+              (its value, and how far over or under the other's); among more, as wide as what it gets (that, and how far
+              up or down it comes out). */}
           {any ? (
             <TeamsBar
-              teams={sides.map((side, i) => ({
-                key: side.key,
-                letter: owners[i] === null ? "ABCD"[i] : names[i].charAt(0).toUpperCase(),
-                logo: logoOf(i),
-                gets: tallies[i].gets,
-                net: tallies[i].shownNet,
-                points: rosTotal(getsOf(i)),
-              }))}
+              teams={sides.map((side, i) => {
+                const total = many ? tallies[i].gets : i === 0 ? verdict.give.total : verdict.get.total;
+                const other = i === 0 ? verdict.get.total : verdict.give.total;
+                return {
+                  key: side.key,
+                  letter: owners[i] === null ? "ABCD"[i] : names[i].charAt(0).toUpperCase(),
+                  logo: logoOf(i),
+                  value: total,
+                  net: many ? tallies[i].shownNet : grade(total) - grade(other),
+                  points: rosTotal(many ? getsOf(i) : piecesOf(side)),
+                };
+              })}
               lit={crowned}
-              fair={tallies.every((t) => t.fair)}
+              fair={many ? tallies.every((t) => t.fair) : verdict.fair}
               neon={member}
               weeks={ros?.weeks ?? 0}
               hold={keyboard}
             />
           ) : null}
         </div>
-      {sides.length < Math.min(MOST_SIDES, monitor.teams.length) ? (
-        <button type="button" onClick={addSide} data-sound="toggleOn" className="self-start text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary">
-          + Add a team
-        </button>
-      ) : null}
 
       {/* Between two, what would even it out: ahead, pieces of the first side's to add; behind, pieces of the second's to
           ask for. */}
