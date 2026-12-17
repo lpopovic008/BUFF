@@ -12,6 +12,7 @@ import { shownGrade, valueGrade } from "@/lib/player-values";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
 import { Crown } from "@/components/Crown";
 import { CountUp } from "@/components/CountUp";
+import { LIST_MOVE, listPosition } from "@/hooks/useListScroll";
 import { useKeyboardOpen } from "@/hooks/useKeyboardOpen";
 import { NEON_GRADIENT } from "@/lib/neon";
 import { afterMoves, evenUps, MONITOR_POSITIONS, MonitorPlayer, PICK_TIERS, positionalNeeds, weighTrade, weighTrades } from "@/lib/trade-monitor";
@@ -117,7 +118,7 @@ function PieceSearch({
           else if (e.key === "ArrowUp") setLit((i) => Math.max(0, i - 1));
           else add(offered[lit]);
         }}
-        placeholder="+ Add a player or pick"
+        placeholder="Player or pick"
         aria-label={label}
         aria-controls={listId}
         aria-expanded={open}
@@ -237,14 +238,18 @@ function TeamCircle({
             <Crown neon={neon} className="block h-full w-full" />
           </span>
         ) : null}
+        {/* Taking the side out, at the circle's bottom left (a red ×); adding to what it gives, at its bottom right (a
+            green +) — each a little way off it, its arms thick. */}
         {onRemove ? (
           <button
             type="button"
             onClick={onRemove}
             aria-label={`Take ${shown?.name ?? `Side ${letter}`} out of the trade`}
-            className="absolute -right-4 -top-1 flex h-5 w-4 items-center justify-center text-sm text-ink-muted hover:text-ink-primary"
+            className="absolute -bottom-1.5 -left-2.5 flex h-6 w-6 items-center justify-center text-status-critical hover:brightness-125"
           >
-            ×
+            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" />
+            </svg>
           </button>
         ) : null}
         {onAddClick ? (
@@ -252,9 +257,11 @@ function TeamCircle({
             type="button"
             onClick={onAddClick}
             aria-label={`Add to what ${shown?.name ?? `Side ${letter}`} gives`}
-            className="absolute -bottom-1 -right-4 flex h-5 w-4 items-center justify-center text-base text-ink-muted hover:text-ink-primary"
+            className="absolute -bottom-1.5 -right-2.5 flex h-6 w-6 items-center justify-center text-status-good hover:brightness-125"
           >
-            +
+            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
+              <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" />
+            </svg>
           </button>
         ) : null}
       </div>
@@ -317,8 +324,9 @@ function DestinationCircle({ dest, label }: { dest: Destination; label: string }
 
 /**
  * A team in a trade, as a block of its own: its circle at the left (a "+" on it to add more);
- * beside it, what it gives — each piece's name, its value, a way out, and where it goes (see DestinationCircle) — with
- * the search to add more under them while it's open; and at the right, the names of what it gets from the others.
+ * beside it, what it gives — each piece's name (a tap on it takes it out), its value, and where it goes (see
+ * DestinationCircle) — with the search to add more under them while it's open; and at the right, the names of what it
+ * gets from the others (a tap on one takes it out too).
  */
 function TeamBlock({
   team,
@@ -332,7 +340,7 @@ function TeamBlock({
   destination,
   onAdd,
   onRemove,
-  onOpen,
+  onRemoveGot,
   hold,
 }: {
   /** The team to pick, at the block's left. */
@@ -349,41 +357,41 @@ function TeamBlock({
   destination: (p: Piece) => Destination;
   onAdd: (id: string) => void;
   onRemove: (id: string) => void;
-  onOpen: (p: MonitorPlayer) => void;
+  /** Taking out one of what it gets (from the team that gives it). */
+  onRemoveGot: (id: string) => void;
   /** Its values held where they are, not yet counting up, while the keyboard's up (see CountUp). */
   hold: boolean;
 }) {
   // A name as short as reads ("J. Jefferson"), to leave room beside it; a pick's as it is.
   const short = (p: Piece) => (p.player ? abbreviateFirstName(p.label) : p.label);
-  const name = (p: Piece) =>
-    p.player ? (
-      <button type="button" onClick={() => onOpen(p.player!)} title={p.label} className="min-w-0 flex-1 truncate text-left text-xs font-bold text-ink-primary hover:underline">
-        {short(p)}
-      </button>
-    ) : (
-      <span title={p.label} className="min-w-0 flex-1 truncate text-xs font-bold text-ink-primary">
-        {short(p)}
-      </span>
-    );
+  // A name, a tap on which takes it out of the trade (from whichever team gives it).
+  const name = (p: Piece, out: (id: string) => void) => (
+    <button
+      type="button"
+      onClick={() => out(p.id)}
+      title={`${p.label} — tap to take out`}
+      aria-label={`Take ${p.label} out`}
+      className="min-w-0 flex-1 truncate text-left text-xs font-bold text-ink-primary hover:line-through"
+    >
+      {short(p)}
+    </button>
+  );
   const worth = (p: Piece) => (
     <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-ink-primary">{p.value != null ? <CountUp value={grade(p.value)} hold={hold} /> : "–"}</span>
   );
   return (
-    <div className="grid grid-cols-[3.5rem_minmax(0,1.3fr)_minmax(0,1fr)] items-start gap-x-3">
-      {/* Its circle (as wide as it and a little more, however long its team's name under it), its middle level with
-          the middle of its first two rows (each 2.25rem: 2.25rem down, its top 0.75rem — and the room over it for a
-          crown, 1.5rem, above that) — and on a phone, nearer the screen's side. */}
-      <div className="-mt-3 min-w-0 max-sm:-ml-2">{team}</div>
+    <div className="grid grid-cols-[4rem_minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-x-2">
+      {/* Its circle (its column as wide as it and its buttons, however long its team's name under it), its middle
+          level with the middle of its first two rows (each 2.25rem: 2.25rem down, its top 0.75rem — and the room over
+          it for a crown, 1.5rem, above that). */}
+      <div className="-mt-3 min-w-0">{team}</div>
       {/* What it gives, where each goes, and the search to add more. */}
       <div className="flex min-w-0 flex-col">
         <ul className="flex flex-col">
           {pieces.map((p) => (
             <li key={p.id} className="flex items-center gap-1.5 py-1">
-              {name(p)}
+              {name(p, onRemove)}
               {worth(p)}
-              <button type="button" onClick={() => onRemove(p.id)} aria-label={`Take ${p.label} out`} className="flex h-5 w-3 shrink-0 items-center justify-center text-sm text-ink-muted hover:text-ink-primary">
-                ×
-              </button>
               <DestinationCircle dest={destination(p)} label={`Where ${p.label} goes`} />
             </li>
           ))}
@@ -395,7 +403,6 @@ function TeamBlock({
               <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-status-good">
                 <CountUp value={grade(added)} hold={hold} />
               </span>
-              <span className="w-3 shrink-0" aria-hidden />
               <span className="w-7 shrink-0" aria-hidden />
             </li>
           ) : null}
@@ -406,7 +413,7 @@ function TeamBlock({
       <ul className="flex min-w-0 flex-col pl-2">
         {gets.map((p) => (
           <li key={p.id} className="flex h-9 items-center">
-            {name(p)}
+            {name(p, onRemoveGot)}
           </li>
         ))}
       </ul>
@@ -428,10 +435,11 @@ function FairRing({ neon }: { neon: boolean }) {
 }
 
 /**
- * A trade, weighed in one bar: a section for each team, as wide as its share of all that changes
- * hands — what it gets — over it its circle's letter and what it gets in all, in it a week of the projected points of
- * the players it gets. The team that comes out furthest up (`lit`) in the neon for a Commish Pro member (`neon`), else
- * the theme's cyan, the rest in the ink; every team fair (`fair`), the whole bar ringed in the color instead.
+ * A trade, weighed in one bar: a section for each team, as wide as its share of all that changes hands — what it gets.
+ * In each section its team's logo (or letter) and how far up or down it comes out (what it gets less what it gives);
+ * under each, a week of the projected points of the players it gets. The team that comes out furthest up (`lit`) in
+ * the neon for a Commish Pro member (`neon`), else the theme's cyan, the rest in the ink; every team fair (`fair`),
+ * the whole bar ringed in the color instead.
  */
 function TeamsBar({
   teams,
@@ -441,7 +449,7 @@ function TeamsBar({
   weeks,
   hold,
 }: {
-  teams: { key: number; letter: string; mine: boolean; gets: number; points: number | null }[];
+  teams: { key: number; letter: string; logo: string | null; gets: number; net: number; points: number | null }[];
   lit: number | null;
   fair: boolean;
   neon: boolean;
@@ -449,36 +457,131 @@ function TeamsBar({
   hold: boolean;
 }) {
   return (
-    <div className="relative flex w-full gap-0.5">
+    <div className="relative flex w-full min-w-0 gap-0.5">
       {teams.map((t, i) => (
-        // Each as wide as its share (however little, room for its label), its label over its section.
-        <div key={t.key} className="flex min-w-[3.25rem] flex-col gap-1" style={{ flex: `${Math.max(1, t.gets)} 1 0%` }}>
-          <span className="flex items-center gap-1 px-0.5 text-[0.625rem] font-extrabold leading-none">
-            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-[0.5625rem] ${t.mine ? "text-accent" : "text-ink-primary"}`}>{t.letter}</span>
-            <span className="text-sm tabular-nums text-ink-primary">
-              <CountUp value={grade(t.gets)} hold={hold} />
-            </span>
-          </span>
+        // Each as wide as its share (however little, room for what's in it).
+        <div key={t.key} className="flex min-w-[3.75rem] flex-col gap-1" style={{ flex: `${Math.max(1, t.gets)} 1 0%` }}>
           <span
-            className={`relative flex h-5 items-center px-1.5 ${i === lit ? (neon ? "" : "bg-accent") : "bg-ink-primary"}`}
+            className={`flex h-6 min-w-0 items-center gap-1 overflow-hidden px-1 text-page ${i === lit ? (neon ? "" : "bg-accent") : "bg-ink-primary"}`}
             style={i === lit && neon ? { background: NEON_GRADIENT } : undefined}
           >
-            {t.points != null && weeks > 0 ? (
-              <span className="truncate whitespace-nowrap text-[0.625rem] font-extrabold tabular-nums text-page">
-                <CountUp value={t.points / weeks} digits={2} hold={hold} />
-                /wk
-              </span>
-            ) : null}
+            <BarBadge letter={t.letter} logo={t.logo} />
+            <span className="truncate whitespace-nowrap text-xs font-extrabold tabular-nums">
+              {t.net > 0 ? "+" : t.net < 0 ? "−" : ""}
+              <CountUp value={Math.abs(t.net)} hold={hold} />
+            </span>
           </span>
+          {t.points != null && weeks > 0 ? (
+            <span className="truncate whitespace-nowrap px-0.5 text-[0.625rem] font-bold tabular-nums text-ink-secondary">
+              <CountUp value={t.points / weeks} digits={2} hold={hold} />
+              /wk
+            </span>
+          ) : null}
         </div>
       ))}
       {fair ? (
-        // (Round the bar alone, under the labels.)
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-5">
+        // (Round the bar alone, not the points under it.)
+        <span className="pointer-events-none absolute inset-x-0 top-0 h-6">
           <FairRing neon={neon} />
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** A team in the eval bar: its logo in a little circle, or its letter. */
+function BarBadge({ letter, logo }: { letter: string; logo: string | null }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const shown = logo && failed !== logo ? logo : null;
+  return (
+    <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-full border border-current text-[0.5625rem] font-extrabold leading-none">
+      {shown ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a remote Sleeper avatar on a static export
+        <img src={shown} alt="" className="h-full w-full object-cover" onError={() => setFailed(shown)} />
+      ) : (
+        letter
+      )}
+    </span>
+  );
+}
+
+/** How far the wall's pulled down past its top (px) for letting go to clear the trade. */
+const PULL_TO_CLEAR_PX = 70;
+
+/**
+ * How far the wall a trade calculator's on (`root`'s list, see useListScroll) is pulled down past its top (px) — by
+ * the list's own bounce (a phone's, or a mouse's drag), or by a finger dragging down while it's at its top (where a
+ * browser doesn't bounce: `dragged`, for the wall to be moved down that far itself) — and on letting go that far or
+ * more, `onClear` (none: nothing to clear).
+ */
+function usePullToClear(root: HTMLElement | null, onClear: (() => void) | null): { pull: number; dragged: number } {
+  const [pull, setPull] = useState({ pull: 0, dragged: 0 });
+  const clearRef = useRef(onClear);
+  useEffect(() => {
+    clearRef.current = onClear;
+  });
+  useEffect(() => {
+    const list = root?.closest<HTMLElement>("[data-scroll-list]");
+    if (!list) return;
+    let finger: number | null = null;
+    let dragged = 0;
+    let most = 0;
+    const read = () => {
+      const bounced = Math.max(0, -listPosition(list), -list.scrollTop);
+      const now = Math.max(bounced, dragged);
+      most = Math.max(most, now);
+      setPull({ pull: now, dragged });
+    };
+    const start = (e: TouchEvent) => {
+      finger = list.scrollTop <= 0 ? e.touches[0].clientY : null;
+      dragged = most = 0;
+    };
+    const move = (e: TouchEvent) => {
+      if (finger === null) return;
+      dragged = list.scrollTop <= 0 ? Math.max(0, (e.touches[0].clientY - finger) * 0.5) : 0;
+      read();
+    };
+    const down = () => {
+      most = 0;
+    };
+    const end = () => {
+      if (most >= PULL_TO_CLEAR_PX) clearRef.current?.();
+      finger = null;
+      dragged = most = 0;
+      setPull({ pull: 0, dragged: 0 });
+    };
+    list.addEventListener(LIST_MOVE, read);
+    list.addEventListener("scroll", read, { passive: true });
+    list.addEventListener("touchstart", start, { passive: true });
+    list.addEventListener("touchmove", move, { passive: true });
+    list.addEventListener("touchend", end);
+    list.addEventListener("touchcancel", end);
+    list.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", end);
+    return () => {
+      list.removeEventListener(LIST_MOVE, read);
+      list.removeEventListener("scroll", read);
+      list.removeEventListener("touchstart", start);
+      list.removeEventListener("touchmove", move);
+      list.removeEventListener("touchend", end);
+      list.removeEventListener("touchcancel", end);
+      list.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", end);
+    };
+  }, [root]);
+  return pull;
+}
+
+/** Over the wall's top, as it's pulled down: what letting go will do — once it's pulled far enough, lit. */
+function PullToClear({ pull, armed }: { pull: number; armed: boolean }) {
+  if (pull < 8) return null;
+  return (
+    <span
+      className={`pointer-events-none absolute inset-x-0 flex justify-center text-[0.625rem] font-extrabold uppercase tracking-wide ${armed ? "text-ink-primary" : "text-ink-muted"}`}
+      style={{ top: -22, opacity: Math.min(1, pull / PULL_TO_CLEAR_PX) }}
+    >
+      {armed ? "Let go to clear" : "Pull to clear"}
+    </span>
   );
 }
 
@@ -505,11 +608,9 @@ const MOST_SIDES = 4;
  */
 export function TradeCalculator({
   monitor,
-  onOpen,
   stacked = false,
 }: {
   monitor: TradeMonitor;
-  onOpen: (p: MonitorPlayer) => void;
   /** In a column of its own: each team's position ranks one over the other, not side by side. */
   stacked?: boolean;
 }) {
@@ -622,6 +723,8 @@ export function TradeCalculator({
     update((list) => list.map((s, j) => (j === i ? { ...s, gives: [...s.gives, { id: instance, to: list.length === 2 ? list[(i + 1) % 2].key : null }] } : s)));
   };
   const removePiece = (i: number, id: string) => update((list) => list.map((s, j) => (j === i ? { ...s, gives: s.gives.filter((g) => g.id !== id) } : s)));
+  // A piece taken out from whichever side gives it.
+  const removeAnywhere = (id: string) => update((list) => list.map((s) => ({ ...s, gives: s.gives.filter((g) => g.id !== id) })));
   const movePiece = (i: number, id: string, to: number) => {
     setAskWhere(null);
     update((list) => list.map((s, j) => (j === i ? { ...s, gives: s.gives.map((g) => (g.id === id ? { ...g, to } : g)) } : s)));
@@ -644,6 +747,9 @@ export function TradeCalculator({
   const gives = (name: string) => `${name} gives`;
   const any = chosen.size > 0;
   const fresh = !any && sides.length === 2 && sides.every((s) => s.team === null);
+  // Pulled down past the wall's top and let go: cleared, as the trade calculator's own refresh.
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const { pull, dragged } = usePullToClear(root, fresh ? null : clear);
 
   // Each player's projected points for the rest of the season (see useRestOfSeason).
   const ros = useRestOfSeason(monitor.season, monitor.lastWeek, monitor.scoring);
@@ -753,13 +859,14 @@ export function TradeCalculator({
   );
 
   return (
-    <div className="@container flex flex-col gap-2">
-      <div className="flex items-baseline justify-between border-b border-ink-primary/60 pb-1 text-xs font-bold uppercase tracking-wide text-ink-primary">
-        <span>Trade calculator</span>
-        <button type="button" onClick={clear} disabled={fresh} className="text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary disabled:opacity-40">
-          Clear
-        </button>
-      </div>
+    <div
+      ref={setRoot}
+      className={`@container relative flex flex-col gap-2 ${dragged ? "" : "transition-transform duration-300 ease-out"}`}
+      // Pulled down by a finger where the browser doesn't bounce the wall itself: moved down with it.
+      style={dragged ? { transform: `translateY(${Math.min(dragged, PULL_TO_CLEAR_PX * 1.4)}px)` } : undefined}
+    >
+      {/* Pulled down past the wall's top: the trade cleared on letting go (see usePullToClear). */}
+      <PullToClear pull={pull} armed={pull >= PULL_TO_CLEAR_PX} />
       {/* A block for each team, one over the other — then how it comes out, in one bar. (Room over the first for its
           circle's crown.) */}
         <div className="flex flex-col gap-3 pt-5">
@@ -784,7 +891,7 @@ export function TradeCalculator({
                   })}
                   onAdd={(id) => addPiece(i, id)}
                   onRemove={(id) => removePiece(i, id)}
-                  onOpen={onOpen}
+                  onRemoveGot={removeAnywhere}
                   hold={keyboard}
                 />
               </div>
@@ -795,8 +902,9 @@ export function TradeCalculator({
               teams={sides.map((side, i) => ({
                 key: side.key,
                 letter: owners[i] === null ? "ABCD"[i] : names[i].charAt(0).toUpperCase(),
-                mine: yours(i),
+                logo: logoOf(i),
                 gets: tallies[i].gets,
+                net: tallies[i].shownNet,
                 points: rosTotal(getsOf(i)),
               }))}
               lit={crowned}

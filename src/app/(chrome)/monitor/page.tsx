@@ -12,14 +12,14 @@ import { TradeCalculator } from "@/components/TradeCalculator";
 import { CalcFloor, FloorTradeCalc, TradeCalcFloorContext } from "@/components/FloorTradeCalc";
 import { FloorMove, FloorTradeMove, TradeFloorContext } from "@/components/FloorTradeMove";
 import { FloorPlayerPath, PlayerPath, PlayerPathFloorContext } from "@/components/FloorPlayerPath";
-import { RoomCard, RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
+import { RoomColumn, WallRoom, useWideRoom } from "@/components/WallRoom";
 import { useConfig } from "@/hooks/useConfig";
 import { useMyLeagues } from "@/hooks/useMyLeagues";
 import { TradeMonitor, useTradeMonitor } from "@/hooks/useTradeMonitor";
 import { visibleLeagues } from "@/lib/localStore";
 import { formatRecord } from "@/lib/format";
 import { POSITION_TEXT_COLOR } from "@/lib/position-colors";
-import { MONITOR_POSITIONS, MonitorPlayer, PlayoffStanding } from "@/lib/trade-monitor";
+import { MONITOR_POSITIONS, PlayoffStanding } from "@/lib/trade-monitor";
 
 const MODE: Record<PlayoffStanding["mode"], string> = { buying: "Buying", selling: "Selling", either: "Either way" };
 
@@ -179,7 +179,6 @@ export default function MonitorPage() {
   const [calcFloor, setCalcFloor] = useState<CalcFloor | null>(null);
   const [floorMove, setFloorMove] = useState<FloorMove | null>(null);
   const [path, setPath] = useState<PlayerPath | null>(null);
-  const [card, setCard] = useState<RoomCard | null>(null);
   const floor = !picked
     ? null
     : calcFloor
@@ -199,7 +198,7 @@ export default function MonitorPage() {
     <TradeCalcFloorContext.Provider value={setCalcFloor}>
       <TradeFloorContext.Provider value={setFloorMove}>
         <PlayerPathFloorContext.Provider value={setPath}>
-          <WallRoom title="Trades" card={card} onCloseCard={() => setCard(null)} floor={floor} floorShare={wide ? WIDE_FLOOR_SHARE : undefined}>
+          <WallRoom title="Trades" floor={floor} floorShare={wide ? WIDE_FLOOR_SHARE : undefined}>
             {picked ? (
               <LeagueMonitor
                 key={picked.leagueId}
@@ -207,7 +206,6 @@ export default function MonitorPage() {
                 leagueName={picked.leagueName}
                 myUserId={config.sleeperUserId}
                 wide={wide}
-                onOpen={setCard}
               />
             ) : wide ? (
               <>
@@ -239,28 +237,18 @@ function LeagueMonitor({
   leagueName,
   myUserId,
   wide,
-  onOpen,
 }: {
   leagueId: string;
   leagueName: string;
   myUserId: string | null;
   wide: boolean;
-  onOpen: (card: RoomCard) => void;
 }) {
   const monitor = useTradeMonitor(leagueId, myUserId);
   const [view, setView] = useState<PhoneView>("trades");
   // On a phone, its views, for the tab bar to show flowing out of the Trades' own icon (see TabBar).
   usePublishPageViews("/monitor", wide ? null : PHONE_VIEWS, view, (id) => setView(id as PhoneView));
-  const open = (p: MonitorPlayer) =>
-    monitor &&
-    onOpen({
-      player: { playerId: p.id, name: p.name, position: p.position, team: p.team },
-      season: Number(monitor.season),
-      scoring: monitor.scoring,
-      numbers: { valueRank: p.valueRank ?? null, dynasty: monitor.dynasty, seasonRank: null, ppg: null, opponent: null, bye: false, defenseRank: null },
-    });
-  const calc = monitor ? <TradeCalculator monitor={monitor} onOpen={open} /> : null;
-  const stackedCalc = monitor ? <TradeCalculator monitor={monitor} onOpen={open} stacked /> : monitor === undefined ? <Empty>Reading the league…</Empty> : null;
+  const calc = monitor ? <TradeCalculator monitor={monitor} /> : null;
+  const stackedCalc = monitor ? <TradeCalculator monitor={monitor} stacked /> : monitor === undefined ? <Empty>Reading the league…</Empty> : null;
   const standings =
     monitor === undefined ? <Empty>Reading the league…</Empty> : monitor === null ? <Empty>Couldn&rsquo;t load this league from Sleeper.</Empty> : <Standings monitor={monitor} fit={wide} />;
 
@@ -292,7 +280,8 @@ function LeagueMonitor({
         return (
           <RoomColumn
             label="Trades"
-            className="flex-1"
+            // The calculator edge to edge: its column out to just short of the screen's sides.
+            className={view === "calc" ? "-mx-3 flex-1" : "flex-1"}
             stage
           >
             {view === "trades" ? cards : view === "calc" ? (calc ?? standings) : standings}
