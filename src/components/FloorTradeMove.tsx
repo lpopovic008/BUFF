@@ -366,10 +366,6 @@ function TradeDiagram({
   );
 }
 
-/** How far a pick's projected figure floats over the floor, a share of its width — room for the light from the lens
- * under it (see HoloPick); a player's photo stands on the floor itself (the trade calculator's too). */
-export const FLOAT = 0.08;
-
 /**
  * A piece that changes hands, standing up out of the floor beside its dot as he stands on his player card, as big: his
  * photo, no frame round it, its edges faded away (his team's logo where there's no photo; a pick's, a ring) — no name,
@@ -380,14 +376,11 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
   const w = FACE_PX * scale;
   const h = w * 1.15;
   const pick = person?.position === PICK;
-  // Floating a little over the floor (as the trade calculator's pieces do).
-  const float = pick ? w * FLOAT : 0;
   const face = (reflected: boolean) => (
     <div className="relative" style={{ width: w, height: h }} aria-hidden={reflected || undefined}>
       {pick ? (
-        // A pick: a figure where a player's photo would be, framed and sized as one is — projected from a lens on the
-        // floor straight under it (see HoloPick).
-        <HoloPick width={w} height={h} below={float} inset={0.02} />
+        // A pick: a figure where a player's photo would be, framed and sized as one is — projected (see HoloPick).
+        <HoloPick width={w} height={h} inset={0.02} />
       ) : (
         <>
           {/* No logo behind his photo — just standing in for it where there's no photo. */}
@@ -412,11 +405,11 @@ function PieceFace({ id, person, scale }: { id: string; person: TimelinePlayer |
   return (
     <>
       {/* Standing on the floor: its foot level with its dot, everything above it. */}
-      <div className="absolute left-0" style={{ bottom: float, transform: "translateX(-50%)" }}>
+      <div className="absolute bottom-0 left-0" style={{ transform: "translateX(-50%)" }}>
         {face(false)}
       </div>
       {/* Its reflection: the same turned over about its foot, fading away from it. */}
-      <div className="absolute left-0" style={{ bottom: -float, transform: "translateX(-50%) scaleY(-1)", transformOrigin: "bottom center" }}>
+      <div className="absolute bottom-0 left-0" style={{ transform: "translateX(-50%) scaleY(-1)", transformOrigin: "bottom center" }}>
         {/* (Gone as far down the floor as every reflection is, at this face's size: see reflection.ts.) */}
         <div style={{ maskImage: reflectionFade(REFLECTION_REACH_PX * scale), WebkitMaskImage: reflectionFade(REFLECTION_REACH_PX * scale) }}>
           <BlurredReflection reach={REFLECTION_REACH_PX * scale}>{face(true)}</BlurredReflection>

@@ -4,7 +4,7 @@ import { PickFigure } from "@/components/ui/Icon";
 import { HoloPick } from "@/components/HoloPick";
 import { BlurredReflection } from "@/components/ReflectionBlur";
 import { createContext, useEffect, useState } from "react";
-import { FACE_PX, FLOAT, PHOTO_FADE } from "@/components/FloorTradeMove";
+import { FACE_PX, PHOTO_FADE } from "@/components/FloorTradeMove";
 import { REFLECTION_REACH_PX, reflectionFade } from "@/lib/reflection";
 import { floorAt, floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
 import { playerHeadshotUrl, playerPhotoUrl } from "@/lib/sleeper";
@@ -79,19 +79,18 @@ function Rising({ children }: { children: React.ReactNode }) {
 
 /**
  * A piece on the floor as a player stands on his card: his photo, no frame round it, its edges faded away — a pick,
- * projected (see HoloPick) from a lens on the floor straight under it, floating a little over it — standing on the
- * floor, and reflected in the floor under it, as far down as every reflection (see reflection.ts), at its size.
+ * projected (see HoloPick) — standing on the floor, and reflected in the floor under it, as far down as every
+ * reflection (see reflection.ts), at its size.
  */
 function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
   // The full-size photo, then the thumbnail, then none.
   const [tries, setTries] = useState(0);
   const height = width * FACE_TALL;
   const pick = piece.position === "PICK";
-  const float = pick ? width * FLOAT : 0;
   const photo = (reflected: boolean) => (
     <div className="relative" style={{ width, height }} aria-hidden={reflected || undefined}>
       {pick ? (
-        <HoloPick width={width} height={height} below={float} />
+        <HoloPick width={width} height={height} />
       ) : !piece.playerId || tries >= 2 ? (
         <PickFigure className="absolute inset-x-[12%] bottom-0 h-[86%] w-[76%] opacity-40" />
       ) : (
@@ -108,12 +107,12 @@ function CalcFace({ piece, width }: { piece: CalcPiece; width: number }) {
   );
   return (
     <>
-      {/* Floating over the floor: its foot over the point, everything above it. */}
-      <div className="absolute left-0 -translate-x-1/2" style={{ bottom: float }}>
+      {/* Standing on the floor: its foot at the point, everything above it. */}
+      <div className="absolute bottom-0 left-0 -translate-x-1/2">
         <Rising>{photo(false)}</Rising>
       </div>
       {/* Its reflection: the same turned over about its foot, as far under the floor, fading away from it. */}
-      <div className="absolute left-0 -translate-x-1/2 scale-y-[-1]" style={{ bottom: -float, transformOrigin: "bottom center" }}>
+      <div className="absolute bottom-0 left-0 -translate-x-1/2 scale-y-[-1]" style={{ transformOrigin: "bottom center" }}>
         <div style={{ maskImage: reflectionFade(reachAt(width)), WebkitMaskImage: reflectionFade(reachAt(width)) }}>
           <BlurredReflection reach={reachAt(width)}>{photo(true)}</BlurredReflection>
         </div>

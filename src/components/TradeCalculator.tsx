@@ -103,7 +103,9 @@ function PieceSearch({
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => {
-          if (!text.trim()) onLeave?.();
+          // Put away a moment after it's left — so a tap that left it lands where it was aimed before what's under it
+          // moves up into its place.
+          if (!text.trim() && onLeave) window.setTimeout(onLeave, 200);
         }}
         autoFocus={autoFocus}
         onKeyDown={(e) => {
@@ -313,77 +315,8 @@ function DestinationCircle({ dest, label }: { dest: Destination; label: string }
   );
 }
 
-/** One side of a trade between two: what it gives, a way out for each piece, KTC's added value it's due, and a search to
- * add more. (Among three or more, see TeamBlock.) */
-function Side({
-  team,
-  pieces,
-  pool,
-  label,
-  added,
-  onAdd,
-  onRemove,
-  onOpen,
-  hold,
-}: {
-  /** The side's team to pick, over the rest. */
-  team: React.ReactNode;
-  pieces: Piece[];
-  pool: Piece[];
-  label: string;
-  /** KTC's added value this side's due on top of its pieces (see weighTrades), shown as a line of its own. */
-  added: number;
-  onAdd: (id: string) => void;
-  onRemove: (id: string) => void;
-  onOpen: (p: MonitorPlayer) => void;
-  /** Its values held where they are, not yet counting up, while the keyboard's up (see CountUp). */
-  hold: boolean;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      {/* Its team in the middle of its column, the search under it. */}
-      {team}
-      <PieceSearch pool={pool} label={label} onAdd={onAdd} />
-      <ul className="flex flex-col">
-        {pieces.map((p) => {
-          return (
-            <li key={p.id} className="flex items-center gap-1.5 py-1">
-              <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                {p.player ? (
-                  <button type="button" onClick={() => onOpen(p.player!)} className="min-w-0 truncate text-left text-xs font-bold text-ink-primary hover:underline">
-                    {p.label}
-                  </button>
-                ) : (
-                  <span className="min-w-0 truncate text-xs font-bold text-ink-primary">{p.label}</span>
-                )}
-              </span>
-              {p.player ? <span className={`shrink-0 text-[0.625rem] font-semibold uppercase ${POSITION_TEXT_COLOR[p.position] ?? "text-ink-muted"}`}>{p.position}</span> : null}
-              <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-ink-primary">{p.value != null ? <CountUp value={grade(p.value)} hold={hold} /> : "–"}</span>
-              <button type="button" onClick={() => onRemove(p.id)} aria-label={`Take ${p.label} out`} className="flex h-5 w-4 shrink-0 items-center justify-center text-sm text-ink-muted hover:text-ink-primary">
-                ×
-              </button>
-            </li>
-          );
-        })}
-        {/* KTC's adjustment, as its calculator shows it: a line under the pieces, for fewer, better ones. */}
-        {added > 0 ? (
-          <li className="flex items-center gap-1.5 py-1" title="KTC's value adjustment: fewer, better pieces are worth more than the plain sum">
-            <span className="min-w-0 flex-1 truncate text-xs text-ink-secondary">
-              <span className="font-extrabold text-status-good">+</span> Value adjustment
-            </span>
-            <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-status-good">
-              <CountUp value={grade(added)} hold={hold} />
-            </span>
-            <span className="w-4 shrink-0" aria-hidden />
-          </li>
-        ) : null}
-      </ul>
-    </div>
-  );
-}
-
 /**
- * A team in a trade among three or more, as a block of its own: its circle at the left (a "+" on it to add more);
+ * A team in a trade, as a block of its own: its circle at the left (a "+" on it to add more);
  * beside it, what it gives — each piece's name, its value, a way out, and where it goes (see DestinationCircle) — with
  * the search to add more under them while it's open; and at the right, the names of what it gets from the others.
  */
@@ -481,63 +414,6 @@ function TeamBlock({
   );
 }
 
-/** Projected points for the rest of the season at each end of a value bar — none till they're in — and over how many
- * weeks, a week of them by each. */
-interface BarPoints {
-  left: number | null;
-  right: number | null;
-  weeks: number;
-}
-
-/**
- * Two values against each other: a bar split between them, the winner's share (`ahead`, if it's lit) in color — the
- * neon for a Commish Pro member (`neon`), else the theme's cyan — and the other's in the ink. `fair` (within FAIR_SHARE
- * in trade-monitor.ts of each other): both in the ink, and the whole bar outlined in the color instead. Inside it, a
- * week of each side's projected points for the rest of the season (`points`), each fixed to its own end, counting up
- * (held while `hold`).
- */
-function ValueBar({
-  left,
-  right,
-  ahead,
-  fair,
-  neon,
-  points,
-  hold,
-}: {
-  left: number;
-  right: number;
-  ahead: "left" | "right" | null;
-  fair: boolean;
-  neon: boolean;
-  points?: BarPoints;
-  hold: boolean;
-}) {
-  const total = left + right;
-  const paint = (side: "left" | "right") =>
-    side !== ahead ? { className: "bg-ink-primary" } : neon ? { className: "", style: { background: NEON_GRADIENT } } : { className: "bg-accent" };
-  const [l, r] = [paint("left"), paint("right")];
-  // One end's points a week (in the page's color, on the bar).
-  const end = (pts: number | null | undefined, side: "left" | "right") =>
-    pts == null || !points || points.weeks <= 0 ? null : (
-      <span className={`absolute inset-y-0 flex items-center whitespace-nowrap text-[0.625rem] font-extrabold tabular-nums text-page ${side === "left" ? "left-1.5" : "right-1.5"}`}>
-        <CountUp value={pts / points.weeks} digits={2} hold={hold} />
-        /wk
-      </span>
-    );
-  return (
-    <div className="relative flex h-5 w-full gap-0.5">
-      <span className={`h-full ${l.className}`} style={{ ...l.style, width: `${total > 0 ? (left / total) * 100 : 50}%` }} />
-      <span className={`h-full ${r.className}`} style={{ ...r.style, width: `${total > 0 ? (right / total) * 100 : 50}%` }} />
-      {/* Fair: an outline round the whole bar, a little off it — the neon's a ring of the gradient (cut out of a box
-          of it), the cyan a border. Over the bar, so it doesn't move what's round it. */}
-      {fair ? <FairRing neon={neon} /> : null}
-      {end(points?.left, "left")}
-      {end(points?.right, "right")}
-    </div>
-  );
-}
-
 /** A ring of the color round a bar, a little off it: the neon's a ring of its gradient (cut out of a box of it), the
  * cyan a border — over the bar, so it doesn't move what's round it. */
 function FairRing({ neon }: { neon: boolean }) {
@@ -552,7 +428,7 @@ function FairRing({ neon }: { neon: boolean }) {
 }
 
 /**
- * A trade among three or more, weighed in one bar: a section for each team, as wide as its share of all that changes
+ * A trade, weighed in one bar: a section for each team, as wide as its share of all that changes
  * hands — what it gets — over it its circle's letter and what it gets in all, in it a week of the projected points of
  * the players it gets. The team that comes out furthest up (`lit`) in the neon for a Commish Pro member (`neon`), else
  * the theme's cyan, the rest in the ink; every team fair (`fair`), the whole bar ringed in the color instead.
@@ -634,7 +510,7 @@ export function TradeCalculator({
 }: {
   monitor: TradeMonitor;
   onOpen: (p: MonitorPlayer) => void;
-  /** The sides one over the other (a column of its own), not side by side: the first team's over the next's. */
+  /** In a column of its own: each team's position ranks one over the other, not side by side. */
   stacked?: boolean;
 }) {
   const mine = monitor.teams.find((t) => t.mine);
@@ -819,7 +695,6 @@ export function TradeCalculator({
   // Between two, as before: the first side's view of it.
   const [left, right] = [sides[0].gives.map((g) => g.id), sides[1].gives.map((g) => g.id)];
   const verdict = weighTrade(left.map(value), right.map(value));
-  const total = verdict.give.total + verdict.get.total;
   const known = owners.every((o) => o !== null);
   const ownersKey = owners.join(",");
   const ranks = useMemo(() => {
@@ -843,13 +718,10 @@ export function TradeCalculator({
           ahead ? "give" : "get"
         )
       : [];
-  // Who's ahead in value, crowned: between two, the side the verdict has winning — or, with no team picked on either
-  // side, the side whose pieces are worth more (those listed under its circle, as it reads), rather than the side that
-  // gets more (the other's); among more, the side that comes out furthest up. None while it's fair, or nothing's in it.
-  const blank = owners.every((o) => o === null);
+  // Who's ahead in value, crowned (and lit in the bar): the team that comes out furthest up — gets the most more than
+  // it gives. None while it's fair, or nothing's in it.
   const crowned = (() => {
     if (!any) return null;
-    if (!many) return verdict.fair || total <= 0 ? null : (verdict.margin > 0) !== blank ? 0 : 1;
     let best: number | null = null;
     tallies.forEach((t, i) => {
       if (!t.fair && t.shownNet > 0 && (best === null || t.shownNet > tallies[best].shownNet)) best = i;
@@ -876,7 +748,7 @@ export function TradeCalculator({
       onRemove={many ? () => removeSide(i) : undefined}
       crowned={crowned === i}
       neon={member}
-      onAddClick={many ? () => setAdding(side.key) : undefined}
+      onAddClick={() => setAdding(side.key)}
     />
   );
 
@@ -888,9 +760,8 @@ export function TradeCalculator({
           Clear
         </button>
       </div>
-      {many ? (
-        // Three or more: a block for each team, one over the other — then how it comes out, in one bar. (Room over the
-        // first for its circle's crown.)
+      {/* A block for each team, one over the other — then how it comes out, in one bar. (Room over the first for its
+          circle's crown.) */}
         <div className="flex flex-col gap-3 pt-5">
           {sides.map((side, i) => (
               <div key={side.key} className="flex flex-col gap-2">
@@ -909,7 +780,7 @@ export function TradeCalculator({
                       j === i ? [] : [{ key: s.key, name: names[j], logo: logoOf(j), initial: owners[j] === null ? "ABCD"[j] : names[j].charAt(0), className: yours(j) ? mineInk : undefined }]
                     ),
                     onMove: (to) => movePiece(i, p.id, to),
-                    openNow: askWhere === p.id,
+                    openNow: many && askWhere === p.id,
                   })}
                   onAdd={(id) => addPiece(i, id)}
                   onRemove={(id) => removePiece(i, id)}
@@ -936,57 +807,16 @@ export function TradeCalculator({
             />
           ) : null}
         </div>
-      ) : (
-        // Two: side by side, or one over the other in a column of its own.
-        <div className={stacked ? "flex flex-col gap-4" : "grid grid-cols-2 gap-3"}>
-          {sides.map((side, i) => (
-            <Side
-              key={side.key}
-              team={circleFor(side, i)}
-              pieces={piecesOf(side)}
-              pool={poolFor(i)}
-              label={`Add to what ${gives(names[i])}`}
-              added={tallies[i].added}
-              onAdd={(id) => addPiece(i, id)}
-              onRemove={(id) => removePiece(i, id)}
-              onOpen={onOpen}
-              hold={keyboard}
-            />
-          ))}
-        </div>
-      )}
       {sides.length < Math.min(MOST_SIDES, monitor.teams.length) ? (
         <button type="button" onClick={addSide} data-sound="toggleOn" className="self-start text-[0.6875rem] font-bold uppercase tracking-wide text-ink-muted hover:text-ink-primary">
           + Add a team
         </button>
       ) : null}
 
-      {any && !many ? (
+      {/* Between two, what would even it out: ahead, pieces of the first side's to add; behind, pieces of the second's to
+          ask for. */}
+      {balancers.length > 0 ? (
         <div className="flex flex-col gap-2 pt-1">
-          {/* Who comes out ahead: each side's total (added value and all), a bar split between them, and the verdict. */}
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-            <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">
-              <CountUp value={grade(verdict.give.total)} hold={keyboard} />
-            </span>
-            <ValueBar
-              left={verdict.give.total}
-              right={verdict.get.total}
-              ahead={verdict.fair ? null : crowned === 0 ? "left" : "right"}
-              fair={verdict.fair}
-              neon={member}
-              hold={keyboard}
-              // Inside it, each side's players' projected points for the rest of the season, at its own end.
-              points={{ left: rosTotal(piecesOf(sides[0])), right: rosTotal(piecesOf(sides[1])), weeks: ros?.weeks ?? 0 }}
-            />
-            <span className="text-xl font-extrabold leading-none tabular-nums text-ink-primary">
-              <CountUp value={grade(verdict.get.total)} hold={keyboard} />
-            </span>
-          </div>
-          {/* Fair, said so; else the bar's colored side says who's ahead. */}
-          {verdict.fair ? <span className="text-center text-xs font-extrabold uppercase tracking-wide text-ink-primary">Fair</span> : null}
-
-          {/* What would even it out: ahead, pieces of the first side's to add; behind, pieces of the second's to ask for. */}
-          {balancers.length > 0 ? (
             <div className="flex flex-col gap-0.5">
               <span className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">{`Add from ${ahead ? leftName : rightName} to even it out`}</span>
               <ul className="flex flex-wrap gap-x-3 gap-y-0.5">
@@ -1004,7 +834,6 @@ export function TradeCalculator({
                 })}
               </ul>
             </div>
-          ) : null}
         </div>
       ) : null}
 
