@@ -45,6 +45,18 @@ export function floorPoint(across: number, d: number, width: number, height: num
   return [width / 2 + across * floorScale(near, tilt), floorY(near, height, share, tilt)];
 }
 
+/**
+ * Where a point `up` px off the floor shows — straight up from floor point (`across`, `d`), square to the floor, as
+ * something standing on it rises.
+ */
+export function floorPointUp(across: number, d: number, up: number, width: number, height: number, share = HORIZON_SHARE, tilt = FLOOR_TILT): [number, number] {
+  const near = Math.min(d, nearestDepth(tilt));
+  const down = near * cosOf(tilt) - up * sinOf(tilt);
+  const toward = near * sinOf(tilt) + up * cosOf(tilt);
+  const scale = PERSPECTIVE_PX / (PERSPECTIVE_PX - toward);
+  return [width / 2 + across * scale, height * share + down * scale];
+}
+
 /** The floor point (across, back) at screen point (`x`, `y`) — `y` below the horizon. */
 export function floorAt(x: number, y: number, width: number, height: number, share = HORIZON_SHARE, tilt = FLOOR_TILT): [number, number] {
   const d = floorDepth(y, height, share, tilt);

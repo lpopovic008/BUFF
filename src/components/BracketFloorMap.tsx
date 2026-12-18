@@ -2,19 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BRACKET, SlotView } from "@/lib/cfp-bracket";
+import { floorAt, floorDepth, floorPointUp, floorScale } from "@/lib/grid-room";
 import { BRACKET_H, BRACKET_W, bracketLines, BracketViewport, SLOT_BOX, SlotBox } from "./BracketWall";
 
 /** How far in from the floor's top and bottom, and the screen's sides, the bracket lies (px). */
 const MARGIN_TOP = 12;
 const MARGIN_BOTTOM = 10;
 const MARGIN_X = 12;
-/** How wide the bracket is at the floor's far edge, of its width at the near: narrowing back toward the horizon, but
- * less than the floor's own perspective would have it — so the far games are big enough to read. */
-const FAR_WIDTH = 0.7;
-/** How much bigger a game is stood up than lying flat; and the tallest it stands, of the floor's height. */
+/** How much bigger a game is stood up than lying flat; and the tallest it stands, of the floor's height on the screen. */
 const POP = 1.3;
 const TALLEST = 0.2;
-/** The widest the bracket is, against the floor's height: on a wide screen, not stretched out across all of it. */
+/** The widest the bracket is at the floor's near edge, against the floor's height on the screen: on a wide screen, not
+ * stretched out across all of it. */
 const WIDEST = 3;
 /** How long a game takes to stand up off the floor, or lie back down (ms). */
 const LIFT_MS = 280;
@@ -23,17 +22,17 @@ const IN_VIEW_SHARE = 0.5;
 const LINES = bracketLines();
 
 /**
- * Where the bracket lies on the screen: across the whole floor — from just under the horizon to the floor's foot, its
- * rows evenly down it, and from side to side (on a wide screen, WIDEST times the floor's height), narrowing toward the
- * back (FAR_WIDTH).
+ * Where the bracket lies on the floor, in the floor's own px — so it runs back with the floor's grid: across, how wide it
+ * is (either side of the middle) — as wide as the screen at the floor's foot (on a wide screen, WIDEST times the floor's
+ * height) — and back, from just under the horizon to the floor's foot.
  */
 function mapPlace(width: number, height: number, share: number, bottom: number) {
   const top = height * share + MARGIN_TOP;
   const foot = bottom - MARGIN_BOTTOM;
-  const across = Math.min(width - 2 * MARGIN_X, WIDEST * (foot - top));
-  /** How wide the bracket is at screen height `y`. */
-  const widthAt = (y: number) => across * (FAR_WIDTH + (1 - FAR_WIDTH) * Math.max(0, Math.min(1, (y - top) / (foot - top))));
-  return { top, foot, middle: width / 2, widthAt };
+  const far = floorDepth(top, height, share);
+  const near = floorDepth(foot, height, share);
+  const half = Math.min(width / 2 - MARGIN_X, (WIDEST * (foot - top)) / 2) / floorScale(near);
+  return { top, foot, far, near, half };
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -101,19 +100,16 @@ export function BracketFloorMap({
 }) {
   const { width, height, share, bottom } = room;
   const place = mapPlace(width, height, share, bottom);
-  const yOf = (y: number) => place.top + (y / BRACKET_H) * (place.foot - place.top);
-  const xOf = (x: number, sy: number) => place.middle + (x / BRACKET_W - 0.5) * place.widthAt(sy);
+  const acrossOf = (x: number) => -place.half + (x / BRACKET_W) * 2 * place.half;
+  const depthOf = (y: number) => place.far + (y / BRACKET_H) * (place.near - place.far);
   // A point of the bracket (its px) where it shows on the screen, lying on the floor.
-  const at = (x: number, y: number): [number, number] => {
-    const sy = yOf(y);
-    return [xOf(x, sy), sy];
-  };
+  const at = (x: number, y: number) => floorPointUp(acrossOf(x), depthOf(y), 0, width, height, share);
   const pts = (corners: [number, number][]) => corners.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(" ");
   // A screen point back to the bracket's px.
-  const toBracket = (clientX: number, clientY: number): [number, number] => [
-    ((clientX - place.middle) / place.widthAt(clientY) + 0.5) * BRACKET_W,
-    ((clientY - place.top) / (place.foot - place.top)) * BRACKET_H,
-  ];
+  const toBracket = (clientX: number, clientY: number): [number, number] => {
+    const [across, d] = floorAt(clientX, clientY, width, height, share);
+    return [((across + place.half) / (2 * place.half)) * BRACKET_W, ((d - place.far) / (place.near - place.far)) * BRACKET_H];
+  };
   const dragging = useRef(false);
   const aim = (e: React.PointerEvent, smooth: boolean) => {
     const [x, y] = toBracket(e.clientX, e.clientY);
@@ -140,19 +136,17 @@ export function BracketFloorMap({
         const box = SLOT_BOX[slot.id];
         const t = lift[slot.id] ?? 0;
         // Hinged at its near edge, rising till it stands square to the floor facing you, POP times bigger — as tall,
-        // against its width, as it is on the wall (to TALLEST of the floor): a point `f` of the way up from its near
-        // edge, at `x` across.
+        // against its width, as it is on the wall (to TALLEST of the floor's height on the screen): a point `f` of the
+        // way up from its near edge, at `x` across.
         const st = ease(t);
-        const base = yOf(box.cy + box.row);
-        const flatTop = yOf(box.cy - box.row);
-        const centre = xOf(box.x + box.w / 2, base);
-        const tall = Math.min(((2 * box.row) / BRACKET_W) * place.widthAt(base) * POP, TALLEST * (place.foot - place.top));
-        const point = (x: number, f: number): [number, number] => {
-          const fy = base - f * (base - flatTop);
-          const [lx, ly] = [xOf(x, fy), fy];
-          const [ux, uy] = [centre + (xOf(x, base) - centre) * POP, base - f * tall];
-          return [lx + (ux - lx) * st, ly + (uy - ly) * st];
-        };
+        const theta = (st * Math.PI) / 2;
+        const base = depthOf(box.cy + box.row);
+        const flatBack = base - depthOf(box.cy - box.row);
+        const centre = acrossOf(box.x + box.w / 2);
+        const grow = 1 + (POP - 1) * Math.sin(theta);
+        const tall = Math.min(((2 * box.row * 2 * place.half) / BRACKET_W) * POP, (TALLEST * (place.foot - place.top)) / floorScale(base));
+        const point = (x: number, f: number): [number, number] =>
+          floorPointUp(centre + (acrossOf(x) - centre) * grow, base - f * flatBack * Math.cos(theta), f * tall * Math.sin(theta), width, height, share);
         const quad = (f0: number, f1: number) => pts([point(box.x, f0), point(box.x + box.w, f0), point(box.x + box.w, f1), point(box.x, f1)]);
         const live = view?.game?.state === "in";
         const standing = t > 0;
