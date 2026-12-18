@@ -3,15 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { BRACKET, SlotView } from "@/lib/cfp-bracket";
 import { floorAt, floorDepth, floorPointUp, floorScale } from "@/lib/grid-room";
-import { BRACKET_H, BRACKET_W, bracketLines, BracketViewport, SLOT_BOX, SlotBox } from "./BracketWall";
+import { BracketViewport, DEFAULT_LAYOUT, SlotBox } from "./BracketWall";
 
 /** How far in from the floor's top and bottom, and the screen's sides, the bracket lies (px). */
 const MARGIN_TOP = 12;
 const MARGIN_BOTTOM = 10;
 const MARGIN_X = 12;
 /** How much bigger a game is stood up than lying flat; and the tallest it stands, of the floor's height on the screen. */
-const POP = 1.3;
+const POP = 1.15;
 const TALLEST = 0.2;
+/** How much of the floor between a game and the row behind it it may stand up over, on the screen. */
+const ROOM_BEHIND = 0.85;
 /** The widest the bracket is at the floor's near edge, against the floor's height on the screen: on a wide screen, not
  * stretched out across all of it. */
 const WIDEST = 3;
@@ -19,7 +21,6 @@ const WIDEST = 3;
 const LIFT_MS = 280;
 /** How much of a game has to be in view on the wall for it to stand up on the floor. */
 const IN_VIEW_SHARE = 0.5;
-const LINES = bracketLines();
 
 /**
  * Where the bracket lies on the floor, in the floor's own px — so it runs back with the floor's grid: across, how wide it
@@ -100,51 +101,63 @@ export function BracketFloorMap({
 }) {
   const { width, height, share, bottom } = room;
   const place = mapPlace(width, height, share, bottom);
-  const acrossOf = (x: number) => -place.half + (x / BRACKET_W) * 2 * place.half;
-  const depthOf = (y: number) => place.far + (y / BRACKET_H) * (place.near - place.far);
+  // The bracket as the wall has it laid out (its columns as wide as there), its px the floor's to place.
+  const layout = viewport?.layout ?? DEFAULT_LAYOUT;
+  const [bracketW, bracketH, slotBox] = [layout.width, layout.height, layout.boxes];
+  // From one row of games to the next behind it, in the floor's px (one quarterfinal to the next).
+  const rowStep = ((slotBox.QF2.cy - slotBox.QF1.cy) / bracketH) * (place.near - place.far);
+  const acrossOf = (x: number) => -place.half + (x / bracketW) * 2 * place.half;
+  const depthOf = (y: number) => place.far + (y / bracketH) * (place.near - place.far);
   // A point of the bracket (its px) where it shows on the screen, lying on the floor.
   const at = (x: number, y: number) => floorPointUp(acrossOf(x), depthOf(y), 0, width, height, share);
   const pts = (corners: [number, number][]) => corners.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(" ");
   // A screen point back to the bracket's px.
   const toBracket = (clientX: number, clientY: number): [number, number] => {
     const [across, d] = floorAt(clientX, clientY, width, height, share);
-    return [((across + place.half) / (2 * place.half)) * BRACKET_W, ((d - place.far) / (place.near - place.far)) * BRACKET_H];
+    return [((across + place.half) / (2 * place.half)) * bracketW, ((d - place.far) / (place.near - place.far)) * bracketH];
   };
   const dragging = useRef(false);
   const aim = (e: React.PointerEvent, smooth: boolean) => {
     const [x, y] = toBracket(e.clientX, e.clientY);
-    onAim(Math.max(0, Math.min(BRACKET_W, x)), Math.max(0, Math.min(BRACKET_H, y)), smooth);
+    onAim(Math.max(0, Math.min(bracketW, x)), Math.max(0, Math.min(bracketH, y)), smooth);
   };
 
-  const up = new Set(viewport ? BRACKET.filter((s) => shareInView(SLOT_BOX[s.id], viewport) >= IN_VIEW_SHARE).map((s) => s.id) : []);
+  const up = new Set(viewport ? BRACKET.filter((s) => shareInView(slotBox[s.id], viewport) >= IN_VIEW_SHARE).map((s) => s.id) : []);
   const lift = useLift(up);
   // Flat ones first; then those standing, from the back forward — the nearer in front.
   const order = [...BRACKET].sort((a, b) => {
     const [la, lb] = [lift[a.id] ?? 0, lift[b.id] ?? 0];
     if ((la > 0) !== (lb > 0)) return la > 0 ? 1 : -1;
-    return SLOT_BOX[a.id].cy - SLOT_BOX[b.id].cy;
+    return slotBox[a.id].cy - slotBox[b.id].cy;
   });
 
   return (
     <svg className="pointer-events-none fixed inset-0 z-10 h-full w-full" aria-hidden>
-      {LINES.map(([x1, y1, x2, y2], i) => {
+      {layout.lines.map(([x1, y1, x2, y2], i) => {
         const [a, b] = [at(x1, y1), at(x2, y2)];
         return <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="var(--ink-muted)" strokeWidth={1} />;
       })}
       {order.map((slot) => {
         const view = slots.get(slot.id);
-        const box = SLOT_BOX[slot.id];
+        const box = slotBox[slot.id];
         const t = lift[slot.id] ?? 0;
         // Hinged at its near edge, rising till it stands square to the floor facing you, POP times bigger — as tall,
-        // against its width, as it is on the wall (to TALLEST of the floor's height on the screen): a point `f` of the
-        // way up from its near edge, at `x` across.
+        // against its width, as it is on the wall: to TALLEST of the floor's height on the screen, and no taller than
+        // the floor between it and the row of games behind it (all of them up at once, none hides another). A point `f`
+        // of the way up from its near edge, at `x` across.
         const st = ease(t);
         const theta = (st * Math.PI) / 2;
         const base = depthOf(box.cy + box.row);
         const flatBack = base - depthOf(box.cy - box.row);
         const centre = acrossOf(box.x + box.w / 2);
         const grow = 1 + (POP - 1) * Math.sin(theta);
-        const tall = Math.min(((2 * box.row * 2 * place.half) / BRACKET_W) * POP, (TALLEST * (place.foot - place.top)) / floorScale(base));
+        const behind = floorPointUp(centre, base - rowStep, 0, width, height, share)[1];
+        const [foot, perUp] = [floorPointUp(centre, base, 0, width, height, share)[1], floorPointUp(centre, base, 1, width, height, share)[1]];
+        const tall = Math.min(
+          ((2 * box.row * 2 * place.half) / bracketW) * POP,
+          (TALLEST * (place.foot - place.top)) / floorScale(base),
+          (ROOM_BEHIND * (foot - behind)) / Math.max(1e-6, foot - perUp)
+        );
         const point = (x: number, f: number): [number, number] =>
           floorPointUp(centre + (acrossOf(x) - centre) * grow, base - f * flatBack * Math.cos(theta), f * tall * Math.sin(theta), width, height, share);
         const quad = (f0: number, f1: number) => pts([point(box.x, f0), point(box.x + box.w, f0), point(box.x + box.w, f1), point(box.x, f1)]);
@@ -206,7 +219,7 @@ export function BracketFloorMap({
       })}
       {/* Where it's pressed and dragged on: the whole floor the bracket lies across. */}
       <polygon
-        points={pts([at(0, 0), at(BRACKET_W, 0), at(BRACKET_W, BRACKET_H), at(0, BRACKET_H)])}
+        points={pts([at(0, 0), at(bracketW, 0), at(bracketW, bracketH), at(0, bracketH)])}
         fill="transparent"
         stroke="none"
         className="pointer-events-auto cursor-pointer touch-none"

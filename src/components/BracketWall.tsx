@@ -1,34 +1,32 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BRACKET, CfpTeam, formatBracketPoints, pickWorth, ROUND_LABEL, ROUND_POINTS, slotChance, SlotSide, SlotView, slotWorth } from "@/lib/cfp-bracket";
 
-// The playoff's bracket as it's drawn on the back wall, in its own px (scaled to the wall): tall, its rounds in columns
-// from left to right — the first round, the quarterfinals, the semifinals, the championship — each game its two teams,
-// a row each, stacked down its column. The first round's a size smaller than the rest. Each game's two rows are joined at
-// their right by a bracket's bar, and from its middle a line runs on to the row its winner fills in the next round. Each
-// first-round game sits beside the quarterfinal its winner goes to, level with the row it fills (the top seed waiting in
-// the other); each later game midway between the two it's fed by.
-const ROW_H = 28;
-const FR_ROW_H = 22;
-const BOX_W = 150;
+// The playoff's bracket as it's drawn on the back wall, in its own px (scaled to fit the wall's height — no scrolling
+// down it): its rounds in columns from left to right — the first round, the quarterfinals, the semifinals, the
+// championship — each game its two teams, a row each, stacked down its column. A first-round game's two rows together
+// are as tall as one of a later game's (the top seeds, on byes, waiting there). Each game's two rows are joined at their
+// right by a bracket's bar, and from its middle a line runs on to the row its winner fills in the next round. Each
+// first-round game sits beside the quarterfinal its winner goes to, level with the row it fills (the top seed waiting
+// in the other); each later game midway between the two it's fed by. How wide each column is depends on the wall (see
+// bracketLayout): on a phone, most of its width — a round at a time, swiped to the next.
+export const ROW_H = 32;
+export const FR_ROW_H = ROW_H / 2;
+/** Each column's width, as drawn unless the wall wants otherwise (the floor's, before the wall's said). */
 const FR_W = 122;
-const COL_GAP = 52;
-const HEAD = 24;
+const BOX_W = 150;
+const COL_GAP = 40;
+/** The round names over the columns; over each game, its bowl and when it kicks off. */
+const HEAD = 22;
+const LABEL = 13;
+/** Between one quarterfinal and the next. */
+const GAP_Y = 10;
 /** Where the first quarterfinal's middle sits, and how far apart the quarterfinals are. */
-const QF_TOP = HEAD + 44;
-const QF_STEP = 150;
-const NOTE = 16;
-/** Each round's column: its left, and how wide its games are. */
-const COLUMNS = [
-  { x: 0, w: FR_W },
-  { x: FR_W + COL_GAP, w: BOX_W },
-  { x: FR_W + BOX_W + 2 * COL_GAP, w: BOX_W },
-  { x: FR_W + 2 * BOX_W + 3 * COL_GAP, w: BOX_W },
-];
-export const BRACKET_W = COLUMNS[3].x + BOX_W;
+const QF_TOP = HEAD + LABEL + ROW_H;
+const QF_STEP = LABEL + 2 * ROW_H + GAP_Y;
 const qfY = (i: number) => QF_TOP + i * QF_STEP;
-export const BRACKET_H = qfY(3) + ROW_H / 2 + FR_ROW_H + NOTE + 12;
+export const BRACKET_H = qfY(3) + ROW_H + 6;
 
 /** Where each slot's game is: its left, its middle, how wide it is, and how tall each of its two rows. */
 export interface SlotBox {
@@ -37,21 +35,43 @@ export interface SlotBox {
   w: number;
   row: number;
 }
-const fr = (i: number): SlotBox => ({ x: COLUMNS[0].x, cy: qfY(i) + ROW_H / 2, w: FR_W, row: FR_ROW_H });
-const later = (col: number, cy: number): SlotBox => ({ x: COLUMNS[col].x, cy, w: BOX_W, row: ROW_H });
-export const SLOT_BOX: Record<string, SlotBox> = {
-  FR1: fr(0),
-  FR2: fr(1),
-  FR3: fr(2),
-  FR4: fr(3),
-  QF1: later(1, qfY(0)),
-  QF2: later(1, qfY(1)),
-  QF3: later(1, qfY(2)),
-  QF4: later(1, qfY(3)),
-  SF1: later(2, (qfY(0) + qfY(1)) / 2),
-  SF2: later(2, (qfY(2) + qfY(3)) / 2),
-  F: later(3, (qfY(0) + qfY(3)) / 2),
-};
+
+/** The bracket as it's laid out for a wall: each column, each game's place, the lines between them, and its size. */
+export interface BracketLayout {
+  columns: { x: number; w: number }[];
+  boxes: Record<string, SlotBox>;
+  lines: [number, number, number, number][];
+  width: number;
+  height: number;
+}
+
+/** The bracket laid out with its columns `widths` wide (first round first), COL_GAP apart. */
+export function bracketLayout(widths: number[] = [FR_W, BOX_W, BOX_W, BOX_W]): BracketLayout {
+  const columns: { x: number; w: number }[] = [];
+  let x = 0;
+  for (const w of widths) {
+    columns.push({ x, w });
+    x += w + COL_GAP;
+  }
+  const fr = (i: number): SlotBox => ({ x: columns[0].x, cy: qfY(i) + ROW_H / 2, w: columns[0].w, row: FR_ROW_H });
+  const later = (col: number, cy: number): SlotBox => ({ x: columns[col].x, cy, w: columns[col].w, row: ROW_H });
+  const boxes: Record<string, SlotBox> = {
+    FR1: fr(0),
+    FR2: fr(1),
+    FR3: fr(2),
+    FR4: fr(3),
+    QF1: later(1, qfY(0)),
+    QF2: later(1, qfY(1)),
+    QF3: later(1, qfY(2)),
+    QF4: later(1, qfY(3)),
+    SF1: later(2, (qfY(0) + qfY(1)) / 2),
+    SF2: later(2, (qfY(2) + qfY(3)) / 2),
+    F: later(3, (qfY(0) + qfY(3)) / 2),
+  };
+  return { columns, boxes, lines: bracketLines(boxes), width: columns[3].x + columns[3].w, height: BRACKET_H };
+}
+/** The bracket as it's drawn till the wall's measured (and the floor's, before the wall's said). */
+export const DEFAULT_LAYOUT = bracketLayout();
 
 /** What a starred number's worth (see TeamRow): said under the bracket, after its star. */
 export const BEFORE_ODDS = `Even odds till there's a line. A right pick pays its round's ${Object.values(ROUND_POINTS).join(" · ")} points × its team's chance of losing, at kickoff.`;
@@ -70,21 +90,21 @@ const COLUMN_HEADS = [ROUND_LABEL.first, ROUND_LABEL.quarter, ROUND_LABEL.semi, 
 
 /** The lines joining each game to the next, as [x1, y1, x2, y2] runs in the bracket's px: each game's bar at its right,
  * joining its two rows (but the championship's), and from its middle the line on to the row its winner fills. */
-export function bracketLines(): [number, number, number, number][] {
+function bracketLines(boxes: Record<string, SlotBox>): [number, number, number, number][] {
   const lines: [number, number, number, number][] = [];
   const barX = (box: SlotBox) => box.x + box.w + 8;
   // (The championship's leads on to no game: no bar.)
   for (const slot of BRACKET.filter((s) => s.round !== "final")) {
-    const box = SLOT_BOX[slot.id];
+    const box = boxes[slot.id];
     const [top, bottom, x] = [box.cy - box.row / 2, box.cy + box.row / 2, barX(box)];
     // ] — out from each row, and down between them.
     lines.push([box.x + box.w + 2, top, x, top], [box.x + box.w + 2, bottom, x, bottom], [x, top, x, bottom]);
   }
   for (const slot of BRACKET) {
-    const to = SLOT_BOX[slot.id];
+    const to = boxes[slot.id];
     slot.from.forEach((from, i) => {
       if (typeof from === "number") return;
-      const box = SLOT_BOX[from];
+      const box = boxes[from];
       // From the feeding game's bar, across to this game's row the winner fills.
       const [startX, endX] = [barX(box), to.x - 2];
       const rowY = to.cy + (i === 0 ? -1 : 1) * (to.row / 2);
@@ -98,18 +118,24 @@ export function bracketLines(): [number, number, number, number][] {
   }
   return lines;
 }
-const LINES = bracketLines();
+/** The most and least the bracket's scaled, fitting the wall's height. */
+const SCALE_MIN = 0.6;
+const SCALE_MAX = 2;
+/** Up to this wide (px), a phone's wall: a round at a time across most of it (PHONE_COLUMN of its width), the next
+ * round's start showing at its right edge, swiped to — snapping to each round. */
+const PHONE_WIDE = 640;
+const PHONE_COLUMN = 0.74;
+/** Wider, the rounds share the wall's width — within these (the bracket's px), scrolling across where they won't fit. */
+const COLUMN_MIN = 112;
+const COLUMN_MAX = 260;
 
-/** How much bigger than its own px the bracket's drawn on the wall, at the least — and the most. */
-const ZOOM = 1.35;
-const ZOOM_MAX = 1.8;
-
-/** What part of the bracket's in view on the wall, in the bracket's px. */
+/** What part of the bracket's in view on the wall, in the bracket's px — as it's laid out there (`layout`). */
 export interface BracketViewport {
   left: number;
   top: number;
   width: number;
   height: number;
+  layout: BracketLayout;
 }
 
 export interface BracketWallHandle {
@@ -172,12 +198,21 @@ export function BracketWall({
     observer.observe(el);
     return () => observer.disconnect();
   }, [hasFooter]);
-  // Zoomed in, for teams big enough to tap: as wide as the wall where that's bigger still (up to ZOOM_MAX), else
-  // scrolling across it — and, however tall that makes it, down.
-  const scale = box ? Math.max(ZOOM, Math.min(box.width / BRACKET_W, ZOOM_MAX)) : ZOOM;
-  const [w, h] = [BRACKET_W * scale, BRACKET_H * scale];
-  // Centred where it's smaller than the wall.
-  const pad = box ? { x: Math.max(0, (box.width - w) / 2), y: Math.max(0, (box.height - h - footH) / 2) } : { x: 0, y: 0 };
+  // Scaled to fit the wall's height over the footer: every first-round game in view, no scrolling down.
+  const fit = box ? (box.height - footH) / BRACKET_H : 1;
+  const scale = Math.max(SCALE_MIN, Math.min(fit, SCALE_MAX));
+  const phone = !!box && box.width < PHONE_WIDE;
+  // How wide each round's column is: on a phone, most of the wall's width each (the next round's start at its right
+  // edge); wider, sharing the wall's width between them.
+  const columnW = !box
+    ? null
+    : phone
+      ? Math.round((box.width * PHONE_COLUMN) / scale - COL_GAP)
+      : Math.round(Math.max(COLUMN_MIN, Math.min((box.width / scale - 3 * COL_GAP) / 4, COLUMN_MAX)));
+  const layout = useMemo(() => (columnW === null ? DEFAULT_LAYOUT : bracketLayout([columnW, columnW, columnW, columnW])), [columnW]);
+  const [w, h] = [layout.width * scale, layout.height * scale];
+  // Centred where it's smaller than the wall (a phone's: from its left, a round at a time).
+  const pad = box ? { x: phone ? 0 : Math.max(0, (box.width - w) / 2), y: Math.max(0, (box.height - h - footH) / 2) } : { x: 0, y: 0 };
 
   const report = useRef(onViewport);
   useEffect(() => {
@@ -191,9 +226,10 @@ export function BracketWall({
       frame = 0;
       report.current({
         left: Math.max(0, (el.scrollLeft - pad.x) / scale),
-        top: Math.max(0, (el.scrollTop - pad.y) / scale),
-        width: Math.min(BRACKET_W, el.clientWidth / scale),
-        height: Math.min(BRACKET_H, el.clientHeight / scale),
+        top: 0,
+        width: Math.min(layout.width, el.clientWidth / scale),
+        height: layout.height,
+        layout,
       });
     };
     tell();
@@ -205,46 +241,51 @@ export function BracketWall({
       el.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [box, scale, pad.x, pad.y]);
+  }, [box, scale, pad.x, layout]);
 
   useImperativeHandle(
     handle,
     () => ({
-      centerOn: (x, y, smooth = false) => {
+      centerOn: (x, _y, smooth = false) => {
         const el = scroller.current;
         if (!el) return;
-        el.scrollTo({ left: pad.x + x * scale - el.clientWidth / 2, top: pad.y + y * scale - el.clientHeight / 2, behavior: smooth ? "smooth" : "auto" });
+        // (Across only — it's all in view down it. A phone's then snaps to the round there.)
+        el.scrollTo({ left: pad.x + x * scale - el.clientWidth / 2, behavior: smooth ? "smooth" : "auto" });
       },
     }),
-    [scale, pad.x, pad.y]
+    [scale, pad.x]
   );
 
   return (
     <div
       ref={scroller}
-      className="absolute inset-0 overflow-auto overscroll-contain [scrollbar-width:none] [touch-action:pan-x_pan-y] [&::-webkit-scrollbar]:hidden"
+      className={`absolute inset-0 overflow-x-auto overflow-y-hidden overscroll-contain [scrollbar-width:none] [touch-action:pan-x] [&::-webkit-scrollbar]:hidden ${phone ? "snap-x snap-mandatory" : ""}`}
     >
       <div className="relative" style={{ width: w + 2 * pad.x, height: h + 2 * pad.y }}>
-        <div className="absolute origin-top-left" style={{ left: pad.x, top: pad.y, width: BRACKET_W, height: BRACKET_H, transform: `scale(${scale})` }}>
+        {/* On a phone, where it stops as it's swiped: each round's column at the wall's left edge. */}
+        {phone
+          ? layout.columns.map((col, i) => <span key={i} aria-hidden className="absolute top-0 h-px w-px snap-start" style={{ left: pad.x + col.x * scale }} />)
+          : null}
+        <div className="absolute origin-top-left" style={{ left: pad.x, top: pad.y, width: layout.width, height: layout.height, transform: `scale(${scale})` }}>
           {COLUMN_HEADS.map((label, col) => (
             <span
               key={col}
               className="absolute top-0 text-center text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted"
-              style={{ left: COLUMNS[col].x, width: COLUMNS[col].w }}
+              style={{ left: layout.columns[col].x, width: layout.columns[col].w }}
             >
               {label}
             </span>
           ))}
-          <svg className="absolute inset-0 overflow-visible" width={BRACKET_W} height={BRACKET_H} aria-hidden>
-            {LINES.map(([x1, y1, x2, y2], i) => (
+          <svg className="absolute inset-0 overflow-visible" width={layout.width} height={layout.height} aria-hidden>
+            {layout.lines.map(([x1, y1, x2, y2], i) => (
               <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--ink-muted)" strokeWidth={1} />
             ))}
           </svg>
-          <Champion view={slots.get("F")} />
-          {tiebreaker ? <Tiebreaker view={slots.get("F")} {...tiebreaker} /> : null}
+          <Champion view={slots.get("F")} box={layout.boxes.F} />
+          {tiebreaker ? <Tiebreaker view={slots.get("F")} box={layout.boxes.F} {...tiebreaker} /> : null}
           {BRACKET.map((slot) => {
             const view = slots.get(slot.id);
-            return view ? <GameBox key={slot.id} view={view} canPick={canPick} onPick={(teamId) => onPick(slot.id, teamId)} /> : null;
+            return view ? <GameBox key={slot.id} view={view} box={layout.boxes[slot.id]} canPick={canPick} onPick={(teamId) => onPick(slot.id, teamId)} /> : null;
           })}
         </div>
       </div>
@@ -258,9 +299,8 @@ export function BracketWall({
 }
 
 /** Over the championship: who won it — or, till then, who you've picked to. */
-function Champion({ view }: { view: SlotView | undefined }) {
+function Champion({ view, box }: { view: SlotView | undefined; box: SlotBox }) {
   const team = view?.winner ?? view?.pick ?? null;
-  const box = SLOT_BOX.F;
   const height = 96;
   return (
     <div className="absolute flex flex-col items-center gap-1 text-center" style={{ left: box.x, width: box.w, top: box.cy - box.row - height - 22, height }}>
@@ -285,8 +325,19 @@ function Champion({ view }: { view: SlotView | undefined }) {
  * Under the championship, small: the tiebreaker — its two teams (as they stand, or as your picks have them), and the
  * total points you guess they'll score between them, under TOTAL. Closest wins a tie in the standings.
  */
-function Tiebreaker({ view, value, editable, onChange }: { view: SlotView | undefined; value: string; editable: boolean; onChange: (value: string) => void }) {
-  const box = SLOT_BOX.F;
+function Tiebreaker({
+  view,
+  box,
+  value,
+  editable,
+  onChange,
+}: {
+  view: SlotView | undefined;
+  box: SlotBox;
+  value: string;
+  editable: boolean;
+  onChange: (value: string) => void;
+}) {
   const [a, b] = (view?.sides ?? []).map((s) => (s.actual ?? s.picked)?.abbr || "TBD");
   return (
     <div className="absolute flex flex-col gap-1 px-1.5" style={{ left: box.x, width: box.w, top: box.cy + box.row + 18 }}>
@@ -331,8 +382,7 @@ function TeamLogo({ team, size }: { team: CfpTeam; size: number }) {
 
 /** A game: its two teams, a row each — floating on the wall, no box round them — and over it, its bowl at the left and
  * when it kicks off (or how it stands) at the right. */
-function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; onPick: (teamId: string) => void }) {
-  const box = SLOT_BOX[view.slot.id];
+function GameBox({ view, box, canPick, onPick }: { view: SlotView; box: SlotBox; canPick: boolean; onPick: (teamId: string) => void }) {
   const game = view.game;
   const live = game?.state === "in";
   // Its bowl (the round's name over its column already), and when it kicks off — or how it stands.
@@ -392,7 +442,7 @@ function TeamRow({ side, view, canPick, onPick, small }: { side: SlotSide; view:
       aria-pressed={tappable ? picked : undefined}
       aria-label={team ? `${team.name}${picked ? ", your pick" : ""}${chance !== null ? `, ${Math.round(chance * 100)}% to win` : ""}${shownWorth !== null ? `, worth ${formatBracketPoints(shownWorth)}` : roundWorth !== null ? `, worth ${roundWorth} before odds` : ""}` : "To be decided"}
       title={team && chance !== null ? `${Math.round(chance * 100)}% to win · a right pick's worth ${formatBracketPoints(worth ?? 0)}` : undefined}
-      className={`relative flex items-center gap-1.5 px-1.5 text-left leading-none transition-colors ${small ? "text-[0.625rem]" : "text-[0.75rem]"} ${
+      className={`relative flex items-center gap-1.5 px-1.5 text-left leading-none transition-colors ${small ? "text-[0.6875rem]" : "text-[0.875rem]"} ${
         tappable ? "cursor-pointer hover:bg-[color-mix(in_srgb,var(--ink-primary)_10%,transparent)] active:scale-[0.98]" : "cursor-default"
       }`}
       style={{
@@ -400,8 +450,8 @@ function TeamRow({ side, view, canPick, onPick, small }: { side: SlotSide; view:
         ...(color ? { background: `linear-gradient(90deg, color-mix(in srgb, ${color} 18%, transparent), transparent 75%)` } : {}),
       }}
     >
-      <span className="w-3.5 shrink-0 text-right text-[0.5625rem] tabular-nums text-ink-muted">{seed ?? ""}</span>
-      {team ? <TeamLogo team={team} size={small ? 14 : 18} /> : <span className="shrink-0" style={{ width: small ? 14 : 18 }} />}
+      <span className={`w-3.5 shrink-0 text-right tabular-nums text-ink-muted ${small ? "text-[0.5625rem]" : "text-[0.625rem]"}`}>{seed ?? ""}</span>
+      {team ? <TeamLogo team={team} size={small ? 12 : 22} /> : <span className="shrink-0" style={{ width: small ? 12 : 22 }} />}
       <span
         className={`min-w-0 flex-1 truncate uppercase tracking-wide ${
           !team ? "text-ink-muted" : yours ? "italic text-ink-muted" : lost ? "text-ink-muted" : won ? "font-extrabold text-ink-primary" : "font-semibold text-ink-primary"
@@ -411,9 +461,9 @@ function TeamRow({ side, view, canPick, onPick, small }: { side: SlotSide; view:
       </span>
       {score !== null ? <span className={`shrink-0 tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score}</span> : null}
       {shownWorth !== null ? (
-        <span className={`shrink-0 text-[0.5625rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}>+{formatBracketPoints(shownWorth)}</span>
+        <span className={`shrink-0 tabular-nums ${small ? "text-[0.5625rem]" : "text-[0.6875rem]"} ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}>+{formatBracketPoints(shownWorth)}</span>
       ) : roundWorth !== null ? (
-        <span className="shrink-0 text-[0.5625rem] tabular-nums text-ink-muted">
+        <span className={`shrink-0 tabular-nums text-ink-muted ${small ? "text-[0.5625rem]" : "text-[0.6875rem]"}`}>
           +{roundWorth}
           <Star />
         </span>
