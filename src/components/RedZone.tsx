@@ -192,24 +192,20 @@ function scoreLabel(type: string, text: string): string {
   return "PTS";
 }
 
-/** One of a play's marks: its abbreviation, the color it's drawn in, and the color of what's written on that. */
+/** One of a play's marks: its abbreviation, and the color its play's boxed in (see markBox). */
 interface PlayMark {
   label: string;
   /** Its color, a CSS color. */
   color: string;
-  ink: string;
 }
 
-// Written in the theme's ink on green or red — white on a dark page, black on a light one — so it reads both on the wash
-// and past it, where the wash has faded into the page.
-const ON_GOOD = { color: "var(--status-good)", ink: "var(--ink-primary)" };
-const ON_BAD = { color: "var(--status-critical)", ink: "var(--ink-primary)" };
+const ON_GOOD = { color: "var(--status-good)" };
+const ON_BAD = { color: "var(--status-critical)" };
 
 /**
  * Each play's marks, abbreviated: a score (TD/FG/SAF/2PT, green), a turnover
  * (TO — green when it's your defense taking the ball away, red when your
- * player gave it up), a red-zone snap (RZ, red), an explosive play — a gain of 20 or more (+21, amber). Each with the
- * color of what's written on it.
+ * player gave it up), a red-zone snap (RZ, red), an explosive play — a gain of 20 or more (+21, amber).
  */
 function playMarks(entry: FeedEntry): PlayMark[] {
   const { play, players } = entry;
@@ -218,7 +214,7 @@ function playMarks(entry: FeedEntry): PlayMark[] {
   if (play.scoring) marks.push({ label: scoreLabel(play.type, play.text), ...ON_GOOD });
   if (play.turnover) marks.push({ label: "TO", ...(defense ? ON_GOOD : ON_BAD) });
   if (play.redZone && !play.scoring) marks.push({ label: "RZ", ...ON_BAD });
-  if (play.yards >= 20 && !play.scoring) marks.push({ label: `+${play.yards}`, color: "var(--status-warning)", ink: "#111111" });
+  if (play.yards >= 20 && !play.scoring) marks.push({ label: `+${play.yards}`, color: "var(--status-warning)" });
   return marks;
 }
 
@@ -228,10 +224,15 @@ const FACE_PX = 18;
 const DESCRIPTION_INDENT = `calc(${FACE_PX / 16}rem + 0.5rem)`;
 
 /**
- * A marked play's wash behind its description, in its mark's color: solid where the description starts (`from` in
- * from the row's left), fading out to nothing halfway across the row.
+ * A marked play's box, in its mark's color: a bright outline round the whole play, glowing as a lit wire does, and
+ * the inside faintly tinted with it.
  */
-const markWash = (mark: PlayMark, from: string) => `linear-gradient(to right, transparent ${from}, ${mark.color} ${from}, transparent 50%)`;
+const markBox = (mark: PlayMark): React.CSSProperties => ({
+  outline: `1.5px solid ${mark.color}`,
+  outlineOffset: "-1.5px",
+  boxShadow: `0 0 10px color-mix(in srgb, ${mark.color} 55%, transparent), inset 0 0 12px color-mix(in srgb, ${mark.color} 22%, transparent)`,
+  background: `color-mix(in srgb, ${mark.color} 8%, transparent)`,
+});
 
 /** The whole play in a few words — "42 yard pass", "Incomplete pass" (see playLabel) — or, failing that, ESPN's name for it. */
 function playSummary(entry: FeedEntry): string {
@@ -315,16 +316,19 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
   const spot = yardLineLabel(play, defense);
   // The game's score once the play was over — ESPN's, or for its latest play the scoreboard's.
   const score = play.score ?? (latest && game.state !== "pre" ? { home: game.homeScore, away: game.awayScore } : null);
-  // A marked play (a score, a turnover, a red-zone snap, an explosive gain): its description on its first mark's wash.
+  // A marked play (a score, a turnover, a red-zone snap, an explosive gain): the whole play boxed in its first mark's
+  // color (see markBox).
   const marks = playMarks(entry);
   const summary = full ? null : playSummary(entry);
   return (
     <li
       data-play={`${game.id}-${play.id}`}
-      className={`relative flex flex-col gap-1 py-3 pr-1 ${
-        spotlit ? "bg-[color-mix(in_srgb,var(--ink-primary)_8%,var(--surface-raised))] outline outline-1 -outline-offset-1 outline-ink-primary" : ""
+      // (A boxed play a little apart from the next, so their outlines don't run together.)
+      className={`relative flex flex-col gap-1 py-3 pl-1.5 pr-1.5 ${marks[0] ? "my-1" : ""} ${
+        spotlit && !marks[0] ? "bg-[color-mix(in_srgb,var(--ink-primary)_8%,var(--surface-raised))] outline outline-1 -outline-offset-1 outline-ink-primary" : ""
       }`}
       style={{
+        ...(marks[0] ? markBox(marks[0]) : {}),
         animation: live
           ? "rise 0.35s ease-out backwards, rz-flash 2.4s ease-out"
           : `rise 0.4s ease-out ${Math.min(slot, 10) * 40}ms backwards`,
@@ -389,15 +393,15 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
       {/* With simple descriptions, the whole play in a few words under everyone in it, lined up with their names. */}
       {summary ? (
         <span
-          className={`py-0.5 text-[0.6875rem] font-semibold leading-tight ${marks[0] ? "" : "text-ink-secondary"}`}
-          style={{ paddingLeft: DESCRIPTION_INDENT, ...(marks[0] ? { backgroundImage: markWash(marks[0], DESCRIPTION_INDENT), color: marks[0].ink } : {}) }}
+          className="py-0.5 text-[0.6875rem] font-semibold leading-tight text-ink-secondary"
+          style={{ paddingLeft: DESCRIPTION_INDENT }}
         >
           {summary}
         </span>
       ) : null}
       {/* What happened, in full: led by the team with the ball, ESPN's own description. */}
       {full ? (
-        <span className="break-words py-0.5 text-[0.75rem] leading-snug text-ink-secondary" style={marks[0] ? { backgroundImage: markWash(marks[0], "0px") } : undefined}>
+        <span className="break-words py-0.5 text-[0.75rem] leading-snug text-ink-secondary">
           {play.offense ? (
             <span className="mr-1.5 inline-flex translate-y-[0.15em] align-baseline">
               <TeamLogo team={play.offense} side={14} />
