@@ -10,7 +10,7 @@ import { Popup } from "@/components/ui/Popup";
 import { SignInChoices } from "@/components/AuthChoices";
 import { useSession } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
-import { BracketPicks, bracketView, CfpGame, cfpSeason, entryToSubmit, getCfpGames, holdOdds, LeagueMember, samePicks, TIEBREAKER, withoutPick, withPick } from "@/lib/cfp-bracket";
+import { BracketPicks, bracketView, CfpGame, cfpSeason, entryToSubmit, getCfpGames, getTitleOdds, holdOdds, TitleOdds, withTitleOdds, LeagueMember, samePicks, TIEBREAKER, withoutPick, withPick } from "@/lib/cfp-bracket";
 import { getBracketEntry, getBracketPicks, onLocalWrite, saveBracketEntry, saveBracketPicks } from "@/lib/localStore";
 import { cleanCode } from "@/lib/bracket-leagues";
 import { TABLET_UP } from "@/lib/layout";
@@ -88,16 +88,19 @@ export default function BracketPage() {
   const shownCode = leagueCode && leagues.leagues.some((l) => l.code === leagueCode) ? leagueCode : "";
 
   const [games, setGames] = useState<CfpGame[] | null | undefined>(undefined);
+  // Each team's odds to win the title: a rough line for the games without one.
+  const [titles, setTitles] = useState<TitleOdds | null>(null);
   useEffect(() => {
     let cancelled = false;
     let timer = 0;
     const load = async () => {
-      const fetched = await getCfpGames(season);
+      const [fetched, title] = await Promise.all([getCfpGames(season), getTitleOdds(season)]);
       if (cancelled) return;
-      // Each game's odds as they stood at kickoff.
+      if (title) setTitles(title);
+      // Each game's odds as they stood at kickoff (a rough one from the title odds where there's no line).
       let got = fetched;
       if (fetched) {
-        const held = holdOdds(fetched, readHeldOdds(season));
+        const held = holdOdds(withTitleOdds(fetched, title), readHeldOdds(season));
         saveHeldOdds(season, held.held);
         got = held.games;
       }
@@ -141,7 +144,7 @@ export default function BracketPage() {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
-  const { slots } = useMemo(() => bracketView(games ?? [], picks, now), [games, picks, now]);
+  const { slots } = useMemo(() => bracketView(games ?? [], picks, now, titles), [games, picks, now, titles]);
   // Under way once its first game's kicked off: only then are others' brackets to be seen.
   const started = (games ?? []).some((g) => g.state !== "pre" || (g.at !== null && g.at <= now));
   // Someone's bracket, from the standings (null: yours, the one to pick).
@@ -151,7 +154,7 @@ export default function BracketPage() {
     setViewing(member.me ? null : member);
     setView("bracket");
   }, []);
-  const shownSlots = useMemo(() => (other ? bracketView(games ?? [], other.picks, now).slots : slots), [other, games, now, slots]);
+  const shownSlots = useMemo(() => (other ? bracketView(games ?? [], other.picks, now, titles).slots : slots), [other, games, now, slots, titles]);
   // The tiebreaker: yours to set till the championship kicks off.
   const championship = slots.get("F")?.game;
   const finalKicked = !!championship && (championship.state !== "pre" || (championship.at !== null && championship.at <= now));
@@ -228,7 +231,7 @@ export default function BracketPage() {
               // From tablet width up: the standings, the bracket (its title over it), and the leagues, side by side.
               <div className="grid h-full grid-cols-[14rem_minmax(0,1fr)_14rem] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)_17rem] lg:gap-6">
                 <div className="relative min-h-0">
-                  <BracketLeagueStandings state={leagues} code={shownCode} games={games ?? []} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
+                  <BracketLeagueStandings state={leagues} code={shownCode} games={games ?? []} titles={titles} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
                 </div>
                 <div className="flex min-h-0 flex-col">
                   <div className="flex items-center justify-between gap-3 pb-2">
@@ -263,7 +266,7 @@ export default function BracketPage() {
                 {view === "bracket" && viewingNote ? <div className="pb-2">{viewingNote}</div> : null}
                 <div className="relative min-h-0 flex-1">
                   {view === "leagues" ? (
-                    <BracketLeagues state={leagues} games={games ?? []} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
+                    <BracketLeagues state={leagues} games={games ?? []} titles={titles} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
                   ) : (
                     bracket
                   )}

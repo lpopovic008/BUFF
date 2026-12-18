@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BracketPicks, CfpGame, formatBracketPoints, gamesPicked, LeagueMember, Standing, standings } from "@/lib/cfp-bracket";
+import { BracketPicks, CfpGame, formatBracketPoints, gamesPicked, LeagueMember, Standing, standings, TitleOdds } from "@/lib/cfp-bracket";
 import { cleanCode, CODE_DIGITS, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
 import { BracketLeague, getBracketEntry, getBracketLeagues, getUsername, onLocalWrite, saveBracketLeagues } from "@/lib/localStore";
 import { useProMember } from "@/lib/billing";
@@ -248,6 +248,7 @@ function AddGroupPopup({ state, onClose }: { state: BracketLeaguesState; onClose
 export function BracketLeagues({
   state,
   games,
+  titles,
   signedIn,
   onSignIn,
   started,
@@ -255,6 +256,7 @@ export function BracketLeagues({
 }: {
   state: BracketLeaguesState;
   games: CfpGame[];
+  titles?: TitleOdds | null;
   signedIn: boolean;
   onSignIn: () => void;
 } & Viewing) {
@@ -263,10 +265,10 @@ export function BracketLeagues({
   return (
     <div className="absolute inset-0 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="mx-auto flex max-w-xl flex-col gap-4">
-        <LeagueCard title={GLOBAL_NAME} loaded={state.loaded[""]} me={meIn(state, true)} games={games} started={started} onView={onView} />
+        <LeagueCard title={GLOBAL_NAME} loaded={state.loaded[""]} me={meIn(state, true)} games={games} titles={titles} started={started} onView={onView} />
         {state.leagues.map((league) => (
           <SwipeToRemove key={league.code} onRemove={() => state.leave(league.code)} label={`Leave ${league.name}`}>
-            <LeagueCard title={league.name} code={league.code} loaded={state.loaded[league.code]} me={meIn(state, false)} games={games} started={started} onView={onView} />
+            <LeagueCard title={league.name} code={league.code} loaded={state.loaded[league.code]} me={meIn(state, false)} games={games} titles={titles} started={started} onView={onView} />
           </SwipeToRemove>
         ))}
         <button
@@ -299,6 +301,7 @@ export function BracketLeagueStandings({
   state,
   code,
   games,
+  titles,
   signedIn,
   onSignIn,
   started,
@@ -307,6 +310,7 @@ export function BracketLeagueStandings({
   state: BracketLeaguesState;
   code: string;
   games: CfpGame[];
+  titles?: TitleOdds | null;
   signedIn: boolean;
   onSignIn: () => void;
 } & Viewing) {
@@ -321,14 +325,14 @@ export function BracketLeagueStandings({
           code={league.code}
           loaded={state.loaded[league.code]}
           me={meIn(state, false)}
-          games={games}
+          games={games} titles={titles}
           all
           bare
           started={started}
           onView={onView}
         />
       ) : (
-        <LeagueCard title={GLOBAL_NAME} loaded={state.loaded[""]} me={meIn(state, true)} games={games} all bare started={started} onView={onView} />
+        <LeagueCard title={GLOBAL_NAME} loaded={state.loaded[""]} me={meIn(state, true)} games={games} titles={titles} all bare started={started} onView={onView} />
       )}
     </div>
   );
@@ -433,6 +437,7 @@ function LeagueCard({
   loaded,
   me,
   games,
+  titles,
   all = false,
   bare = false,
   started,
@@ -443,13 +448,14 @@ function LeagueCard({
   loaded: Loaded | undefined;
   me: Mine | null;
   games: CfpGame[];
+  titles?: TitleOdds | null;
   /** Every row, not just the top SHOWN. */
   all?: boolean;
   /** On the wall itself, no box round it. */
   bare?: boolean;
 } & Viewing) {
   // (Not reached, or not had yet — a league made just now isn't in anyone's synced data but yours: just you.)
-  const rows = useMemo(() => (loaded ? standings(withMe("members" in loaded ? loaded.members : [], me), games) : null), [loaded, me, games]);
+  const rows = useMemo(() => (loaded ? standings(withMe("members" in loaded ? loaded.members : [], me), games, undefined, titles) : null), [loaded, me, games, titles]);
   const [copied, setCopied] = useState(false);
   const invite = async () => {
     if (!code) return;

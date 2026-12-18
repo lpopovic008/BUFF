@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bracketScore, bracketView, CfpGame, entryToSubmit, gamesPicked, samePicks, gameName, tiebreakerOf, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withoutPick, withPick } from "./cfp-bracket";
+import { bracketScore, bracketView, CfpGame, entryToSubmit, gamesPicked, samePicks, gameName, tiebreakerOf, headToHead, holdOdds, oddsOf, parseTitleOdds, withTitleOdds, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withoutPick, withPick } from "./cfp-bracket";
 
 /** A team as ESPN's scoreboard lists it in a game. */
 const side = (id: string, rank: number, extra: Record<string, unknown> = {}) => ({
@@ -216,4 +216,51 @@ test("the tiebreaker's submitted with the bracket till the championship kicks of
   assert.equal(gamesPicked(picks), 1);
   assert.equal(tiebreakerOf(picks), 48);
   assert.equal(tiebreakerOf({}), null);
+});
+
+test("title odds: ESPN's futures, each team's moneyline as a chance, read by team id", () => {
+  const ref = (id: string) => ({ $ref: `http://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2026/teams/${id}?lang=en` });
+  const odds = parseTitleOdds({
+    items: [
+      { name: "Heisman Trophy", futures: [{ books: [{ athlete: { $ref: "x" }, value: "+200" }] }] },
+      { name: "NCAA(F) - Championship", futures: [{ provider: { name: "ESPN BET" }, books: [{ team: ref("194"), value: "+300" }, { team: ref("61"), value: "+1900" }, { team: ref("2"), value: "nope" }] }] },
+    ],
+  });
+  assert.equal(odds?.size, 2);
+  assert.equal(odds?.get("194"), 0.25);
+  assert.equal(odds?.get("61"), 0.05);
+  assert.equal(parseTitleOdds({ items: [] }), null);
+  assert.equal(parseTitleOdds(null), null);
+});
+
+test("two teams' rough chances against each other, from their title odds", () => {
+  const titles = new Map([
+    ["A", 0.25],
+    ["B", 0.0625],
+  ]);
+  // Four times the title chance: twice as strong, two in three to win.
+  assert.deepEqual(headToHead("A", "B", titles), { A: 0.667, B: 0.333 });
+  assert.equal(headToHead("A", "C", titles), null);
+  assert.equal(headToHead("A", "B", null), null);
+});
+
+test("worths are rough till a day before the round's first game; a game with no line goes by title odds", () => {
+  const games = parseCfpGames({ events: [...first, ...quarters] });
+  const titles = new Map([R(1), R(2), R(3), R(4), R(5), R(6), R(7), R(8), R(9), R(10), R(11), R(12)].map((id, i) => [id, 0.3 / (i + 1)]));
+  // The first round's first game kicks off 2026-12-19T01:00Z; the quarterfinals' 2026-12-31T23:00Z.
+  const before = bracketView(games, { FR1: R(9) }, Date.parse("2026-12-17T12:00Z"), titles).slots;
+  assert.equal(before.get("FR1")!.rough, true);
+  assert.equal(before.get("QF1")!.rough, true);
+  const day = bracketView(games, { FR1: R(9) }, Date.parse("2026-12-18T02:00Z"), titles).slots;
+  assert.equal(day.get("FR1")!.rough, false);
+  assert.equal(day.get("QF1")!.rough, true);
+  // No final scheduled at all: rough.
+  assert.equal(day.get("F")!.rough, true);
+  // The 1 seed against your pick of the 9 seed, by their title odds.
+  assert.deepEqual(day.get("QF1")!.estimate, headToHead(R(1), R(9), titles));
+  assert.equal(slotWorth(day.get("QF1")!, R(9)), Math.round(200 * (1 - headToHead(R(1), R(9), titles)![R(9)])));
+  // A game with its teams known and no line is given the title odds' — held at kickoff as a line would be.
+  const given = withTitleOdds(games, titles);
+  assert.deepEqual(given.find((g) => g.id === "1")!.odds, headToHead(R(9), R(8), titles));
+  assert.equal(given.find((g) => g.id === "5")!.odds, games.find((g) => g.id === "5")!.odds);
 });

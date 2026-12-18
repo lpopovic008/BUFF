@@ -16,7 +16,7 @@ export const ROUND_LABEL: Record<CfpRound, string> = { first: "First round", qua
 export const ROUND_POINTS: Record<CfpRound, number> = { first: 100, quarter: 200, semi: 400, final: 800 };
 
 /** How a right pick's scored, in a line. */
-export const SCORING_RULE = `A right pick scores its round's ${Object.values(ROUND_POINTS).join(" · ")} points times the team's chance of losing, by the sportsbooks' odds at kickoff: a 90% favorite that wins pays a tenth of them, a 30% underdog seven tenths. No odds yet: half. Tied on points, the most points still possible ranks higher; then the tiebreaker closest to the championship's total points.`;
+export const SCORING_RULE = `A right pick scores its round's ${Object.values(ROUND_POINTS).join(" · ")} points times the team's chance of losing, by the sportsbooks' odds at kickoff: a 90% favorite that wins pays a tenth of them, a 30% underdog seven tenths. No line by kickoff: a rough chance from the two teams' odds to win the national title (half, without those). Tied on points, the most points still possible ranks higher; then the tiebreaker closest to the championship's total points.`;
 
 /** A team's chance to win, when there are no odds to go by: a coin flip. */
 const EVEN = 0.5;
@@ -192,6 +192,84 @@ function normalCdf(z: number): number {
   return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
 
+/** Each team's chance to win the national title (by team id), by the sportsbooks' futures — the book's cut still in. */
+export type TitleOdds = Map<string, number>;
+
+/** How long before a round's first game its worths settle: no longer rough, unstarred (ms). */
+export const SETTLES_BEFORE_MS = 24 * 60 * 60_000;
+
+/**
+ * How much a gap in title odds says about one game: a team's taken to be as strong as its title chance to this power
+ * (a square root — a champion has three or four games to win, so a title chance overstates how much likelier it is to
+ * win any one of them).
+ */
+const TITLE_POWER = 0.5;
+
+/** Two teams' rough chances against each other, from their title odds; null without both. */
+export function headToHead(a: string, b: string, titles: TitleOdds | null): Record<string, number> | null {
+  const [pa, pb] = [titles?.get(a), titles?.get(b)];
+  if (!pa || !pb || a === b) return null;
+  const [sa, sb] = [pa ** TITLE_POWER, pb ** TITLE_POWER];
+  const p = Math.min(0.99, Math.max(0.01, sa / (sa + sb)));
+  return { [a]: Math.round(p * 1000) / 1000, [b]: Math.round((1 - p) * 1000) / 1000 };
+}
+
+/**
+ * The games with no line yet whose two teams are known, given rough odds from those teams' title odds — so they're held
+ * at kickoff (see holdOdds) as a line would be, should none come.
+ */
+export function withTitleOdds(games: CfpGame[], titles: TitleOdds | null): CfpGame[] {
+  if (!titles) return games;
+  return games.map((g) => {
+    const [a, b] = g.sides.map((s) => s.team?.id);
+    if (g.odds || g.state !== "pre" || !a || !b) return g;
+    const odds = headToHead(a, b, titles);
+    return odds ? { ...g, odds } : g;
+  });
+}
+
+/**
+ * The national title's futures from ESPN's (its core API's): the market for the championship — the first provider's
+ * book with odds in it — each team's moneyline as a chance, by team id. Null with none to be found.
+ */
+export function parseTitleOdds(data: unknown): TitleOdds | null {
+  const items = isRecord(data) && Array.isArray(data.items) ? data.items.filter(isRecord) : [];
+  const named = (it: Record<string, unknown>) => `${str(it.name)} ${str(it.displayName)} ${str(it.type)}`;
+  const markets = [...items.filter((it) => /champion|title|winleague/i.test(named(it))), ...items];
+  for (const market of markets) {
+    const providers = Array.isArray(market.futures) ? market.futures.filter(isRecord) : [];
+    for (const provider of providers) {
+      const books = Array.isArray(provider.books) ? provider.books.filter(isRecord) : [];
+      const odds: TitleOdds = new Map();
+      for (const book of books) {
+        const team = isRecord(book.team) ? book.team : null;
+        const id = team ? str(team.id) || (/\/teams\/(\d+)/.exec(str(team.$ref))?.[1] ?? "") : "";
+        const ml = moneyline(book.value);
+        if (id && ml !== null) odds.set(id, fromMoneyline(ml));
+      }
+      if (odds.size >= 2) return odds;
+    }
+  }
+  return null;
+}
+
+const FUTURES_URL = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons";
+
+/** Each team's chance to win `season`'s national title, by ESPN's futures; null when it couldn't be had. */
+export async function getTitleOdds(season: number): Promise<TitleOdds | null> {
+  for (const year of [season, season + 1]) {
+    try {
+      const res = await fetch(`${FUTURES_URL}/${year}/futures?lang=en&region=us&limit=100`);
+      if (!res.ok) continue;
+      const odds = parseTitleOdds(await res.json());
+      if (odds) return odds;
+    } catch {
+      // (The next year's, then.)
+    }
+  }
+  return null;
+}
+
 /** How far a college game's result strays from its point spread, typically (points): its chance to win from it. */
 const SPREAD_SPREAD = 14;
 
@@ -332,13 +410,18 @@ export interface SlotView {
   right: boolean | null;
   /** Picking's open: it hasn't kicked off, and there's a team on each side (in it, or by your picks). */
   open: boolean;
+  /** Each of its two teams' (in it, or by your picks) rough chance, from their odds to win the title — for a game with
+   * no line. */
+  estimate: Record<string, number> | null;
+  /** Its worths are still rough (starred): till a day before its round's first game. */
+  rough: boolean;
 }
 
 /**
  * The whole bracket as it stands, slot by slot: who's in each game (and who your picks put there), who won, and how
  * each of your picks did.
  */
-export function bracketView(games: CfpGame[], picks: BracketPicks, now = Date.now()): { slots: Map<string, SlotView>; teams: Map<string, CfpTeam> } {
+export function bracketView(games: CfpGame[], picks: BracketPicks, now = Date.now(), titles: TitleOdds | null = null): { slots: Map<string, SlotView>; teams: Map<string, CfpTeam> } {
   const seeds = seedsOf(games);
   const teams = new Map<string, CfpTeam>();
   for (const g of games) for (const s of g.sides) if (s.team) teams.set(s.team.id, { ...s.team, seed: seeds.get(s.team.id) ?? s.team.seed });
@@ -370,7 +453,15 @@ export function bracketView(games: CfpGame[], picks: BracketPicks, now = Date.no
     const pick = pickId ? (teams.get(pickId) ?? null) : null;
     const started = game ? game.state !== "pre" || (game.at !== null && game.at <= now) : false;
     const pickable = sides.every((s) => s.actual || s.picked);
-    slots.set(slot.id, { slot, game, sides, winner, pick, right: pick && winner ? pick.id === winner.id : null, open: !started && pickable });
+    const shown = sides.map((s) => s.actual ?? s.picked);
+    const estimate = game?.odds || !shown[0] || !shown[1] ? null : headToHead(shown[0].id, shown[1].id, titles);
+    slots.set(slot.id, { slot, game, sides, winner, pick, right: pick && winner ? pick.id === winner.id : null, open: !started && pickable, estimate, rough: true });
+  }
+  // A round's worths settle a day before its first game.
+  for (const round of Object.keys(ROUND_POINTS) as CfpRound[]) {
+    const ats = [...slots.values()].filter((v) => v.slot.round === round && v.game?.at != null).map((v) => v.game!.at!);
+    const rough = ats.length === 0 || now < Math.min(...ats) - SETTLES_BEFORE_MS;
+    for (const v of slots.values()) if (v.slot.round === round) v.rough = rough;
   }
   // A pick whose team's already out — beaten in an earlier round — can't come right.
   for (const view of slots.values()) {
@@ -473,9 +564,10 @@ export function bracketScore(slots: Map<string, SlotView>): { points: number; po
   return { points, possible: points + still, picked };
 }
 
-/** A team's chance to win a slot's game, by the odds held for it; null with none (or with the team not in it). */
+/** A team's chance to win a slot's game, by the odds held for it — or, with none, roughly, by the two teams' odds to win
+ * the title; null with neither (or with the team not in it). */
 export function slotChance(view: SlotView, teamId: string): number | null {
-  return view.game?.odds?.[teamId] ?? null;
+  return view.game?.odds?.[teamId] ?? view.estimate?.[teamId] ?? null;
 }
 
 /** What a right pick of `teamId` in a slot's worth (see pickWorth). */
@@ -625,9 +717,9 @@ function championshipTotal(slots: Map<string, SlotView>): number | null {
  * then, once the championship's played, the tiebreaker closest to its total points; then, still tied, you first of them;
  * then the rest alphabetically by name.
  */
-export function standings(members: LeagueMember[], games: CfpGame[], now = Date.now()): Standing[] {
+export function standings(members: LeagueMember[], games: CfpGame[], now = Date.now(), titles: TitleOdds | null = null): Standing[] {
   const rows = members.map((member) => {
-    const { slots } = bracketView(games, member.picks, now);
+    const { slots } = bracketView(games, member.picks, now, titles);
     const score = bracketScore(slots);
     const total = championshipTotal(slots);
     const guess = tiebreakerOf(member.picks);

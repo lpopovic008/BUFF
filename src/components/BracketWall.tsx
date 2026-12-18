@@ -76,7 +76,7 @@ export function bracketLayout(widths: number[] = [BOX_W * FR_ZOOM, BOX_W, BOX_W,
 export const DEFAULT_LAYOUT = bracketLayout();
 
 /** What a starred number's worth (see TeamRow): said under the bracket, after its star. */
-export const BEFORE_ODDS = `Even odds till there's a line. A right pick pays its round's ${Object.values(ROUND_POINTS).join(" · ")} points × its team's chance of losing, at kickoff.`;
+export const BEFORE_ODDS = `Rough till a day before the round's first game: by the two teams' odds to win the national title (even odds without them). A right pick pays its round's ${Object.values(ROUND_POINTS).join(" · ")} points × its team's chance of losing, by the line at kickoff.`;
 
 /** The star by a number, up at its top right. */
 export function Star() {
@@ -358,9 +358,9 @@ function GameBox({ view, box, canPick, onPick }: { view: SlotView; box: SlotBox;
 
 /**
  * One of a game's teams: the one in it — or, till that's known, the one your picks put there, faint — its seed, logo
- * and name, and its score once it's on. Till then, with odds to go by, what picking it is worth (+7: the bigger the
- * underdog, the more), at its right edge — or, with no odds yet, what it's worth at even odds, starred (see
- * BEFORE_ODDS); your pick, once it's won, what it scored. Your pick to win the game is marked by a light fading out
+ * and name, and its score once it's on. Till then, what picking it is worth (+7: the bigger the underdog, the more), at
+ * its right edge — by the line, or roughly by the two teams' title odds, or even odds — starred while it's still rough
+ * (see BEFORE_ODDS); your pick, once it's won, what it scored. Your pick to win the game is marked by a light fading out
  * from its left: in the good color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your
  * pick — or, your pick already, it's taken off.
  */
@@ -376,12 +376,14 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
   const tappable = canPick && view.open && !!team;
   const seed = team?.seed ?? (typeof side.from === "number" ? side.from : null);
   // What picking it's worth (with odds to go by, the game still to be played), or what your pick scored.
-  const chance = side.actual ? slotChance(view, side.actual.id) : null;
-  const worth = side.actual && (chance !== null || (picked && view.right === true)) ? slotWorth(view, side.actual.id) : null;
+  const chance = team ? slotChance(view, team.id) : null;
+  const worth = team && (chance !== null || (picked && view.right === true)) ? slotWorth(view, team.id) : null;
   const scored = picked && view.right === true;
   const shownWorth = worth !== null && (scored || (!view.winner && game?.state !== "post")) ? worth : null;
   // No odds yet (and nothing scored): what it's worth at even odds — half its round's points, the two sides adding up
   // to them, as a first-round game's do.
+  // Still rough — by title odds, or even odds — till a day before its round's first game: starred.
+  const rough = view.rough && !scored;
   const roundWorth = shownWorth === null && team && chance === null && !view.winner && game?.state !== "post" ? pickWorth(view.slot.round, null) : null;
   return (
     <button
@@ -409,12 +411,10 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
         {team ? teamName(team) : "TBD"}
       </span>
       {score !== null ? <span className={`shrink-0 tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score}</span> : null}
-      {shownWorth !== null ? (
-        <span className={`shrink-0 text-[0.6875rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}>+{formatBracketPoints(shownWorth)}</span>
-      ) : roundWorth !== null ? (
-        <span className="shrink-0 text-[0.6875rem] tabular-nums text-ink-muted" title={BEFORE_ODDS}>
-          +{roundWorth}
-          <Star />
+      {shownWorth !== null || roundWorth !== null ? (
+        <span className={`shrink-0 text-[0.6875rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`} title={rough ? BEFORE_ODDS : undefined}>
+          +{formatBracketPoints(shownWorth ?? roundWorth ?? 0)}
+          {rough ? <Star /> : null}
         </span>
       ) : null}
     </button>
