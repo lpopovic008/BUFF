@@ -317,7 +317,7 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
       }`}
       style={{
         height: ROW_H,
-        ...(color ? { background: `radial-gradient(ellipse 85% 50% at 0% 50%, color-mix(in srgb, ${color} 24%, transparent), transparent)` } : {}),
+        ...(color ? { background: `linear-gradient(90deg, color-mix(in srgb, ${color} 18%, transparent), transparent 75%)` } : {}),
       }}
     >
       <span className="w-3.5 shrink-0 text-right text-[0.5625rem] tabular-nums text-ink-muted">{seed ?? ""}</span>
