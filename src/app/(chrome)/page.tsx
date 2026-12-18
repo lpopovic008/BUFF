@@ -1,6 +1,5 @@
 "use client";
 
-import { Welcome } from "@/components/Welcome";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Card } from "@/components/ui/Card";
 import type { MappedGame } from "@/components/GameMap";
@@ -83,7 +82,7 @@ const onDesktopChange = (listener: () => void) => {
 };
 
 export default function DashboardPage() {
-  const { config, loaded, refresh } = useConfig();
+  const { config, loaded } = useConfig();
   const desktop = useSyncExternalStore(onDesktopChange, () => window.matchMedia(DESKTOP).matches, () => false);
   // The room fits the screen: the page itself never scrolls (nothing but the starters list and the Red Zone's plays do).
   useEffect(() => {
@@ -116,7 +115,14 @@ export default function DashboardPage() {
     let cancelled = false;
     (async () => {
       if (config.leagues.length === 0) {
+        // No league yet: still this week's games — the schedule, the map and every play in the Red Zone.
         setLeagues([]);
+        try {
+          const currentWeek = await getCurrentWeek();
+          if (!cancelled) setWeek(currentWeek);
+        } catch {
+          // (The week stays unknown: the page shows without its games.)
+        }
         return;
       }
       setLeagues(null);
@@ -768,8 +774,6 @@ export default function DashboardPage() {
     );
   }
 
-  // Before any league's been added: what the site is, and where to start.
-  if (config.leagues.length === 0) return <Welcome onReady={refresh} />;
 
   // Each league's matchup and standings, shared by the league boxes and the phone ticker.
   const leagueCards: TickerLeague[] = leagues.map(({ tracked }, i) => {
