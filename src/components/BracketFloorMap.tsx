@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { BRACKET, SlotView } from "@/lib/cfp-bracket";
 import { floorAt, floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
-import { BOX_H, BOX_W, BRACKET_H, BRACKET_W, bracketLines, BracketViewport, SLOT_BOX } from "./BracketWall";
+import { BRACKET_H, BRACKET_W, bracketLines, BracketViewport, SLOT_BOX } from "./BracketWall";
 
 /** How far in from the floor's top and bottom, and the screen's sides, the map lies (px). */
 const MARGIN_Y = 14;
@@ -78,7 +78,7 @@ export function BracketFloorMap({
         return (
           <polygon
             key={slot.id}
-            points={quad(box.x, box.cy - BOX_H / 2, BOX_W, BOX_H)}
+            points={quad(box.x, box.cy - box.row, box.w, 2 * box.row)}
             fill={picked || live ? `color-mix(in srgb, ${color} ${live ? 35 : 18}%, transparent)` : "color-mix(in srgb, var(--page) 70%, transparent)"}
             stroke={live ? "var(--ink-primary)" : "var(--ink-muted)"}
             strokeWidth={live ? 1.5 : 1}
