@@ -24,7 +24,8 @@ const FLOOR_SHARE = 0.64;
  * your pick to win each, each pick open to change till its game kicks off — and on the floor a map of the whole
  * bracket, the part the wall's showing marked out on it. Or, in its place on the wall, the leagues: yours, made or
  * joined by a code, and the global one, every bracket with every game picked. Picks go with your account, so signing
- * in's asked for first. Brought here by a league's invite link (?join=CODE), it's the leagues that are up, to join it.
+ * in's asked for first. Brought here by a league's invite link (?join=CODE), it's the leagues that are up, to join it — as they are from
+ * the home page's call to them (?view=leagues).
  */
 export default function BracketPage() {
   const season = useMemo(() => cfpSeason(), []);
@@ -37,10 +38,11 @@ export default function BracketPage() {
   const [view, setView] = useState<"bracket" | "leagues">("bracket");
   const [joinCode, setJoinCode] = useState<string | null>(null);
   useEffect(() => {
-    const code = cleanCode(new URLSearchParams(window.location.search).get("join") ?? "");
-    if (!code) return;
+    const query = new URLSearchParams(window.location.search);
+    const code = cleanCode(query.get("join") ?? "");
+    if (!code && query.get("view") !== "leagues") return;
     queueMicrotask(() => {
-      setJoinCode(code);
+      if (code) setJoinCode(code);
       setView("leagues");
     });
   }, []);

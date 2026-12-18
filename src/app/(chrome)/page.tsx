@@ -16,6 +16,7 @@ import { useListScroll } from "@/hooks/useListScroll";
 import { createFloorCameraStore } from "@/lib/floor-camera";
 import { createFloorTiltStore } from "@/lib/floor-tilt";
 import { LeagueTicker, TickerLeague } from "@/components/LeagueTicker";
+import { BracketBanner } from "@/components/BracketBanner";
 import { ByeTeam, LeagueLegendEntry, StartersByGame, viewPlayers } from "@/components/StartersByGame";
 import { NFL_TEAMS } from "@/lib/nfl-logos";
 import { PointsGraphGrid } from "@/components/PointsGraph";
@@ -1002,10 +1003,14 @@ export default function DashboardPage() {
               <div>
                 {(graphsUp || wallMap) && stand ? (
                   <div className="flex flex-col pt-1" style={{ height: `calc(${stand.horizon}px - (${underTicker}))` }}>
-                    {/* The week's map on the wall, till a player graph goes up in its place. */}
+                    {/* The Bracket Challenge, under the ticker; then the week's map on the wall, till a player graph
+                        goes up in its place. */}
+                    <BracketBanner className="mb-2 shrink-0" />
                     {graphsUp ? graphsView : <WallMap games={projectedGames} countdown={kickoffs} />}
                   </div>
-                ) : null}
+                ) : (
+                  <BracketBanner className="mt-1" />
+                )}
                 <div className="pt-2">{startersView}</div>
               </div>
             </div>
@@ -1073,8 +1078,10 @@ export default function DashboardPage() {
         <div
           data-floor
           className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] flex min-w-0 flex-1 origin-left flex-col [rotate:y_4deg]"
-          style={{ height: graphsBack || mapBack ? `calc(${COLUMN_TO_HORIZON})` : 0 }}
+          style={{ height: graphsBack || mapBack ? `calc(${COLUMN_TO_HORIZON})` : undefined }}
         >
+          {/* The Bracket Challenge, under the ticker, over the middle of the map (or the graphs). */}
+          <BracketBanner className="mb-2 shrink-0 self-center" />
           {/* Faintly reflected in the floor (past the column's foot, so it isn't clipped to it). */}
           {graphsBack ? <div className="floor-reflect flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">{graphsView}</div> : null}
           {mapBack ? (

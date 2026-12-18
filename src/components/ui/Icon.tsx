@@ -386,15 +386,15 @@ export function SignOutIcon(props: IconProps) {
 }
 
 /** A playoff bracket: two pairs of lines meeting, from either side, at a pedestal in the middle — the Bracket Challenge. */
+/** The bracket icon's lines (in its 20 by 20 box): two sides meeting in the middle, a trophy's stem and foot under it. */
+export const BRACKET_ICON_PATHS = ["M2.5 4h4v5.5h2", "M2.5 15h4V9.5", "M17.5 4h-4v5.5h-2", "M17.5 15h-4V9.5", "M10 9.5v4.5", "M8 16.5h4"];
+
 export function BracketIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
-      <path d="M2.5 4h4v5.5h2" />
-      <path d="M2.5 15h4V9.5" />
-      <path d="M17.5 4h-4v5.5h-2" />
-      <path d="M17.5 15h-4V9.5" />
-      <path d="M10 9.5v4.5" />
-      <path d="M8 16.5h4" />
+      {BRACKET_ICON_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }
