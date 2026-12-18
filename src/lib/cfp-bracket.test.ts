@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bracketScore, bracketView, CfpGame, gameName, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withPick } from "./cfp-bracket";
+import { bracketScore, bracketView, CfpGame, entryToSubmit, samePicks, gameName, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withPick } from "./cfp-bracket";
 
 /** A team as ESPN's scoreboard lists it in a game. */
 const side = (id: string, rank: number, extra: Record<string, unknown> = {}) => ({
@@ -84,7 +84,7 @@ test("changing a pick takes off the later picks that counted on the team it repl
   assert.deepEqual(withPick(picks, "FR2", R(12)), { ...picks, FR2: R(12) });
 });
 
-test("a league's standings: most points first, then by name, ties sharing a place", () => {
+test("a league's standings: most points first, then you, then by name, ties sharing a place", () => {
   const done = [
     event("1", "College Football Playoff First Round", "2026-12-19T01:00Z", [side(R(9), 9, { winner: true, score: "30" }), side(R(8), 8, { score: "20" })], "post"),
     event("2", "College Football Playoff First Round", "2026-12-19T20:00Z", [side(R(12), 12, { score: "3" }), side(R(5), 5, { winner: true, score: "40" })], "post"),
@@ -96,6 +96,9 @@ test("a league's standings: most points first, then by name, ties sharing a plac
   const rows = standings([member("Ann", { FR1: R(8), FR2: R(5) }), member("Bo", { FR1: R(9), FR2: R(5), F: R(1) }), member("Cy", { FR1: R(9), FR2: R(5) })], games, Date.parse("2026-12-20T00:00Z"));
   assert.deepEqual(rows.map((r) => [r.member.name, r.rank, r.points]), [["Bo", 1, 10], ["Cy", 1, 10], ["Ann", 3, 5]]);
   assert.equal(rows[0].champion?.id, R(1));
+  // Tied, you're first of those you're tied with, whatever your name.
+  const mine = standings([member("Bo", { FR1: R(9), FR2: R(5) }), { ...member("Zed", { FR1: R(9), FR2: R(5) }), me: true }, member("Ann", { FR1: R(8) })], games, Date.parse("2026-12-20T00:00Z"));
+  assert.deepEqual(mine.map((r) => [r.member.name, r.rank]), [["Zed", 1], ["Bo", 1], ["Ann", 3]]);
 });
 
 test("a playoff game's name is its bowl's, sponsors left off", () => {
@@ -155,4 +158,23 @@ test("each game's odds are held as they were at kickoff", () => {
   assert.equal(slots.get("FR1")!.right, true);
   assert.equal(slotWorth(slots.get("FR1")!, R(9)), 8.6);
   assert.equal(bracketScore(slots).points, 8.6);
+});
+
+test("submitting takes your picks, but keeps what you'd submitted for a game that's kicked off", () => {
+  const done = [
+    event("1", "College Football Playoff First Round", "2026-12-19T01:00Z", [side(R(9), 9, { winner: true, score: "30" }), side(R(8), 8, { score: "20" })], "post"),
+    ...first.slice(1),
+    ...quarters,
+  ];
+  const games = parseCfpGames({ events: done });
+  const now = Date.parse("2026-12-19T10:00Z");
+  // FR1's pick changed to the winner after it was submitted, but not submitted till after it was played.
+  const picks = { FR1: R(9), QF1: R(9), FR2: R(5) };
+  const { slots } = bracketView(games, picks, now);
+  assert.deepEqual(entryToSubmit(slots, picks, { FR1: R(8), QF1: R(1) }, now), { FR1: R(8), QF1: R(9), FR2: R(5) });
+  // Never submitted: nothing for it.
+  assert.deepEqual(entryToSubmit(slots, picks, null, now), { QF1: R(9), FR2: R(5) });
+  assert.equal(samePicks({ FR1: R(8) }, { FR1: R(8) }), true);
+  assert.equal(samePicks({ FR1: R(8) }, { FR1: R(9) }), false);
+  assert.equal(samePicks({ FR1: R(8) }, {}), false);
 });

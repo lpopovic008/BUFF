@@ -385,6 +385,29 @@ function eliminatedBefore(teamId: string, slotId: string, slots: Map<string, Slo
   });
 }
 
+/** Whether a slot's game has kicked off (by `now`): its pick's closed. */
+const kickedOff = (view: SlotView, now: number) => !!view.game && (view.game.state !== "pre" || (view.game.at !== null && view.game.at <= now));
+
+/**
+ * Your bracket as submitting `picks` makes it — what the leagues score — given what you'd submitted before (`entry`):
+ * your picks, but for a game that's kicked off, what you'd submitted for it (or nothing), as a pick changed and not
+ * submitted before kickoff can't be submitted after.
+ */
+export function entryToSubmit(slots: Map<string, SlotView>, picks: BracketPicks, entry: BracketPicks | null, now = Date.now()): BracketPicks {
+  const next: BracketPicks = {};
+  for (const [id, view] of slots) {
+    const team = kickedOff(view, now) ? entry?.[id] : picks[id];
+    if (team) next[id] = team;
+  }
+  return next;
+}
+
+/** Whether two brackets have the same picks. */
+export const samePicks = (a: BracketPicks, b: BracketPicks) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
 /** Your picks with `slotId`'s set to `teamId` — and any later pick that counted on the team it replaces taken off. */
 export function withPick(picks: BracketPicks, slotId: string, teamId: string): BracketPicks {
   const was = picks[slotId];
@@ -559,14 +582,15 @@ export interface Standing {
   champion: CfpTeam | null;
 }
 
-/** A league's standings: most points first, then alphabetically by name. */
+/** A league's standings: most points first; tied, you first of them, then the rest alphabetically by name. */
 export function standings(members: LeagueMember[], games: CfpGame[], now = Date.now()): Standing[] {
   const rows = members.map((member) => {
     const { slots } = bracketView(games, member.picks, now);
     const score = bracketScore(slots);
     return { member, rank: 0, ...score, champion: slots.get("F")?.pick ?? null };
   });
-  rows.sort((a, b) => b.points - a.points || a.member.name.localeCompare(b.member.name, undefined, { sensitivity: "base" }));
+  // Tied, you're first of those you're tied with.
+  rows.sort((a, b) => b.points - a.points || Number(b.member.me) - Number(a.member.me) || a.member.name.localeCompare(b.member.name, undefined, { sensitivity: "base" }));
   rows.forEach((row, i) => (row.rank = i > 0 && rows[i - 1].points === row.points ? rows[i - 1].rank : i + 1));
   return rows;
 }

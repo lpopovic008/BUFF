@@ -88,6 +88,7 @@ export function mergeFirstSync(remote: AccountData, local: AccountData): Account
     recapLayouts: both("recapLayouts"),
     playerMarks: both("playerMarks"),
     bracketPicks: both("bracketPicks"),
+    bracketEntries: both("bracketEntries"),
     bracketLeagues,
     // (The account's: one this device set while signed out wasn't checked as no one else's.)
     username: (remote.username as string) || "",

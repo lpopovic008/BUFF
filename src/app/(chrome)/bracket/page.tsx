@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { WallRoom } from "@/components/WallRoom";
+import { BracketSubmit } from "@/components/BracketSubmit";
 import { BracketWall, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
 import { BracketFloorMap } from "@/components/BracketFloorMap";
 import { BracketLeaguePicker, BracketLeagues, BracketLeagueStandings, useBracketLeagues } from "@/components/BracketLeagues";
@@ -9,8 +10,8 @@ import { Popup } from "@/components/ui/Popup";
 import { SignInChoices } from "@/components/AuthChoices";
 import { useSession } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
-import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, formatBracketPoints, getCfpGames, holdOdds, SCORING_RULE, withPick } from "@/lib/cfp-bracket";
-import { getBracketPicks, onLocalWrite, saveBracketPicks } from "@/lib/localStore";
+import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, entryToSubmit, formatBracketPoints, getCfpGames, holdOdds, samePicks, SCORING_RULE, withPick } from "@/lib/cfp-bracket";
+import { getBracketEntry, getBracketPicks, onLocalWrite, saveBracketEntry, saveBracketPicks } from "@/lib/localStore";
 import { cleanCode } from "@/lib/bracket-leagues";
 import { TABLET_UP } from "@/lib/layout";
 
@@ -112,8 +113,13 @@ export default function BracketPage() {
   }, [season]);
 
   const [picks, setPicks] = useState<BracketPicks>({});
+  // Your bracket as you last submitted it: what the leagues score.
+  const [entry, setEntry] = useState<BracketPicks | null>(null);
   useEffect(() => {
-    const read = () => setPicks(getBracketPicks(String(season)));
+    const read = () => {
+      setPicks(getBracketPicks(String(season)));
+      setEntry(getBracketEntry(String(season)));
+    };
     read();
     // (A sync from another device brings its picks in.)
     return onLocalWrite(read);
@@ -135,6 +141,15 @@ export default function BracketPage() {
   }, []);
   const { slots } = useMemo(() => bracketView(games ?? [], picks, now), [games, picks, now]);
   const score = bracketScore(slots);
+  // What submitting would make your bracket, and whether that's other than what you have.
+  const toSubmit = useMemo(() => entryToSubmit(slots, picks, entry, now), [slots, picks, entry, now]);
+  const unsubmitted = entry ? !samePicks(toSubmit, entry) : Object.keys(toSubmit).length > 0;
+  const left = [...slots.values()].filter((v) => v.open && !v.pick).length;
+  const submit = () => {
+    saveBracketEntry(String(season), toSubmit);
+    setEntry(toSubmit);
+  };
+  const submittedGames = entry ? Object.keys(entry).length : 0;
 
   const wall = useRef<BracketWallHandle>(null);
   const [viewport, setViewport] = useState<BracketViewport | null>(null);
@@ -206,7 +221,7 @@ export default function BracketPage() {
             {wide ? (
               <div className="grid min-h-0 flex-1 grid-cols-[14rem_minmax(0,1fr)_14rem] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)_17rem] lg:gap-6">
                 <div className="relative min-h-0">
-                  <BracketLeagueStandings state={leagues} code={shownCode} games={games ?? []} picked={score.picked} signedIn={signedIn} onSignIn={() => setAsked(false)} />
+                  <BracketLeagueStandings state={leagues} code={shownCode} games={games ?? []} picked={submittedGames} signedIn={signedIn} onSignIn={() => setAsked(false)} />
                 </div>
                 <div className="relative min-h-0">{bracket}</div>
                 <div className="relative min-h-0">
@@ -216,7 +231,7 @@ export default function BracketPage() {
             ) : (
               <div className="relative min-h-0 flex-1">
                 {view === "leagues" ? (
-                  <BracketLeagues state={leagues} games={games ?? []} picked={score.picked} signedIn={signedIn} onSignIn={() => setAsked(false)} />
+                  <BracketLeagues state={leagues} games={games ?? []} picked={submittedGames} signedIn={signedIn} onSignIn={() => setAsked(false)} />
                 ) : (
                   bracket
                 )}
@@ -225,6 +240,8 @@ export default function BracketPage() {
           </div>
         </section>
       </WallRoom>
+      {/* Submitting your bracket, for the leagues to score: fixed in the screen's bottom-right corner. */}
+      {signedIn && games && games.length > 0 ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : null}
       <Popup title="Bracket Challenge" open={askOpen} onClose={() => setAsked(true)}>
         <p className="text-sm text-ink-secondary">
           Sign in to pick the College Football Playoff, every game to the championship, and play your friends in a league of your own. Your picks are saved to your account.

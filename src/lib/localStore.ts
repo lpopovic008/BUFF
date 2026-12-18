@@ -19,6 +19,7 @@ const RECAP_LAYOUTS_KEY = "commish:recap-layouts";
 const PLAYER_MARKS_KEY = "commish:player-marks";
 const VALUES_VIEW_KEY = "commish:values-view";
 const BRACKET_PICKS_KEY = "commish:bracket-picks";
+const BRACKET_ENTRIES_KEY = "commish:bracket-entries";
 const BRACKET_LEAGUES_KEY = "commish:bracket-leagues";
 const USERNAME_KEY = "commish:username";
 
@@ -395,6 +396,33 @@ export function saveBracketPicks(season: string, picks: Record<string, string>):
   writeBracketPicks({ ...readBracketPicks(), [season]: picks });
 }
 
+/** Your Bracket Challenge brackets as you last submitted them, by season — what the leagues score (your picks above
+ * are only what you've picked since, till you submit them). */
+function readBracketEntries(): Record<string, Record<string, string>> {
+  if (!isBrowser()) return {};
+  try {
+    const raw = window.localStorage.getItem(BRACKET_ENTRIES_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeBracketEntries(entries: Record<string, Record<string, string>>): void {
+  if (!isBrowser()) return;
+  window.localStorage.setItem(BRACKET_ENTRIES_KEY, JSON.stringify(entries));
+  notifyLocalWrite();
+}
+
+/** Your bracket for `season` as you submitted it — or null, if you haven't. */
+export function getBracketEntry(season: string): Record<string, string> | null {
+  return readBracketEntries()[season] ?? null;
+}
+
+export function saveBracketEntry(season: string, picks: Record<string, string>): void {
+  writeBracketEntries({ ...readBracketEntries(), [season]: picks });
+}
+
 /** A Bracket Challenge league you're in: its code (all a league is — see supabase/functions/bracket), and its name. */
 export interface BracketLeague {
   code: string;
@@ -753,6 +781,7 @@ export function exportAllData(): string {
       playerMarks: getPlayerMarks(),
       valuesView: getValuesView(),
       bracketPicks: readBracketPicks(),
+      bracketEntries: readBracketEntries(),
       bracketLeagues: getBracketLeagues(),
       username: getUsername(),
     },
@@ -772,6 +801,7 @@ export function importAllData(json: string): void {
     playerMarks?: Record<string, PlayerMark>;
     valuesView?: ValuesView;
     bracketPicks?: Record<string, Record<string, string>>;
+    bracketEntries?: Record<string, Record<string, string>>;
     bracketLeagues?: BracketLeague[];
     username?: string;
   };
@@ -784,6 +814,7 @@ export function importAllData(json: string): void {
   if (parsed.playerMarks) savePlayerMarks(parsed.playerMarks);
   if (parsed.valuesView) saveValuesView({ ...DEFAULT_VALUES_VIEW, ...parsed.valuesView });
   if (parsed.bracketPicks) writeBracketPicks(parsed.bracketPicks);
+  if (parsed.bracketEntries) writeBracketEntries(parsed.bracketEntries);
   if (parsed.bracketLeagues) saveBracketLeagues(parsed.bracketLeagues);
   if (typeof parsed.username === "string") saveUsername(parsed.username);
 }

@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CfpGame, formatBracketPoints, LeagueMember, SCORING_RULE, Standing, standings } from "@/lib/cfp-bracket";
+import { BracketPicks, CfpGame, formatBracketPoints, LeagueMember, SCORING_RULE, Standing, standings } from "@/lib/cfp-bracket";
 import { cleanCode, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
-import Link from "next/link";
-import { BracketLeague, getBracketLeagues, getUsername, onLocalWrite, saveBracketLeagues } from "@/lib/localStore";
+import { BracketLeague, getBracketEntry, getBracketLeagues, getUsername, onLocalWrite, saveBracketLeagues } from "@/lib/localStore";
 
 /** How often the standings are read again (ms). */
 const REFRESH_MS = 2 * 60_000;
@@ -40,14 +39,17 @@ export function useBracketLeagues({
 }) {
   const [leagues, setLeagues] = useState<BracketLeague[]>([]);
   const [username, setUsername] = useState("");
+  // Your bracket as you last submitted it: you, in the standings, as soon as you have.
+  const [entry, setEntry] = useState<BracketPicks | null>(null);
   useEffect(() => {
     const read = () => {
       setLeagues(getBracketLeagues());
       setUsername(getUsername());
+      setEntry(getBracketEntry(String(season)));
     };
     read();
     return onLocalWrite(read);
-  }, []);
+  }, [season]);
 
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
   const codes = leagues.map((l) => l.code).join(",");
@@ -126,7 +128,7 @@ export function useBracketLeagues({
   };
   const leave = (code: string) => saveBracketLeagues(getBracketLeagues().filter((l) => l.code !== code));
 
-  return { leagues, loaded, username, joining, setJoining, creating, setCreating, busy, problem, join, create, leave };
+  return { leagues, loaded, username, entry, joining, setJoining, creating, setCreating, busy, problem, join, create, leave };
 }
 
 /** The global league's name, as the leagues list it. */
@@ -141,33 +143,6 @@ function SignInForLeagues({ onSignIn }: { onSignIn: () => void }) {
         Sign in
       </button>
     </div>
-  );
-}
-
-/** The name you go by in the standings: your username (set in Settings) — never your real name. */
-function NameField({ state }: { state: BracketLeaguesState }) {
-  return (
-    <section className="flex flex-col gap-1">
-      <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">You on the leaderboards</h3>
-      <p className="text-xs text-ink-secondary">
-        {state.username ? (
-          <>
-            <span className="font-extrabold text-ink-primary">{state.username}</span> ·{" "}
-            <Link href="/settings#username" className="font-bold uppercase tracking-wide text-ink-primary underline decoration-dotted">
-              Change
-            </Link>
-          </>
-        ) : (
-          <>
-            A player number, till you{" "}
-            <Link href="/settings#username" className="font-bold text-ink-primary underline decoration-dotted">
-              pick a username in Settings
-            </Link>
-            .
-          </>
-        )}
-      </p>
-    </section>
   );
 }
 
@@ -216,8 +191,10 @@ function ScoringNote() {
   );
 }
 
-/** What's said of the global league: who's in it, or how near you are to being. */
-const globalNote = (picked: number) => (picked >= GAMES ? "Every bracket with every game picked" : `Pick every game to join (${picked} of ${GAMES} picked)`);
+/** What's said of the global league: who's in it, or how near you are to being (`picked`: the games your submitted
+ * bracket picks). */
+const globalNote = (picked: number) =>
+  picked >= GAMES ? "Every submitted bracket with every game picked" : `Submit every game picked to join (${picked} of ${GAMES} submitted)`;
 
 /**
  * On a phone, the leagues on the wall in the bracket's place: your name, joining and making a league, and the standings
@@ -232,7 +209,7 @@ export function BracketLeagues({
 }: {
   state: BracketLeaguesState;
   games: CfpGame[];
-  /** How many games you've picked. */
+  /** How many games your submitted bracket picks. */
   picked: number;
   signedIn: boolean;
   onSignIn: () => void;
@@ -241,19 +218,17 @@ export function BracketLeagues({
   return (
     <div className="absolute inset-0 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="mx-auto flex max-w-xl flex-col gap-4">
-        <NameField state={state} />
         <JoinAndCreate state={state} row />
         <ScoringNote />
-        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} games={games} />
+        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} />
         {state.leagues.map((league) => (
           <LeagueCard
             key={league.code}
             title={league.name}
             code={league.code}
             loaded={state.loaded[league.code]}
+            me={meIn(state, false)}
             games={games}
-            // Made just now: in no one's synced data yet but yours, on its way.
-            justMade={!!league.owner}
             onLeave={() => state.leave(league.code)}
           />
         ))}
@@ -288,13 +263,13 @@ export function BracketLeagueStandings({
           title={league.name}
           code={league.code}
           loaded={state.loaded[league.code]}
+          me={meIn(state, false)}
           games={games}
-          justMade={!!league.owner}
           onLeave={() => state.leave(league.code)}
           all
         />
       ) : (
-        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} games={games} all />
+        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} all />
       )}
     </div>
   );
@@ -348,20 +323,37 @@ export function BracketLeaguePicker({
         <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Join or make a league</h3>
         <JoinAndCreate state={state} />
       </section>
-      <NameField state={state} />
       <ScoringNote />
     </div>
   );
 }
 
-/** A league: its name, its code to invite others by, and its standings. */
+/** You, as the standings have you: your submitted bracket under your username — in the global league, once it picks
+ * every game. None till you've submitted one. */
+const meIn = (state: BracketLeaguesState, global: boolean): Mine | null =>
+  state.entry && (!global || Object.keys(state.entry).length >= GAMES) ? { name: state.username, picks: state.entry } : null;
+
+interface Mine {
+  name: string;
+  picks: BracketPicks;
+}
+
+/** A league's members, with you as you are here (your bracket as you last submitted it — fresher than what's been
+ * synced), whether it had you yet or not. */
+function withMe(members: LeagueMember[], me: Mine | null): LeagueMember[] {
+  if (!me) return members;
+  const was = members.find((m) => m.me);
+  return [...members.filter((m) => !m.me), { id: was?.id ?? "me", name: me.name || was?.name || "You", picks: me.picks, me: true }];
+}
+
+/** A league: its name, its code to invite others by, and its standings — you in them as soon as you've submitted. */
 function LeagueCard({
   title,
   note,
   code,
   loaded,
+  me,
   games,
-  justMade = false,
   onLeave,
   all = false,
 }: {
@@ -369,13 +361,14 @@ function LeagueCard({
   note?: string;
   code?: string;
   loaded: Loaded | undefined;
+  me: Mine | null;
   games: CfpGame[];
-  justMade?: boolean;
   onLeave?: () => void;
   /** Every row, not just the top SHOWN. */
   all?: boolean;
 }) {
-  const rows = useMemo(() => (loaded && "members" in loaded ? standings(loaded.members, games) : null), [loaded, games]);
+  // (Not reached, or not had yet — a league made just now isn't in anyone's synced data but yours: just you.)
+  const rows = useMemo(() => (loaded ? standings(withMe("members" in loaded ? loaded.members : [], me), games) : null), [loaded, me, games]);
   const [copied, setCopied] = useState(false);
   const invite = async () => {
     if (!code) return;
@@ -393,7 +386,6 @@ function LeagueCard({
   };
   const mine = rows?.find((r) => r.member.me);
   const shown = rows ? (all ? rows : rows.slice(0, SHOWN)) : [];
-  const missing = loaded && "error" in loaded && !(justMade && /no league/i.test(loaded.error));
   return (
     <section className="flex flex-col gap-2 border border-ink-muted/50 bg-page/60 p-3">
       <div className="flex items-start justify-between gap-2">
@@ -422,8 +414,6 @@ function LeagueCard({
       </div>
       {!loaded ? (
         <p className="text-xs text-ink-muted">Loading…</p>
-      ) : missing ? (
-        <p className="text-xs text-ink-secondary">{"error" in loaded ? loaded.error : ""}</p>
       ) : rows && rows.length > 0 ? (
         <ol className="flex flex-col">
           {shown.map((row) => (

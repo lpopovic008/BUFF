@@ -203,16 +203,27 @@ function Champion({ view }: { view: SlotView | undefined }) {
   );
 }
 
+/**
+ * A team's logo, on a faint light in the ink — white on the dark theme, black on the light — just the size of the
+ * logo's place, so a logo all black (or all white) still shows against the wall.
+ */
 function TeamLogo({ team, size }: { team: CfpTeam; size: number }) {
-  return team.logo ? (
-    // eslint-disable-next-line @next/next/no-img-element -- ESPN's own logo, on a static export
-    <img src={team.logo} alt="" width={size} height={size} draggable={false} className="shrink-0 object-contain" style={{ width: size, height: size }} />
-  ) : (
-    <span className="shrink-0" style={{ width: size, height: size }} />
+  const inset = Math.max(1, Math.round(size / 16));
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-[3px] bg-[color-mix(in_srgb,var(--ink-primary)_13%,transparent)] shadow-[0_0_4px_color-mix(in_srgb,var(--ink-primary)_18%,transparent)]"
+      style={{ width: size, height: size }}
+    >
+      {team.logo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- ESPN's own logo, on a static export
+        <img src={team.logo} alt="" width={size - 2 * inset} height={size - 2 * inset} draggable={false} className="object-contain" style={{ width: size - 2 * inset, height: size - 2 * inset }} />
+      ) : null}
+    </span>
   );
 }
 
-/** A game: its two teams, a row each, and under it where and when (or how it stands). */
+/** A game: its two teams, a row each — floating on the wall, no box round them — and under it where and when (or how it
+ * stands). */
 function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; onPick: (teamId: string) => void }) {
   const box = SLOT_BOX[view.slot.id];
   const game = view.game;
@@ -221,9 +232,9 @@ function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; 
   const note = game ? [game.name === ROUND_LABEL[view.slot.round] ? null : game.name, game.state === "pre" ? dateLabel(game.at) : game.status].filter(Boolean).join(" · ") : "";
   return (
     <div className="absolute" style={{ left: box.x, top: box.cy - BOX_H / 2, width: BOX_W }}>
-      <div className={`flex flex-col border bg-page/80 ${live ? "border-ink-primary shadow-[0_0_10px_color-mix(in_srgb,var(--ink-primary)_45%,transparent)]" : "border-ink-muted/60"}`}>
+      <div className="flex flex-col">
         {view.sides.map((side, i) => (
-          <TeamRow key={i} side={side} view={view} index={i} canPick={canPick} onPick={onPick} />
+          <TeamRow key={i} side={side} view={view} canPick={canPick} onPick={onPick} />
         ))}
       </div>
       {note ? (
@@ -238,10 +249,10 @@ function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; 
 /**
  * One of a game's teams: the one in it — or, till that's known, the one your picks put there, faint — its seed, logo
  * and name, and its score once it's on. Till then, with odds to go by, what picking it is worth (+7: the bigger the
- * underdog, the more); your pick, once it's won, what it scored. Your pick to win the game is outlined: in the good
- * color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your pick.
+ * underdog, the more), at its right edge; your pick, once it's won, what it scored. Your pick to win the game is marked
+ * by a bar at its left and a light fading out from it: in the good color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your pick.
  */
-function TeamRow({ side, view, index, canPick, onPick }: { side: SlotSide; view: SlotView; index: number; canPick: boolean; onPick: (teamId: string) => void }) {
+function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotView; canPick: boolean; onPick: (teamId: string) => void }) {
   const team = side.actual ?? side.picked;
   const yours = !side.actual && !!side.picked;
   const game = view.game;
@@ -265,12 +276,12 @@ function TeamRow({ side, view, index, canPick, onPick }: { side: SlotSide; view:
       aria-pressed={tappable ? picked : undefined}
       aria-label={team ? `${team.name}${picked ? ", your pick" : ""}${chance !== null ? `, ${Math.round(chance * 100)}% to win` : ""}${shownWorth !== null ? `, worth ${formatBracketPoints(shownWorth)}` : ""}` : "To be decided"}
       title={team && chance !== null ? `${Math.round(chance * 100)}% to win · a right pick's worth ${formatBracketPoints(worth ?? 0)}` : undefined}
-      className={`relative flex items-center gap-1.5 px-1.5 text-left text-[0.6875rem] leading-none transition-colors ${index === 0 ? "border-b border-ink-muted/30" : ""} ${
+      className={`relative flex items-center gap-1.5 px-1.5 text-left text-[0.6875rem] leading-none transition-colors ${
         tappable ? "cursor-pointer hover:bg-[color-mix(in_srgb,var(--ink-primary)_10%,transparent)] active:scale-[0.98]" : "cursor-default"
       }`}
       style={{
         height: ROW_H,
-        ...(color ? { outline: `1.5px solid ${color}`, outlineOffset: -1.5, background: `color-mix(in srgb, ${color} 12%, transparent)` } : {}),
+        ...(color ? { boxShadow: `inset 2px 0 0 ${color}`, background: `linear-gradient(90deg, color-mix(in srgb, ${color} 18%, transparent), transparent 75%)` } : {}),
       }}
     >
       <span className="w-3.5 shrink-0 text-right text-[0.5625rem] tabular-nums text-ink-muted">{seed ?? ""}</span>
@@ -282,10 +293,10 @@ function TeamRow({ side, view, index, canPick, onPick }: { side: SlotSide; view:
       >
         {team ? team.abbr || team.name : "TBD"}
       </span>
+      {score !== null ? <span className={`shrink-0 tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score}</span> : null}
       {shownWorth !== null ? (
         <span className={`shrink-0 text-[0.5625rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}>+{formatBracketPoints(shownWorth)}</span>
       ) : null}
-      {score !== null ? <span className={`shrink-0 tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score}</span> : null}
     </button>
   );
 }

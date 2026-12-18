@@ -1,17 +1,19 @@
 // bracket: the Bracket Challenge's leagues — who's in one, and each member's picks, for the app to score and rank
-// (src/lib/cfp-bracket.ts) — and the global league, everyone who's picked every game. A Supabase Edge Function (Deno),
+// (src/lib/cfp-bracket.ts) — and the global league, everyone who's submitted a bracket with every game picked. A Supabase Edge Function (Deno),
 // deployed by .github/workflows/supabase-functions.yml.
 //
-// Each player's picks, username and leagues are what their app already syncs to their own row of public.app_data
-// (bracketPicks, username, bracketLeagues — see src/lib/localStore.ts); a league is no more than a code its members
+// Each player's bracket (as they last submitted it — not their picks since, till they submit them), username and leagues
+// are what their app already syncs to their own row of public.app_data (bracketEntries, username, bracketLeagues — see
+// src/lib/localStore.ts); a league is no more than a code its members
 // have each saved. A player's shown by their username alone — never their real name, nor anything else of the account —
-// or, with none, "Player" and a few letters of an id that isn't their account's. Row Level Security keeps every row to its owner, so only this function — with the service role key
+// or, with none, "Player" and a few letters of an id that isn't their account's. Row Level Security keeps every row to
+// its owner, so only this function — with the service role key
 // Supabase gives every Edge Function itself, which never leaves here — reads across them, and it hands back no more of
 // a row than its bracket: never anything else the row keeps.
 //
 // POST, with a signed-in user's token (supabase-js's functions.invoke sends it):
-//   { action: "league", code, season }  → { code, name, members } — the league by its code, its members' picks
-//   { action: "global", season }        → { members } — everyone with every game of `season` picked
+//   { action: "league", code, season }  → { code, name, members } — the league by its code, its members' brackets
+//   { action: "global", season }        → { members } — everyone who's submitted every game of `season` picked
 //   { action: "username", username }    → { username } — takes it as the caller's username, saved to their row, if no
 //                                          one else has it (upper or lower case alike); 409 if someone does
 // Each member: { id (not the user's own id), name, picks, me }.
@@ -22,7 +24,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?commish\.win$/, /^https:\/\/lpopovic008\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^capacitor:\/\/localhost$/];
 const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") ?? "").replace(/\/+$/, "");
-/** The bracket's games: a bracket with every one picked is in the global league. */
+/** The bracket's games: a submitted bracket with every one picked is in the global league. */
 const GAMES = 11;
 /** How many rows are read at a time. */
 const PAGE = 1000;
@@ -41,7 +43,7 @@ function cors(origin: string | null): Record<string, string> {
 
 interface Row {
   user_id: string;
-  bracketPicks: Record<string, Record<string, string>> | null;
+  bracketEntries: Record<string, Record<string, string>> | null;
   bracketLeagues: { code: string; name: string; owner?: boolean }[] | null;
   username: string | null;
 }
@@ -108,7 +110,7 @@ Deno.serve(async (req) => {
   if (body.action !== "league" && body.action !== "global") return reply({ error: "Unknown action" }, 400);
 
   // Every row's bracket — only its bracket — a page at a time.
-  const read = await readAll<Row>("user_id, bracketPicks:data->bracketPicks, bracketLeagues:data->bracketLeagues, username:data->username");
+  const read = await readAll<Row>("user_id, bracketEntries:data->bracketEntries, bracketLeagues:data->bracketLeagues, username:data->username");
   if (read instanceof Response) return read;
   const rows = read;
   // Who has each username: the first to (by account, should two ever both have saved it) keeps it as it is.
@@ -127,7 +129,7 @@ Deno.serve(async (req) => {
 
   const inLeague = (row: Row) => Array.isArray(row.bracketLeagues) && row.bracketLeagues.some((l) => l && String(l.code).toUpperCase() === code);
   const picksOf = (row: Row) => {
-    const picks = row.bracketPicks?.[season];
+    const picks = row.bracketEntries?.[season];
     return picks && typeof picks === "object" ? picks : {};
   };
   const chosen = body.action === "league" ? rows.filter(inLeague) : rows.filter((row) => Object.keys(picksOf(row)).length >= GAMES);
