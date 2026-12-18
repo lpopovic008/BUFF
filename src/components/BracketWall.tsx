@@ -113,8 +113,12 @@ export interface BracketWallHandle {
   centerOn: (x: number, y: number, smooth?: boolean) => void;
 }
 
-const dateLabel = (at: number | null) =>
-  at === null ? "" : new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/** A kickoff, short: "1/1 12:20" (month/day, then the hour on the 12-hour clock). */
+export function dateLabel(at: number | null): string {
+  if (at === null) return "";
+  const d = new Date(at);
+  return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 /**
  * The bracket on the back wall: as wide as the wall, within limits, scrolling down it (and across, where it's too
@@ -251,7 +255,7 @@ function Champion({ view }: { view: SlotView | undefined }) {
   const box = SLOT_BOX.F;
   const height = 96;
   return (
-    <div className="absolute flex flex-col items-center gap-1 text-center" style={{ left: box.x, width: box.w, top: box.cy - box.row - height - 14, height }}>
+    <div className="absolute flex flex-col items-center gap-1 text-center" style={{ left: box.x, width: box.w, top: box.cy - box.row - height - 22, height }}>
       <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">{view?.winner ? "Champion" : "Your champion"}</span>
       {team ? (
         <span className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1">
@@ -284,26 +288,30 @@ function TeamLogo({ team, size }: { team: CfpTeam; size: number }) {
   );
 }
 
-/** A game: its two teams, a row each — floating on the wall, no box round them — and under it where and when (or how it
- * stands). */
+/** A game: its two teams, a row each — floating on the wall, no box round them — and over it, its bowl at the left and
+ * when it kicks off (or how it stands) at the right. */
 function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; onPick: (teamId: string) => void }) {
   const box = SLOT_BOX[view.slot.id];
   const game = view.game;
   const live = game?.state === "in";
   // Its bowl (the round's name over its column already), and when it kicks off — or how it stands.
-  const note = game ? [game.name === ROUND_LABEL[view.slot.round] ? null : game.name, game.state === "pre" ? dateLabel(game.at) : game.status].filter(Boolean).join(" · ") : "";
+  const bowl = game && game.name !== ROUND_LABEL[view.slot.round] ? game.name : "";
+  const when = game ? (game.state === "pre" ? dateLabel(game.at) : game.status) : "";
   return (
     <div className="absolute" style={{ left: box.x, top: box.cy - box.row, width: box.w }}>
+      {bowl || when ? (
+        <div className="absolute inset-x-0 bottom-full mb-1 flex items-baseline justify-between gap-2 px-1.5 text-[0.5625rem] leading-none">
+          <span className="min-w-0 truncate text-ink-muted" title={bowl}>
+            {bowl}
+          </span>
+          <span className={`shrink-0 tabular-nums ${live ? "font-bold text-ink-primary" : "text-ink-muted"}`}>{when}</span>
+        </div>
+      ) : null}
       <div className="flex flex-col">
         {view.sides.map((side, i) => (
           <TeamRow key={i} side={side} view={view} canPick={canPick} onPick={onPick} small={box.row < ROW_H} />
         ))}
       </div>
-      {note ? (
-        <span className={`mt-1 block truncate text-center text-[0.5625rem] leading-none ${live ? "font-bold text-ink-primary" : "text-ink-muted"}`} title={note}>
-          {note}
-        </span>
-      ) : null}
     </div>
   );
 }
