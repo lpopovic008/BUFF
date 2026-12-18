@@ -283,14 +283,19 @@ function Champion({ view }: { view: SlotView | undefined }) {
  */
 /**
  * Under the championship, small: the tiebreaker — its two teams (as they stand, or as your picks have them), and the
- * total points you guess they'll score between them. Closest wins a tie in the standings.
+ * total points you guess they'll score between them, under TOTAL. Closest wins a tie in the standings.
  */
 function Tiebreaker({ view, value, editable, onChange }: { view: SlotView | undefined; value: string; editable: boolean; onChange: (value: string) => void }) {
   const box = SLOT_BOX.F;
   const [a, b] = (view?.sides ?? []).map((s) => (s.actual ?? s.picked)?.abbr || "TBD");
   return (
     <div className="absolute flex flex-col gap-1 px-1.5" style={{ left: box.x, width: box.w, top: box.cy + box.row + 18 }}>
-      <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Tiebreaker</span>
+      <span className="flex items-baseline justify-between gap-2 text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">
+        Tiebreaker
+        <span aria-hidden className="w-12 text-center">
+          Total
+        </span>
+      </span>
       <label className="flex items-center gap-2 text-[0.625rem] uppercase tracking-wide text-ink-secondary" title="The championship's total points, both teams together">
         <span className="min-w-0 flex-1 truncate">
           {a ?? "TBD"} · {b ?? "TBD"}
@@ -300,7 +305,6 @@ function Tiebreaker({ view, value, editable, onChange }: { view: SlotView | unde
           value={value}
           disabled={!editable}
           maxLength={3}
-          placeholder="Total"
           aria-label="Tiebreaker: the championship's total points"
           onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 3))}
           className="w-12 border border-ink-muted/60 bg-page/70 px-1 py-0.5 text-right text-[0.6875rem] normal-case tabular-nums text-ink-primary placeholder:text-ink-muted focus:border-ink-primary focus:outline-none disabled:opacity-60"

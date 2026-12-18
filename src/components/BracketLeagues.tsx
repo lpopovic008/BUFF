@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BracketPicks, CfpGame, formatBracketPoints, gamesPicked, LeagueMember, Standing, standings } from "@/lib/cfp-bracket";
 import { cleanCode, CODE_DIGITS, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
 import { BracketLeague, getBracketEntry, getBracketLeagues, getUsername, onLocalWrite, saveBracketLeagues } from "@/lib/localStore";
+import { useProMember } from "@/lib/billing";
 import { SwipeToRemove } from "./SwipeToRemove";
 
 /** How often the standings are read again (ms). */
@@ -503,12 +504,14 @@ function LeagueCard({
 }
 
 /**
- * A row of the standings: its place, the name (yours in Pro's cyan), who they've picked to win it all, and their points
+ * A row of the standings: its place, the name (yours in Pro's cyan — or, a Commish Pro member, its neon), who they've picked to win it all, and their points
  * of the most still possible. Before the playoff's under way, no one's champion but yours is shown; once it is, a name's
  * tapped to see that bracket.
  */
 function StandingRow({ row, started, onView }: { row: Standing } & Viewing) {
   const me = row.member.me;
+  // Your name, for a Commish Pro member, in the neon's pink, cyan and green.
+  const proName = useProMember() && me ? "pro-ink" : "";
   const champion = me || started ? row.champion : null;
   return (
     <li className={`flex items-center gap-2 py-1 text-xs ${me ? "font-extrabold text-[var(--pro-cyan)]" : "text-ink-secondary"}`}>
@@ -518,12 +521,13 @@ function StandingRow({ row, started, onView }: { row: Standing } & Viewing) {
           type="button"
           onClick={() => onView(row.member)}
           title={me ? "Your bracket" : `${row.member.name}'s bracket`}
-          className="min-w-0 flex-1 truncate text-left underline decoration-transparent decoration-dotted underline-offset-2 transition-colors hover:decoration-current"
+          // (The neon's drawn through the text, an underline too: none under it.)
+          className={`min-w-0 flex-1 truncate text-left ${proName ? `${proName} hover:opacity-80` : "underline decoration-transparent decoration-dotted underline-offset-2 transition-colors hover:decoration-current"}`}
         >
           {row.member.name}
         </button>
       ) : (
-        <span className="min-w-0 flex-1 truncate">{row.member.name}</span>
+        <span className={`min-w-0 flex-1 truncate ${proName}`}>{row.member.name}</span>
       )}
       {champion?.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- ESPN's own logo, on a static export
