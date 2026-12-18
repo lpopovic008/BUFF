@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
   const season = String(body.season ?? "");
   if (!/^\d{4}$/.test(season)) return reply({ error: "Which season?" }, 400);
   const code = String(body.code ?? "").trim().toUpperCase();
-  if (body.action === "league" && !/^[A-Z0-9]{4,12}$/.test(code)) return reply({ error: "That's not a league code." }, 400);
+  if (body.action === "league" && !/^[A-Z0-9]{4,12}$/.test(code)) return reply({ error: "That's not a group code." }, 400);
   if (body.action !== "league" && body.action !== "global") return reply({ error: "Unknown action" }, 400);
 
   // Every row's bracket — only its bracket — a page at a time.
@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
     return picks && typeof picks === "object" ? picks : {};
   };
   const chosen = body.action === "league" ? rows.filter(inLeague) : rows.filter((row) => SLOTS.every((slot) => picksOf(row)[slot]));
-  if (body.action === "league" && chosen.length === 0) return reply({ error: "No league has that code." }, 404);
+  if (body.action === "league" && chosen.length === 0) return reply({ error: "No group has that code." }, 404);
 
   const members = await Promise.all(
     chosen.map(async (row) => {

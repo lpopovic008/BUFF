@@ -100,6 +100,10 @@ export function bracketLines(): [number, number, number, number][] {
 }
 const LINES = bracketLines();
 
+/** How much bigger than its own px the bracket's drawn on the wall, at the least — and the most. */
+const ZOOM = 1.35;
+const ZOOM_MAX = 1.8;
+
 /** What part of the bracket's in view on the wall, in the bracket's px. */
 export interface BracketViewport {
   left: number;
@@ -168,9 +172,9 @@ export function BracketWall({
     observer.observe(el);
     return () => observer.disconnect();
   }, [hasFooter]);
-  // As wide as the wall, within limits — never so small it's hard to read (it scrolls across, then), nor blown up
-  // past half again its size. However tall that makes it, it scrolls down.
-  const scale = box ? Math.max(0.9, Math.min(box.width / BRACKET_W, 1.5)) : 1;
+  // Zoomed in, for teams big enough to tap: as wide as the wall where that's bigger still (up to ZOOM_MAX), else
+  // scrolling across it — and, however tall that makes it, down.
+  const scale = box ? Math.max(ZOOM, Math.min(box.width / BRACKET_W, ZOOM_MAX)) : ZOOM;
   const [w, h] = [BRACKET_W * scale, BRACKET_H * scale];
   // Centred where it's smaller than the wall.
   const pad = box ? { x: Math.max(0, (box.width - w) / 2), y: Math.max(0, (box.height - h - footH) / 2) } : { x: 0, y: 0 };

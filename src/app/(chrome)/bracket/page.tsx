@@ -10,7 +10,7 @@ import { Popup } from "@/components/ui/Popup";
 import { SignInChoices } from "@/components/AuthChoices";
 import { useSession } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
-import { BracketPicks, bracketView, CfpGame, cfpSeason, entryToSubmit, gamesPicked, getCfpGames, holdOdds, LeagueMember, samePicks, TIEBREAKER, withoutPick, withPick } from "@/lib/cfp-bracket";
+import { BracketPicks, bracketView, CfpGame, cfpSeason, entryToSubmit, getCfpGames, holdOdds, LeagueMember, samePicks, TIEBREAKER, withoutPick, withPick } from "@/lib/cfp-bracket";
 import { getBracketEntry, getBracketPicks, onLocalWrite, saveBracketEntry, saveBracketPicks } from "@/lib/localStore";
 import { cleanCode } from "@/lib/bracket-leagues";
 import { TABLET_UP } from "@/lib/layout";
@@ -170,7 +170,6 @@ export default function BracketPage() {
     saveBracketEntry(String(season), toSubmit);
     setEntry(toSubmit);
   };
-  const submittedGames = entry ? gamesPicked(entry) : 0;
 
   const wall = useRef<BracketWallHandle>(null);
   const [viewport, setViewport] = useState<BracketViewport | null>(null);
@@ -243,7 +242,7 @@ export default function BracketPage() {
               // From tablet width up: the standings, the bracket (its title over it), and the leagues, side by side.
               <div className="grid h-full grid-cols-[14rem_minmax(0,1fr)_14rem] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)_17rem] lg:gap-6">
                 <div className="relative min-h-0">
-                  <BracketLeagueStandings state={leagues} code={shownCode} games={games ?? []} picked={submittedGames} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
+                  <BracketLeagueStandings state={leagues} code={shownCode} games={games ?? []} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
                 </div>
                 <div className="flex min-h-0 flex-col">
                   <div className="flex items-center justify-between gap-3 pb-2">
@@ -270,7 +269,7 @@ export default function BracketPage() {
                         onClick={() => setView(v)}
                         className={`px-2.5 py-1 transition-colors ${view === v ? "bg-ink-primary text-page" : "text-ink-secondary hover:text-ink-primary"}`}
                       >
-                        {v === "bracket" ? "Bracket" : "Leagues"}
+                        {v === "bracket" ? "Bracket" : "Groups"}
                       </button>
                     ))}
                   </div>
@@ -278,7 +277,7 @@ export default function BracketPage() {
                 {view === "bracket" && viewingNote ? <div className="pb-2">{viewingNote}</div> : null}
                 <div className="relative min-h-0 flex-1">
                   {view === "leagues" ? (
-                    <BracketLeagues state={leagues} games={games ?? []} picked={submittedGames} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
+                    <BracketLeagues state={leagues} games={games ?? []} signedIn={signedIn} onSignIn={() => setAsked(false)} started={started} onView={view_} />
                   ) : (
                     bracket
                   )}

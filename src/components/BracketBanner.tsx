@@ -35,7 +35,7 @@ export function BracketBanner({ className = "" }: { className?: string }) {
       </svg>
       <span className="flex min-w-0 flex-col">
         <span className="text-lg font-extrabold uppercase leading-tight tracking-wide text-ink-primary sm:text-xl">CFP Bracket Challenge!</span>
-        <span className="text-xs text-ink-secondary group-hover:text-ink-primary">Click here to create or join a league</span>
+        <span className="text-xs text-ink-secondary group-hover:text-ink-primary">Click here to create or join a group</span>
       </span>
     </Link>
   );

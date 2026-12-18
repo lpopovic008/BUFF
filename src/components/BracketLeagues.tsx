@@ -1,13 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BracketPicks, CfpGame, formatBracketPoints, gamesPicked, LeagueMember, SCORING_RULE, Standing, standings } from "@/lib/cfp-bracket";
-import { cleanCode, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
+import { BracketPicks, CfpGame, formatBracketPoints, gamesPicked, LeagueMember, Standing, standings } from "@/lib/cfp-bracket";
+import { cleanCode, CODE_DIGITS, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
 import { BracketLeague, getBracketEntry, getBracketLeagues, getUsername, onLocalWrite, saveBracketLeagues } from "@/lib/localStore";
+import { SwipeToRemove } from "./SwipeToRemove";
 
 /** How often the standings are read again (ms). */
 const REFRESH_MS = 2 * 60_000;
-/** How many of a league's standings show (and you, below them, where you're further down). */
+// The Bracket Challenge's groups — called "groups" wherever they're shown, "leagues" being the fantasy leagues; "leagues"
+// still in the code, and in what's synced.
+
+/** How many of a group's standings show (and you, below them, where you're further down). */
 const SHOWN = 25;
 /** The bracket's games: every one picked puts you in the global league. */
 const GAMES = 11;
@@ -83,12 +87,12 @@ export function useBracketLeagues({
   const join = useCallback(
     async (raw: string) => {
       const code = cleanCode(raw);
-      if (!code) return;
+      if (!code) return false;
       setProblem(null);
       if (getBracketLeagues().some((l) => l.code === code)) {
         setJoining("");
         onAdded?.(code);
-        return;
+        return true;
       }
       setBusy(true);
       try {
@@ -96,8 +100,10 @@ export function useBracketLeagues({
         saveBracketLeagues([...getBracketLeagues(), { code, name: got.name }]);
         setJoining("");
         onAdded?.(code);
+        return true;
       } catch (e) {
         setProblem(e instanceof Error ? e.message : "Couldn't join it.");
+        return false;
       } finally {
         setBusy(false);
       }
@@ -118,13 +124,24 @@ export function useBracketLeagues({
     });
   }, [joinCode, signedIn, autoJoined, join]);
 
-  const create = () => {
+  // A new group: its code, CODE_DIGITS digits no other group has.
+  const create = async () => {
     const leagueName = creating.trim().slice(0, 40);
-    if (!leagueName) return;
-    const code = newLeagueCode();
-    saveBracketLeagues([...getBracketLeagues(), { code, name: leagueName, owner: true }]);
-    setCreating("");
-    onAdded?.(code);
+    if (!leagueName) return false;
+    setProblem(null);
+    setBusy(true);
+    try {
+      const code = await newLeagueCode(season);
+      saveBracketLeagues([...getBracketLeagues(), { code, name: leagueName, owner: true }]);
+      setCreating("");
+      onAdded?.(code);
+      return true;
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Couldn't make it.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
   const leave = (code: string) => saveBracketLeagues(getBracketLeagues().filter((l) => l.code !== code));
 
@@ -134,11 +151,11 @@ export function useBracketLeagues({
 /** The global league's name, as the leagues list it. */
 const GLOBAL_NAME = "Global leaderboard";
 
-/** Asked to sign in, for the leagues. */
+/** Asked to sign in, for the groups. */
 function SignInForLeagues({ onSignIn }: { onSignIn: () => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
-      <p className="max-w-xs text-sm text-ink-secondary">Sign in to make a league for your friends, join theirs, and see where you stand against everyone.</p>
+      <p className="max-w-xs text-sm text-ink-secondary">Sign in to make a group for your friends, join theirs, and see where you stand against everyone.</p>
       <button type="button" onClick={onSignIn} className={BUTTON}>
         Sign in
       </button>
@@ -146,8 +163,9 @@ function SignInForLeagues({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-/** Joining a league by its code, and making one — side by side where there's room (`row`), else one over the other. */
-function JoinAndCreate({ state, row = false }: { state: BracketLeaguesState; row?: boolean }) {
+/** Joining a group by its code, and making one — side by side where there's room (`row`), else one over the other.
+ * Joined or made, `onDone`. */
+function JoinAndCreate({ state, row = false, onDone }: { state: BracketLeaguesState; row?: boolean; onDone?: () => void }) {
   return (
     <div className="flex flex-col gap-2">
       <div className={`flex flex-col gap-2 ${row ? "sm:flex-row" : ""}`}>
@@ -155,10 +173,18 @@ function JoinAndCreate({ state, row = false }: { state: BracketLeaguesState; row
           className="flex flex-1 gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void state.join(state.joining);
+            void state.join(state.joining).then((ok) => ok && onDone?.());
           }}
         >
-          <input value={state.joining} onChange={(e) => state.setJoining(e.target.value)} placeholder="League code" aria-label="League code" className={`${FIELD} uppercase`} />
+          <input
+            value={state.joining}
+            inputMode="numeric"
+            maxLength={12}
+            onChange={(e) => state.setJoining(e.target.value)}
+            placeholder={`${CODE_DIGITS}-digit group code`}
+            aria-label="Group code"
+            className={`${FIELD} uppercase tabular-nums`}
+          />
           <button type="submit" disabled={state.busy || !cleanCode(state.joining)} className={BUTTON}>
             Join
           </button>
@@ -167,11 +193,11 @@ function JoinAndCreate({ state, row = false }: { state: BracketLeaguesState; row
           className="flex flex-1 gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            state.create();
+            void state.create().then((ok) => ok && onDone?.());
           }}
         >
-          <input value={state.creating} maxLength={40} onChange={(e) => state.setCreating(e.target.value)} placeholder="New league's name" aria-label="New league's name" className={FIELD} />
-          <button type="submit" disabled={!state.creating.trim()} className={BUTTON}>
+          <input value={state.creating} maxLength={40} onChange={(e) => state.setCreating(e.target.value)} placeholder="New group's name" aria-label="New group's name" className={FIELD} />
+          <button type="submit" disabled={state.busy || !state.creating.trim()} className={BUTTON}>
             Create
           </button>
         </form>
@@ -181,29 +207,46 @@ function JoinAndCreate({ state, row = false }: { state: BracketLeaguesState; row
   );
 }
 
-/** How it's scored, for the leagues' side. */
-function ScoringNote() {
+/** Over the page, on a phone: joining a group by its code, or making one. Closed by its ×, a tap off it, or done. */
+function AddGroupPopup({ state, onClose }: { state: BracketLeaguesState; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">How it&rsquo;s scored</h3>
-      <p className="text-[0.6875rem] leading-snug text-ink-secondary">{SCORING_RULE}</p>
-    </section>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-page/75 px-4 backdrop-blur-[2px]" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Add a group"
+        onClick={(e) => e.stopPropagation()}
+        className="flex w-full max-w-sm flex-col gap-3 border border-ink-muted/60 bg-page p-4 shadow-[0_0_24px_color-mix(in_srgb,var(--ink-primary)_12%,transparent)]"
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-extrabold uppercase tracking-wide text-ink-primary">Add a group</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 p-1 text-ink-muted hover:text-ink-primary">
+            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Join one by its code, or make your own</span>
+          <JoinAndCreate state={state} onDone={onClose} />
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** What's said of the global league: who's in it, or how near you are to being (`picked`: the games your submitted
- * bracket picks). */
-const globalNote = (picked: number) =>
-  picked >= GAMES ? "Every submitted bracket with every game picked" : `Submit every game picked to join (${picked} of ${GAMES} submitted)`;
-
 /**
- * On a phone, the leagues on the wall in the bracket's place: your name, joining and making a league, and the standings
- * of each you're in, the global leaderboard first.
+ * On a phone, the groups on the wall in the bracket's place: the standings of each you're in, the global leaderboard
+ * first — yours each swiped left to leave it — and under them a + to join or make one, over the page.
  */
 export function BracketLeagues({
   state,
   games,
-  picked,
   signedIn,
   onSignIn,
   started,
@@ -211,32 +254,33 @@ export function BracketLeagues({
 }: {
   state: BracketLeaguesState;
   games: CfpGame[];
-  /** How many games your submitted bracket picks. */
-  picked: number;
   signedIn: boolean;
   onSignIn: () => void;
 } & Viewing) {
+  const [adding, setAdding] = useState(false);
   if (!signedIn) return <SignInForLeagues onSignIn={onSignIn} />;
   return (
     <div className="absolute inset-0 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="mx-auto flex max-w-xl flex-col gap-4">
-        <JoinAndCreate state={state} row />
-        <ScoringNote />
-        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} started={started} onView={onView} />
+        <LeagueCard title={GLOBAL_NAME} loaded={state.loaded[""]} me={meIn(state, true)} games={games} started={started} onView={onView} />
         {state.leagues.map((league) => (
-          <LeagueCard
-            key={league.code}
-            title={league.name}
-            code={league.code}
-            loaded={state.loaded[league.code]}
-            me={meIn(state, false)}
-            games={games}
-            onLeave={() => state.leave(league.code)}
-            started={started}
-            onView={onView}
-          />
+          <SwipeToRemove key={league.code} onRemove={() => state.leave(league.code)} label={`Leave ${league.name}`}>
+            <LeagueCard title={league.name} code={league.code} loaded={state.loaded[league.code]} me={meIn(state, false)} games={games} started={started} onView={onView} />
+          </SwipeToRemove>
         ))}
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          aria-label="Add a group"
+          className="flex items-center justify-center gap-2 border border-ink-muted/50 bg-page/60 py-2.5 text-xs font-bold uppercase tracking-wide text-ink-primary transition-colors hover:border-ink-primary"
+        >
+          <span aria-hidden className="text-base leading-none">
+            +
+          </span>
+          Add a group
+        </button>
       </div>
+      {adding ? <AddGroupPopup state={state} onClose={() => setAdding(false)} /> : null}
     </div>
   );
 }
@@ -248,13 +292,12 @@ interface Viewing {
   onView: (member: LeagueMember) => void;
 }
 
-/** From tablet width up, the wall's left column: the standings of the league picked on the right (`code`; "" global),
+/** From tablet width up, the wall's left column: the standings of the group picked on the right (`code`; "" global),
  * on the wall itself — no box round them. */
 export function BracketLeagueStandings({
   state,
   code,
   games,
-  picked,
   signedIn,
   onSignIn,
   started,
@@ -263,7 +306,6 @@ export function BracketLeagueStandings({
   state: BracketLeaguesState;
   code: string;
   games: CfpGame[];
-  picked: number;
   signedIn: boolean;
   onSignIn: () => void;
 } & Viewing) {
@@ -279,22 +321,22 @@ export function BracketLeagueStandings({
           loaded={state.loaded[league.code]}
           me={meIn(state, false)}
           games={games}
-          onLeave={() => state.leave(league.code)}
           all
           bare
           started={started}
           onView={onView}
         />
       ) : (
-        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} all bare started={started} onView={onView} />
+        <LeagueCard title={GLOBAL_NAME} loaded={state.loaded[""]} me={meIn(state, true)} games={games} all bare started={started} onView={onView} />
       )}
     </div>
   );
 }
 
 /**
- * From tablet width up, the wall's right column: the leagues to pick from — the global leaderboard first, then yours —
- * the one picked (`code`) lit, its standings on the left — and, by the Add button at the top right, joining or making one.
+ * From tablet width up, the wall's right column: the groups to pick from — the global leaderboard first, then yours,
+ * each swiped left to leave it — the one picked (`code`) lit, its standings on the left — and, by the Add button at the
+ * top right, joining or making one.
  */
 export function BracketLeaguePicker({
   state,
@@ -316,7 +358,7 @@ export function BracketLeaguePicker({
     <div className="absolute inset-0 flex flex-col gap-4 overflow-y-auto overscroll-contain pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <section className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Leagues</h3>
+          <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Groups</h3>
           <button
             type="button"
             aria-expanded={adding}
@@ -328,7 +370,7 @@ export function BracketLeaguePicker({
         </div>
         {adding ? (
           <div className="pb-2 pt-1">
-            <JoinAndCreate state={state} />
+            <JoinAndCreate state={state} onDone={() => setAdding(false)} />
           </div>
         ) : null}
         <ul className="flex flex-col border border-ink-muted/50 bg-page/60">
@@ -336,8 +378,7 @@ export function BracketLeaguePicker({
             const on = c.code === code;
             const got = state.loaded[c.code];
             const count = got && "members" in got ? got.members.length : null;
-            return (
-              <li key={c.code || "global"} className="border-b border-ink-muted/30 last:border-b-0">
+            const row = (
                 <button
                   type="button"
                   aria-pressed={on}
@@ -347,6 +388,16 @@ export function BracketLeaguePicker({
                   <span className="min-w-0 flex-1 truncate font-bold uppercase tracking-wide">{c.name}</span>
                   {count !== null ? <span className={`shrink-0 tabular-nums ${on ? "" : "text-ink-muted"}`}>{count}</span> : null}
                 </button>
+            );
+            return (
+              <li key={c.code || "global"} className="border-b border-ink-muted/30 last:border-b-0">
+                {c.code ? (
+                  <SwipeToRemove onRemove={() => state.leave(c.code)} label={`Leave ${c.name}`}>
+                    {row}
+                  </SwipeToRemove>
+                ) : (
+                  row
+                )}
               </li>
             );
           })}
@@ -374,27 +425,23 @@ function withMe(members: LeagueMember[], me: Mine | null): LeagueMember[] {
   return [...members.filter((m) => !m.me), { id: was?.id ?? "me", name: me.name || was?.name || "You", picks: me.picks, me: true }];
 }
 
-/** A league: its name, its code to invite others by, and its standings — you in them as soon as you've submitted. */
+/** A group: its name, its code to invite others by, and its standings — you in them as soon as you've submitted. */
 function LeagueCard({
   title,
-  note,
   code,
   loaded,
   me,
   games,
-  onLeave,
   all = false,
   bare = false,
   started,
   onView,
 }: {
   title: string;
-  note?: string;
   code?: string;
   loaded: Loaded | undefined;
   me: Mine | null;
   games: CfpGame[];
-  onLeave?: () => void;
   /** Every row, not just the top SHOWN. */
   all?: boolean;
   /** On the wall itself, no box round it. */
@@ -407,7 +454,7 @@ function LeagueCard({
     if (!code) return;
     const url = inviteLink(code);
     try {
-      if (navigator.share) await navigator.share({ title: `${title} — Bracket Challenge`, text: `Join my Bracket Challenge league "${title}" (code ${code})`, url });
+      if (navigator.share) await navigator.share({ title: `${title} — Bracket Challenge`, text: `Join my Bracket Challenge group "${title}" (code ${code})`, url });
       else {
         await navigator.clipboard.writeText(url);
         setCopied(true);
@@ -421,27 +468,16 @@ function LeagueCard({
   const shown = rows ? (all ? rows : rows.slice(0, SHOWN)) : [];
   return (
     <section className={`flex flex-col gap-2 ${bare ? "" : "border border-ink-muted/50 bg-page/60 p-3"}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-extrabold uppercase tracking-wide text-ink-primary">{title}</h3>
-          <p className="text-[0.6875rem] text-ink-muted">
-            {note ?? (rows ? `${rows.length} ${rows.length === 1 ? "bracket" : "brackets"}` : "")}
-            {mine ? ` · you're ${ordinal(mine.rank)}` : ""}
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="min-w-0 truncate text-sm font-extrabold uppercase tracking-wide text-ink-primary">{title}</h3>
         {code ? (
           <div className="flex shrink-0 items-center gap-2">
-            <span className="border border-ink-muted/60 px-1.5 py-0.5 text-[0.6875rem] font-bold tabular-nums tracking-widest text-ink-primary" title="League code">
+            <span className="border border-ink-muted/60 px-1.5 py-0.5 text-[0.6875rem] font-bold tabular-nums tracking-widest text-ink-primary" title="Group code">
               {code}
             </span>
             <button type="button" onClick={invite} className="text-[0.6875rem] font-bold uppercase tracking-wide text-ink-primary underline decoration-dotted">
               {copied ? "Copied" : "Invite"}
             </button>
-            {onLeave ? (
-              <button type="button" onClick={onLeave} className="text-[0.6875rem] uppercase tracking-wide text-ink-muted hover:text-ink-primary">
-                Leave
-              </button>
-            ) : null}
           </div>
         ) : null}
       </div>
@@ -501,4 +537,3 @@ function StandingRow({ row, started, onView }: { row: Standing } & Viewing) {
   );
 }
 
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
