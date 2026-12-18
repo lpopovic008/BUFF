@@ -37,8 +37,17 @@ export const SLOT_BOX: Record<string, { x: number; cy: number }> = {
   F: { x: colX(3), cy: (qfY(0) + qfY(3)) / 2 },
 };
 
-/** What a starred number's worth (see TeamRow): said under the bracket. */
-export const BEFORE_ODDS = "* The round's points before odds: at kickoff a pick's worth those times its team's chance of losing.";
+/** What a starred number's worth (see TeamRow): said under the bracket, after its star. */
+export const BEFORE_ODDS = "The round's points before odds: at kickoff a pick's worth those times its team's chance of losing.";
+
+/** The star by a number, up at its top right. */
+export function Star() {
+  return (
+    <span aria-hidden className="relative -top-[0.6em] ml-px text-[0.85em] leading-none">
+      *
+    </span>
+  );
+}
 
 /** The round names over the columns. */
 const COLUMN_HEADS = [ROUND_LABEL.first, ROUND_LABEL.quarter, ROUND_LABEL.semi, ROUND_LABEL.final];
@@ -324,7 +333,10 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
       {shownWorth !== null ? (
         <span className={`shrink-0 text-[0.5625rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}>+{formatBracketPoints(shownWorth)}</span>
       ) : roundWorth !== null ? (
-        <span className="shrink-0 text-[0.5625rem] tabular-nums text-ink-muted">+{roundWorth}*</span>
+        <span className="shrink-0 text-[0.5625rem] tabular-nums text-ink-muted">
+          +{roundWorth}
+          <Star />
+        </span>
       ) : null}
     </button>
   );

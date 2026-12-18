@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { WallRoom } from "@/components/WallRoom";
 import { BracketSubmit } from "@/components/BracketSubmit";
-import { BEFORE_ODDS, BracketWall, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
+import { BEFORE_ODDS, BracketWall, Star, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
 import { BracketFloorMap } from "@/components/BracketFloorMap";
 import { BracketLeaguePicker, BracketLeagues, BracketLeagueStandings, useBracketLeagues } from "@/components/BracketLeagues";
 import { Popup } from "@/components/ui/Popup";
@@ -170,7 +170,9 @@ export default function BracketPage() {
           footer={
             games && games.length > 0 ? (
               <>
-                <p className="min-w-0 max-w-xs text-[0.5625rem] leading-snug text-ink-muted">{BEFORE_ODDS}</p>
+                <p className="min-w-0 max-w-xs text-[0.5625rem] leading-snug text-ink-muted">
+                  <Star /> {BEFORE_ODDS}
+                </p>
                 {signedIn ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : null}
               </>
             ) : undefined
