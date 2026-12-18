@@ -9,7 +9,7 @@ import type { FloorCameraStore } from "@/lib/floor-camera";
 import type { FloorTiltStore } from "@/lib/floor-tilt";
 import { useFloorCamera } from "./FloorGrid";
 
-// The week's games along the floor's back row of grid squares, a game to a square in kickoff order: the window being
+// The week's games along the floor's second row of grid squares from the back, a game to a square in kickoff order: the window being
 // played now (or the next to kick off) from the square in the floor's middle column on, those before it off to the
 // left, those after it to the right — so as each window's games finish, the row moves along to the next. The weeks
 // before it (the games already played) and the week after it carry the row on either way, so every square of it
@@ -33,7 +33,7 @@ const WEEKS_AFTER = 1;
 /** The regular season's weeks. */
 const LAST_WEEK = 18;
 
-/** The week's games (`games`, as they stand now: week `week` of `season`) along the back row of the floor (see above),
+/** The week's games (`games`, as they stand now: week `week` of `season`) along the floor's second row from the back (see above),
  * the weeks either side of it carrying the row on — moved with the floor (`camera`), and laid back as far as it is
  * (`tilt`). */
 export function FloorTimeline({
@@ -105,9 +105,9 @@ export function FloorTimeline({
     ? (() => {
         const { width, height } = view;
         const step = GRID_PX * camera.zoom;
-        // The back row: from the floor's first line across behind the screen's front (the horizon, at home) one
-        // square toward you.
-        const back = Math.ceil(-camera.d / step - 1e-9) * step + camera.d;
+        // The second row from the back: the floor's first line across behind the screen's front (the horizon, at
+        // home), and one square toward you from there, to the next.
+        const back = Math.ceil(-camera.d / step - 1e-9) * step + camera.d + step;
         const front = back + step;
         const middle = (back + front) / 2;
         const at = (across: number, d: number) => floorPoint(across, d, width, height, share, tilt);

@@ -390,8 +390,9 @@ export default function DashboardPage() {
       // the Red Zone's column and the starters list's (as wide as each other), as large as fits there under the ticker.
       const desk = window.matchMedia(DESKTOP).matches;
       const horizonY = height * HORIZON_SHARE;
-      // The floor's back row of squares is the week's games (see FloorTimeline): the fields laid in front of it.
-      const backRow = floorY(GRID_PX, height, HORIZON_SHARE);
+      // The floor's second row of squares from the back is the week's games (see FloorTimeline): the fields laid in
+      // front of it.
+      const backRow = floorY(2 * GRID_PX, height, HORIZON_SHARE);
       const column = rootPx * (window.matchMedia("(min-width: 1024px)").matches ? 18 : 16);
       const projector = desk
         ? fitProjector({
@@ -809,7 +810,7 @@ export default function DashboardPage() {
       style={{ ["--horizon" as string]: `${horizon * 100}%` }}
     >
       <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} />
-      {/* The week's games along the floor's back row, the window being played in its middle (see FloorTimeline). */}
+      {/* The week's games along the floor's second row from the back, the window being played in its middle (see FloorTimeline). */}
       {/* (The whole row's width, behind the Red Zone and the starters list too — the weeks either side filling it.) */}
       {weekGames.length > 0 ? (
         <FloorTimeline
