@@ -22,7 +22,9 @@ import { inWindow, PLAY_PAGE as PAGE, PlayWindow, windowAround } from "@/lib/pla
 import { sceneFor } from "@/lib/play-scene";
 import { playLabel } from "@/lib/ball-flight";
 
-function TeamLogo({ team, side = 16 }: { team: string; side?: number }) {
+/** `em`: sized against the text around it (`side` px at its usual 11px), so it shrinks along with a header fitted to its line. */
+function TeamLogo({ team, side = 16, em = false }: { team: string; side?: number; em?: boolean }) {
+  const size = nflLogoSize(team, side);
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a static SVG on a static export
     <img
@@ -31,10 +33,45 @@ function TeamLogo({ team, side = 16 }: { team: string; side?: number }) {
       title={team}
       loading="lazy"
       draggable={false}
-      {...nflLogoSize(team, side)}
+      {...size}
+      style={em ? { width: `${size.width / HEADER_PX}em`, height: `${size.height / HEADER_PX}em` } : undefined}
       className="shrink-0 object-contain"
     />
   );
+}
+
+/** A play's header text at its usual size, in px, at the usual root size: what the logos in it are sized against. */
+const HEADER_PX = 11;
+/** The smallest a header is set to fit. */
+const HEADER_MIN_PX = 6;
+
+/**
+ * Keeps a line on one line: set at HEADER_PX, and when it runs wider than its row, its text (and all sized against it)
+ * made smaller until it fits — again whenever the row's width or what's on the line changes.
+ */
+function useFitLine(ref: React.RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      let px = parseFloat(getComputedStyle(el).fontSize) || HEADER_PX;
+      // Paddings and borders don't shrink with the text, so a second pass or two closes what's left.
+      for (let i = 0; i < 4 && el.scrollWidth > el.clientWidth; i++) {
+        px = Math.max(HEADER_MIN_PX, Math.floor(px * (el.clientWidth / el.scrollWidth) * 20) / 20 - 0.05);
+        el.style.fontSize = `${px}px`;
+      }
+    };
+    fit();
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
 }
 
 /** A starter's name as the alerts show it — a team defense by its team. */
@@ -320,6 +357,8 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
   // color (see markBox).
   const marks = playMarks(entry);
   const summary = full ? null : playSummary(entry);
+  const headerRef = useRef<HTMLSpanElement>(null);
+  useFitLine(headerRef);
   return (
     <li
       data-play={`${game.id}-${play.id}`}
@@ -337,29 +376,29 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
       }}
     >
       {marks.length > 0 ? <span className="sr-only">{marks.map((m) => m.label).join(", ")}</span> : null}
-      {/* Too narrow for it all on a line (a column of its own), the snap goes under the rest, still at the right. */}
-      <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[0.6875rem] leading-none">
-        <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+      {/* All on one line however narrow the column: its text made smaller to fit (see useFitLine), never wrapped or cut. */}
+      <span ref={headerRef} className="flex items-center justify-between gap-x-[0.7em] overflow-hidden whitespace-nowrap text-[0.6875rem] leading-none">
+        <span className="flex shrink-0 items-center gap-[0.55em]">
           {/* When it was — on its game's latest play, lit like a map tag. */}
           {time ? (
             <span
-              className={`tabular-nums ${latest ? "bg-[var(--live-plate)] px-1 py-0.5 font-bold text-[var(--map-tag-ink)]" : "text-ink-muted"}`}
+              className={`tabular-nums ${latest ? "bg-[var(--live-plate)] px-[0.35em] py-[0.2em] font-bold text-[var(--map-tag-ink)]" : "text-ink-muted"}`}
               title={latest ? "This game's latest play" : undefined}
             >
               {time}
             </span>
           ) : null}
           {/* The matchup and its score after the play. */}
-          <span className="flex items-center gap-1" title={`${game.awayTeam} @ ${game.homeTeam}`}>
-            <TeamLogo team={game.awayTeam} side={14} />
+          <span className="flex items-center gap-[0.35em]" title={`${game.awayTeam} @ ${game.homeTeam}`}>
+            <TeamLogo team={game.awayTeam} side={14} em />
             {score ? <span className="font-semibold tabular-nums text-ink-primary">{score.away}</span> : null}
             <span className="text-ink-muted">@</span>
             {score ? <span className="font-semibold tabular-nums text-ink-primary">{score.home}</span> : null}
-            <TeamLogo team={game.homeTeam} side={14} />
+            <TeamLogo team={game.homeTeam} side={14} em />
           </span>
         </span>
         {/* The snap: down and distance, where on the field, then when. */}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums text-ink-muted">
+        <span className="flex shrink-0 items-center gap-[0.55em] tabular-nums text-ink-muted">
           {play.downDistance ? (
             <span className="font-semibold text-ink-secondary">
               <Ordinals text={play.downDistance} />
@@ -367,7 +406,7 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
           ) : null}
           {/* Outlined, so it stands apart from the down and distance and the clock around it. */}
           {spot ? (
-            <span className="border border-ink-primary px-1 py-px font-semibold text-ink-primary" title={`Snapped from the ${spot}`}>
+            <span className="border border-ink-primary px-[0.35em] py-px font-semibold text-ink-primary" title={`Snapped from the ${spot}`}>
               {spot}
             </span>
           ) : null}
