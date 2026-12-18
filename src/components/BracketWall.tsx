@@ -23,12 +23,12 @@ export const COL_GAP = 40;
 const HEAD = 22;
 const LABEL = 13;
 /** Between one quarterfinal and the next. */
-const GAP_Y = 10;
+const GAP_Y = 26;
 /** Where the first quarterfinal's middle sits, and how far apart the quarterfinals are. */
 const QF_TOP = HEAD + LABEL + ROW_H;
 const QF_STEP = LABEL + 2 * ROW_H + GAP_Y;
 const qfY = (i: number) => QF_TOP + i * QF_STEP;
-export const BRACKET_H = qfY(3) + ROW_H + 6;
+export const BRACKET_H = qfY(3) + ROW_H + 22;
 
 /** Where each slot's game is: its left, its middle, how wide it is, and how tall each of its two rows. */
 export interface SlotBox {
