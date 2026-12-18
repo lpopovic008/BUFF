@@ -10,7 +10,6 @@ import { FloorGrid } from "@/components/FloorGrid";
 import { FloorCameraControls, RED_ZONE_PLAYS_AT_MS, RED_ZONE_PLAYS_MS, RED_ZONE_SINK_MS } from "@/components/FloorCameraControls";
 import { FloorReflection } from "@/components/FloorReflection";
 import { FloorFields } from "@/components/FloorFields";
-import { FloorTimeline } from "@/components/FloorTimeline";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { useListScroll } from "@/hooks/useListScroll";
 import { createFloorCameraStore } from "@/lib/floor-camera";
@@ -828,18 +827,7 @@ export default function DashboardPage() {
       style={{ ["--horizon" as string]: `${horizon * 100}%` }}
     >
       <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} />
-      {/* The week's games along the floor's second row from the back, the window being played in its middle (see FloorTimeline). */}
-      {/* (The whole row's width, behind the Red Zone and the starters list too — the weeks either side filling it.) */}
-      {weekGames.length > 0 ? (
-        <FloorTimeline
-          games={weekGames}
-          season={nflPhase.season ?? config.season}
-          week={shownWeek}
-          share={horizon}
-          camera={floorCamera}
-          tilt={floorTilt}
-        />
-      ) : null}
+      {/* (The week's games along the floor's second row from the back — FloorTimeline — are off for now.) */}
       {phoneMap ? <FloorProjection flat place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
     </div>
   );
