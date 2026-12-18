@@ -89,7 +89,8 @@ export function mergeFirstSync(remote: AccountData, local: AccountData): Account
     playerMarks: both("playerMarks"),
     bracketPicks: both("bracketPicks"),
     bracketLeagues,
-    bracketName: (remote.bracketName as string) || (local.bracketName as string) || "",
+    // (The account's: one this device set while signed out wasn't checked as no one else's.)
+    username: (remote.username as string) || "",
     theme: remote.theme && remote.theme !== "system" ? remote.theme : local.theme,
     exportTheme: remote.exportTheme && remote.exportTheme !== DEFAULT_EXPORT_THEME ? remote.exportTheme : local.exportTheme,
     // The account's logins, and any this device had for a site the account had none for.

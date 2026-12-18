@@ -8,6 +8,7 @@ import { getLeagueUsers } from "@/lib/sleeper";
 import { LeaguesSection } from "./LeaguesSection";
 import { GoogleDocsSection } from "./GoogleDocsSection";
 import { AccountSection } from "./AccountSection";
+import { UsernameSection } from "./UsernameSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { ThemeSection } from "./ThemeSection";
 import { RedZoneSection } from "./RedZoneSection";
@@ -62,6 +63,9 @@ export default function SettingsPage() {
       <Section title="Account">
         <AccountSection />
       </Section>
+
+      {/* Signed in: the name other players see (nothing, signed out). */}
+      <UsernameSection />
 
       {/* (Google's sign-in for Docs only works in a web browser, not in the app.) */}
       {native ? null : (

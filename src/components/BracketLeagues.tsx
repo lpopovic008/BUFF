@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CfpGame, formatBracketPoints, LeagueMember, SCORING_RULE, Standing, standings } from "@/lib/cfp-bracket";
 import { cleanCode, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
-import { BracketLeague, getBracketLeagues, getBracketName, onLocalWrite, saveBracketLeagues, saveBracketName } from "@/lib/localStore";
+import Link from "next/link";
+import { BracketLeague, getBracketLeagues, getUsername, onLocalWrite, saveBracketLeagues } from "@/lib/localStore";
 
 /** How often the standings are read again (ms). */
 const REFRESH_MS = 2 * 60_000;
@@ -38,11 +39,11 @@ export function useBracketLeagues({
   onAdded?: (code: string) => void;
 }) {
   const [leagues, setLeagues] = useState<BracketLeague[]>([]);
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   useEffect(() => {
     const read = () => {
       setLeagues(getBracketLeagues());
-      setName((was) => (document.activeElement?.id === "bracket-name" ? was : getBracketName()));
+      setUsername(getUsername());
     };
     read();
     return onLocalWrite(read);
@@ -125,7 +126,7 @@ export function useBracketLeagues({
   };
   const leave = (code: string) => saveBracketLeagues(getBracketLeagues().filter((l) => l.code !== code));
 
-  return { leagues, loaded, name, setName, joining, setJoining, creating, setCreating, busy, problem, join, create, leave };
+  return { leagues, loaded, username, joining, setJoining, creating, setCreating, busy, problem, join, create, leave };
 }
 
 /** The global league's name, as the leagues list it. */
@@ -143,22 +144,30 @@ function SignInForLeagues({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-/** The name you go by in the standings. */
+/** The name you go by in the standings: your username (set in Settings) — never your real name. */
 function NameField({ state }: { state: BracketLeaguesState }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Your name in the standings</span>
-      <input
-        id="bracket-name"
-        value={state.name}
-        maxLength={24}
-        placeholder="Your name"
-        onChange={(e) => state.setName(e.target.value)}
-        onBlur={() => saveBracketName(state.name.trim())}
-        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        className={FIELD}
-      />
-    </label>
+    <section className="flex flex-col gap-1">
+      <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">You on the leaderboards</h3>
+      <p className="text-xs text-ink-secondary">
+        {state.username ? (
+          <>
+            <span className="font-extrabold text-ink-primary">{state.username}</span> ·{" "}
+            <Link href="/settings#username" className="font-bold uppercase tracking-wide text-ink-primary underline decoration-dotted">
+              Change
+            </Link>
+          </>
+        ) : (
+          <>
+            A player number, till you{" "}
+            <Link href="/settings#username" className="font-bold text-ink-primary underline decoration-dotted">
+              pick a username in Settings
+            </Link>
+            .
+          </>
+        )}
+      </p>
+    </section>
   );
 }
 

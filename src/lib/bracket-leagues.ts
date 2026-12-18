@@ -41,6 +41,18 @@ export function getLeague(code: string, season: number): Promise<{ code: string;
   return ask({ action: "league", code: cleanCode(code), season: String(season) });
 }
 
+/** What a username can be: 3 to 20 letters, digits, dots, dashes and underscores. */
+export const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,20}$/;
+
+/**
+ * Takes `name` as your username, once the bracket function's checked no one else has it (upper or lower case alike),
+ * keeping it with your account. Throws with the reason when it's taken, or not a username.
+ */
+export async function claimUsername(name: string): Promise<string> {
+  const got = await ask<{ username: string }>({ action: "username", username: name.trim() });
+  return got.username;
+}
+
 /** Everyone who's picked every game of `season`. */
 export function getGlobalLeague(season: number): Promise<{ members: LeagueMember[] }> {
   return ask({ action: "global", season: String(season) });

@@ -20,7 +20,7 @@ const PLAYER_MARKS_KEY = "commish:player-marks";
 const VALUES_VIEW_KEY = "commish:values-view";
 const BRACKET_PICKS_KEY = "commish:bracket-picks";
 const BRACKET_LEAGUES_KEY = "commish:bracket-leagues";
-const BRACKET_NAME_KEY = "commish:bracket-name";
+const USERNAME_KEY = "commish:username";
 
 export interface TrackedLeague {
   /** Sleeper's id for it, or for a league on another site, one saying which site, season and league (see sites/ids). */
@@ -419,19 +419,22 @@ export function saveBracketLeagues(leagues: BracketLeague[]): void {
   notifyLocalWrite();
 }
 
-/** The name your bracket goes by in its leagues' standings. */
-export function getBracketName(): string {
+/**
+ * Your username: what other players see of you (the Bracket Challenge's leaderboards) — never your real name. Set in
+ * Settings, once it's been checked no one else has it (see claimUsername), and kept with the account.
+ */
+export function getUsername(): string {
   if (!isBrowser()) return "";
   try {
-    return window.localStorage.getItem(BRACKET_NAME_KEY) ?? "";
+    return window.localStorage.getItem(USERNAME_KEY) ?? "";
   } catch {
     return "";
   }
 }
 
-export function saveBracketName(name: string): void {
+export function saveUsername(name: string): void {
   if (!isBrowser()) return;
-  window.localStorage.setItem(BRACKET_NAME_KEY, name);
+  window.localStorage.setItem(USERNAME_KEY, name);
   notifyLocalWrite();
 }
 
@@ -751,7 +754,7 @@ export function exportAllData(): string {
       valuesView: getValuesView(),
       bracketPicks: readBracketPicks(),
       bracketLeagues: getBracketLeagues(),
-      bracketName: getBracketName(),
+      username: getUsername(),
     },
     null,
     2
@@ -770,7 +773,7 @@ export function importAllData(json: string): void {
     valuesView?: ValuesView;
     bracketPicks?: Record<string, Record<string, string>>;
     bracketLeagues?: BracketLeague[];
-    bracketName?: string;
+    username?: string;
   };
   if (parsed.config) saveConfig(parsed.config);
   if (parsed.recaps) writeRecaps(parsed.recaps);
@@ -782,5 +785,5 @@ export function importAllData(json: string): void {
   if (parsed.valuesView) saveValuesView({ ...DEFAULT_VALUES_VIEW, ...parsed.valuesView });
   if (parsed.bracketPicks) writeBracketPicks(parsed.bracketPicks);
   if (parsed.bracketLeagues) saveBracketLeagues(parsed.bracketLeagues);
-  if (typeof parsed.bracketName === "string") saveBracketName(parsed.bracketName);
+  if (typeof parsed.username === "string") saveUsername(parsed.username);
 }
