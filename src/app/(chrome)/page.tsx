@@ -1005,11 +1005,11 @@ export default function DashboardPage() {
                   <div className="flex flex-col pt-1" style={{ height: `calc(${stand.horizon}px - (${underTicker}))` }}>
                     {/* The Bracket Challenge, under the ticker; then the week's map on the wall, till a player graph
                         goes up in its place. */}
-                    <BracketBanner className="mb-2 shrink-0" />
+                    <BracketBanner className="mx-1 mb-3 mt-1 shrink-0" />
                     {graphsUp ? graphsView : <WallMap games={projectedGames} countdown={kickoffs} />}
                   </div>
                 ) : (
-                  <BracketBanner className="mt-1" />
+                  <BracketBanner className="mx-1 mt-2" />
                 )}
                 <div className="pt-2">{startersView}</div>
               </div>
@@ -1080,8 +1080,8 @@ export default function DashboardPage() {
           className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] flex min-w-0 flex-1 origin-left flex-col [rotate:y_4deg]"
           style={{ height: graphsBack || mapBack ? `calc(${COLUMN_TO_HORIZON})` : undefined }}
         >
-          {/* The Bracket Challenge, under the ticker, over the middle of the map (or the graphs). */}
-          <BracketBanner className="mb-2 shrink-0 self-center" />
+          {/* The Bracket Challenge, under the ticker, over the map (or the graphs): as wide as the back wall. */}
+          <BracketBanner className="mb-3 shrink-0" />
           {/* Faintly reflected in the floor (past the column's foot, so it isn't clipped to it). */}
           {graphsBack ? <div className="floor-reflect flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">{graphsView}</div> : null}
           {mapBack ? (

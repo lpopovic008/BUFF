@@ -73,7 +73,8 @@ const num = (v: unknown): number | null => {
 
 /** The playoff round a postseason game's name puts it in, or null for a bowl that's not in the playoff. */
 export function roundOf(name: string): CfpRound | null {
-  if (!/college football playoff|\bcfp\b/i.test(name)) return null;
+  // The playoff's, not the FCS's or another division's.
+  if (!/playoff|\bcfp\b/i.test(name) || /\bfcs\b|division (i{2,3}|2|3)\b|\bd-?(ii|2|iii|3)\b|\bnaia\b/i.test(name)) return null;
   if (/first round/i.test(name)) return "first";
   if (/quarterfinal/i.test(name)) return "quarter";
   if (/semifinal/i.test(name)) return "semi";
@@ -323,15 +324,66 @@ export function cfpSeason(now = new Date()): number {
 
 /** The playoff's games for `season`, from ESPN's postseason scoreboard. Null when it couldn't be fetched. */
 export async function getCfpGames(season: number): Promise<CfpGame[] | null> {
+  // ESPN's postseason, asked for a few ways — by its dates, as its bowls' week of the season, and its days one by one —
+  // till one has the playoff in it: none of them promised to work, and what works one season may not the next.
+  const asks = [
+    `seasontype=3&groups=80&limit=300&dates=${season}1201-${season + 1}0131`,
+    `seasontype=3&week=1&groups=80&limit=300&dates=${season}`,
+    `seasontype=3&week=1&limit=300&dates=${season}`,
+    `groups=80&limit=300&dates=${season}1201-${season + 1}0131`,
+  ];
+  let reached = false;
+  for (const ask of asks) {
+    const games = await scoreboardGames(ask);
+    if (games === null) continue;
+    reached = true;
+    if (games.length > 0) return mergeGames(games, await missingDays(games, season));
+  }
+  return reached ? [] : null;
+}
+
+/** The playoff's games in one ask of ESPN's scoreboard; null if it couldn't be had. */
+async function scoreboardGames(query: string): Promise<CfpGame[] | null> {
   try {
-    const url = `${SCOREBOARD_URL}?seasontype=3&groups=80&limit=200&dates=${season}1201-${season + 1}0131`;
-    const res = await fetch(url);
+    const res = await fetch(`${SCOREBOARD_URL}?${query}`);
     if (!res.ok) return null;
     return parseCfpGames(await res.json());
   } catch {
     return null;
   }
 }
+
+/** The days found to have playoff games on them, by season, once they've been looked for one by one. */
+const playoffDays = new Map<number, string[]>();
+
+/**
+ * The rest of the playoff's 11 games, when an ask found some but not all: looked for day by day, from a week before the
+ * first found to three weeks after the last. Looked for so once a season; after that only the days that had any.
+ */
+async function missingDays(found: CfpGame[], season: number): Promise<CfpGame[]> {
+  if (found.length >= BRACKET.length) return [];
+  const ask = (day: string) => scoreboardGames(`groups=80&limit=300&dates=${day}`);
+  const known = playoffDays.get(season);
+  if (known) return (await Promise.all(known.map(ask))).flatMap((g) => g ?? []);
+  const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
+  const times = found.map((g) => g.at).filter((t): t is number => t !== null);
+  const from = times.length ? Math.min(...times) - 7 * DAY_MS : Date.UTC(season, 11, 10);
+  const to = Math.min(times.length ? Math.max(...times) + 21 * DAY_MS : Date.UTC(season + 1, 0, 25), Date.UTC(season + 1, 0, 31));
+  const days: string[] = [];
+  for (let t = from; t <= to; t += DAY_MS) days.push(dayKey(t));
+  const got = await Promise.all(days.map(ask));
+  playoffDays.set(season, days.filter((_, i) => (got[i]?.length ?? 0) > 0));
+  return got.flatMap((g) => g ?? []);
+}
+
+/** Games put together, each once (by its ESPN id). */
+function mergeGames(a: CfpGame[], b: CfpGame[]): CfpGame[] {
+  const byId = new Map<string, CfpGame>();
+  for (const g of [...a, ...b]) if (!byId.has(g.id)) byId.set(g.id, g);
+  return [...byId.values()];
+}
+
+const DAY_MS = 24 * 3600 * 1000;
 
 /** A player in a league, as the bracket function hands them back (see supabase/functions/bracket). */
 export interface LeagueMember {

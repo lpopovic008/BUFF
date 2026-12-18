@@ -36,6 +36,9 @@ test("roundOf picks the playoff's games out of the bowls", () => {
   assert.equal(roundOf("Capital One Orange Bowl - CFP Quarterfinal"), "quarter");
   assert.equal(roundOf("College Football Playoff National Championship"), "final");
   assert.equal(roundOf("Pop-Tarts Bowl"), null);
+  assert.equal(roundOf("Playoff First Round Game"), "first");
+  assert.equal(roundOf("NCAA FCS Playoff Quarterfinal"), null);
+  assert.equal(roundOf("NCAA Division II Playoff Semifinal"), null);
 });
 
 test("the bracket's places are found by seed, worked out from the ranking when ESPN gives none", () => {
