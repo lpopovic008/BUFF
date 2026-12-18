@@ -83,7 +83,7 @@ test("changing a pick takes off the later picks that counted on the team it repl
   assert.deepEqual(withPick(picks, "FR2", R(12)), { ...picks, FR2: R(12) });
 });
 
-test("a league's standings: most points first, ties sharing a place", () => {
+test("a league's standings: most points first, then by name, ties sharing a place", () => {
   const done = [
     event("1", "College Football Playoff First Round", "2026-12-19T01:00Z", [side(R(9), 9, { winner: true, score: "30" }), side(R(8), 8, { score: "20" })], "post"),
     event("2", "College Football Playoff First Round", "2026-12-19T20:00Z", [side(R(12), 12, { score: "3" }), side(R(5), 5, { winner: true, score: "40" })], "post"),

@@ -1094,18 +1094,22 @@ export default function DashboardPage() {
       >
         <div
           data-floor
-          className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] flex min-w-0 flex-1 origin-left flex-col [rotate:y_4deg]"
+          className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] flex min-w-0 flex-1 flex-col [perspective:2200px]"
           style={{ height: graphsBack || mapBack ? `calc(${COLUMN_TO_HORIZON})` : undefined }}
         >
-          {/* The Bracket Challenge, under the ticker, over the map (or the graphs): as wide as the back wall. */}
-          <BracketBanner className="mb-3 shrink-0" />
-          {/* Faintly reflected in the floor (past the column's foot, so it isn't clipped to it). */}
-          {graphsBack ? <div className="floor-reflect flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">{graphsView}</div> : null}
-          {mapBack ? (
-            <div className="floor-reflect pointer-events-none flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">
-              <WallMap games={projectedGames} countdown={kickoffs} />
-            </div>
-          ) : null}
+          {/* The Bracket Challenge, under the ticker, over the map (or the graphs): as wide as the back wall, facing you
+              square on (not angled in with what's under it). */}
+          <BracketBanner className="mb-3 mr-4 shrink-0" />
+          {/* Angled in toward the middle, turned on its outer edge. */}
+          <div data-floor className="flex min-h-0 flex-1 origin-left flex-col [rotate:y_4deg]">
+            {/* Faintly reflected in the floor (past the column's foot, so it isn't clipped to it). */}
+            {graphsBack ? <div className="floor-reflect flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">{graphsView}</div> : null}
+            {mapBack ? (
+              <div className="floor-reflect pointer-events-none flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">
+                <WallMap games={projectedGames} countdown={kickoffs} />
+              </div>
+            ) : null}
+          </div>
         </div>
 
         {/* Starters by game, with its own scroll, so a long list here doesn't push the left column around or vice versa.

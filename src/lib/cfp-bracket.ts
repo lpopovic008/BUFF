@@ -406,14 +406,14 @@ export interface Standing {
   champion: CfpTeam | null;
 }
 
-/** A league's standings: most points first, then the most still possible, then by name. */
+/** A league's standings: most points first, then alphabetically by name. */
 export function standings(members: LeagueMember[], games: CfpGame[], now = Date.now()): Standing[] {
   const rows = members.map((member) => {
     const { slots } = bracketView(games, member.picks, now);
     const score = bracketScore(slots);
     return { member, rank: 0, ...score, champion: slots.get("F")?.pick ?? null };
   });
-  rows.sort((a, b) => b.points - a.points || b.possible - a.possible || a.member.name.localeCompare(b.member.name));
+  rows.sort((a, b) => b.points - a.points || a.member.name.localeCompare(b.member.name, undefined, { sensitivity: "base" }));
   rows.forEach((row, i) => (row.rank = i > 0 && rows[i - 1].points === row.points ? rows[i - 1].rank : i + 1));
   return rows;
 }

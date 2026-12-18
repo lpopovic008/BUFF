@@ -17,27 +17,25 @@ type Loaded = { name: string; members: LeagueMember[] } | { error: string };
 const FIELD = "min-w-0 flex-1 border border-ink-muted/60 bg-page/70 px-2 py-1.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-ink-primary focus:outline-none";
 const BUTTON = "shrink-0 border border-ink-primary px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-ink-primary transition-colors hover:bg-ink-primary hover:text-page disabled:opacity-40";
 
+/** Your leagues, the standings read for each, and the forms to join and make them: shared by the page's views. */
+export type BracketLeaguesState = ReturnType<typeof useBracketLeagues>;
+
 /**
- * The Bracket Challenge's leagues, on the wall in the bracket's place: the name you go by, joining a league by its code
- * (or its invite link, `joinCode`) and making one, and the standings of each you're in — the global league first, every
- * bracket with every game picked.
+ * The Bracket Challenge's leagues: the name you go by, the leagues you're in, each one's standings (by its code; ""
+ * the global league's — every bracket with every game picked), read again every couple of minutes; joining one by its
+ * code (or its invite link, `joinCode`, signed in: straight away) and making one. Joined or made, `onAdded` hears its
+ * code.
  */
-export function BracketLeagues({
+export function useBracketLeagues({
   season,
-  games,
-  picked,
   signedIn,
-  onSignIn,
   joinCode,
+  onAdded,
 }: {
   season: number;
-  games: CfpGame[];
-  /** How many games you've picked. */
-  picked: number;
   signedIn: boolean;
-  onSignIn: () => void;
-  /** A league's code from an invite link, to join. */
   joinCode: string | null;
+  onAdded?: (code: string) => void;
 }) {
   const [leagues, setLeagues] = useState<BracketLeague[]>([]);
   const [name, setName] = useState("");
@@ -50,14 +48,13 @@ export function BracketLeagues({
     return onLocalWrite(read);
   }, []);
 
-  // Each league's standings as last read, by code ("" the global league's).
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
   const codes = leagues.map((l) => l.code).join(",");
   const load = useCallback(async () => {
     if (!signedIn) return;
     const read = async (code: string): Promise<[string, Loaded]> => {
       try {
-        if (!code) return ["", { name: "Everyone", ...(await getGlobalLeague(season)) }];
+        if (!code) return ["", { name: GLOBAL_NAME, ...(await getGlobalLeague(season)) }];
         const got = await getLeague(code, season);
         return [code, { name: got.name, members: got.members }];
       } catch (e) {
@@ -85,20 +82,29 @@ export function BracketLeagues({
       const code = cleanCode(raw);
       if (!code) return;
       setProblem(null);
-      if (getBracketLeagues().some((l) => l.code === code)) return setJoining("");
+      if (getBracketLeagues().some((l) => l.code === code)) {
+        setJoining("");
+        onAdded?.(code);
+        return;
+      }
       setBusy(true);
       try {
         const got = await getLeague(code, season);
         saveBracketLeagues([...getBracketLeagues(), { code, name: got.name }]);
         setJoining("");
+        onAdded?.(code);
       } catch (e) {
         setProblem(e instanceof Error ? e.message : "Couldn't join it.");
       } finally {
         setBusy(false);
       }
     },
-    [season]
+    [season, onAdded]
   );
+  // Brought here by an invite link: its code in the field (and signed in, joined straight away).
+  useEffect(() => {
+    if (joinCode) queueMicrotask(() => setJoining(joinCode));
+  }, [joinCode]);
   // Brought here by an invite link, signed in: joined straight away.
   const [autoJoined, setAutoJoined] = useState(false);
   useEffect(() => {
@@ -112,85 +118,217 @@ export function BracketLeagues({
   const create = () => {
     const leagueName = creating.trim().slice(0, 40);
     if (!leagueName) return;
-    saveBracketLeagues([...getBracketLeagues(), { code: newLeagueCode(), name: leagueName, owner: true }]);
+    const code = newLeagueCode();
+    saveBracketLeagues([...getBracketLeagues(), { code, name: leagueName, owner: true }]);
     setCreating("");
+    onAdded?.(code);
   };
   const leave = (code: string) => saveBracketLeagues(getBracketLeagues().filter((l) => l.code !== code));
 
-  if (!signedIn) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
-        <p className="max-w-xs text-sm text-ink-secondary">Sign in to make a league for your friends, join theirs, and see where you stand against everyone.</p>
-        <button type="button" onClick={onSignIn} className={BUTTON}>
-          Sign in
-        </button>
-      </div>
-    );
-  }
+  return { leagues, loaded, name, setName, joining, setJoining, creating, setCreating, busy, problem, join, create, leave };
+}
 
+/** The global league's name, as the leagues list it. */
+const GLOBAL_NAME = "Global leaderboard";
+
+/** Asked to sign in, for the leagues. */
+function SignInForLeagues({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
+      <p className="max-w-xs text-sm text-ink-secondary">Sign in to make a league for your friends, join theirs, and see where you stand against everyone.</p>
+      <button type="button" onClick={onSignIn} className={BUTTON}>
+        Sign in
+      </button>
+    </div>
+  );
+}
+
+/** The name you go by in the standings. */
+function NameField({ state }: { state: BracketLeaguesState }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Your name in the standings</span>
+      <input
+        id="bracket-name"
+        value={state.name}
+        maxLength={24}
+        placeholder="Your name"
+        onChange={(e) => state.setName(e.target.value)}
+        onBlur={() => saveBracketName(state.name.trim())}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        className={FIELD}
+      />
+    </label>
+  );
+}
+
+/** Joining a league by its code, and making one — side by side where there's room (`row`), else one over the other. */
+function JoinAndCreate({ state, row = false }: { state: BracketLeaguesState; row?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className={`flex flex-col gap-2 ${row ? "sm:flex-row" : ""}`}>
+        <form
+          className="flex flex-1 gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void state.join(state.joining);
+          }}
+        >
+          <input value={state.joining} onChange={(e) => state.setJoining(e.target.value)} placeholder="League code" aria-label="League code" className={`${FIELD} uppercase`} />
+          <button type="submit" disabled={state.busy || !cleanCode(state.joining)} className={BUTTON}>
+            Join
+          </button>
+        </form>
+        <form
+          className="flex flex-1 gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            state.create();
+          }}
+        >
+          <input value={state.creating} maxLength={40} onChange={(e) => state.setCreating(e.target.value)} placeholder="New league's name" aria-label="New league's name" className={FIELD} />
+          <button type="submit" disabled={!state.creating.trim()} className={BUTTON}>
+            Create
+          </button>
+        </form>
+      </div>
+      {state.problem ? <p className="text-xs text-[var(--status-critical)]">{state.problem}</p> : null}
+    </div>
+  );
+}
+
+/** What's said of the global league: who's in it, or how near you are to being. */
+const globalNote = (picked: number) => (picked >= GAMES ? "Every bracket with every game picked" : `Pick every game to join (${picked} of ${GAMES} picked)`);
+
+/**
+ * On a phone, the leagues on the wall in the bracket's place: your name, joining and making a league, and the standings
+ * of each you're in, the global leaderboard first.
+ */
+export function BracketLeagues({
+  state,
+  games,
+  picked,
+  signedIn,
+  onSignIn,
+}: {
+  state: BracketLeaguesState;
+  games: CfpGame[];
+  /** How many games you've picked. */
+  picked: number;
+  signedIn: boolean;
+  onSignIn: () => void;
+}) {
+  if (!signedIn) return <SignInForLeagues onSignIn={onSignIn} />;
   return (
     <div className="absolute inset-0 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="mx-auto flex max-w-xl flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          <span className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Your name in the standings</span>
-          <input
-            id="bracket-name"
-            value={name}
-            maxLength={24}
-            placeholder="Your name"
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => saveBracketName(name.trim())}
-            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            className={FIELD}
-          />
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <form
-            className="flex flex-1 gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void join(joining);
-            }}
-          >
-            <input value={joining} onChange={(e) => setJoining(e.target.value)} placeholder="League code" aria-label="League code" className={`${FIELD} uppercase`} />
-            <button type="submit" disabled={busy || !cleanCode(joining)} className={BUTTON}>
-              Join
-            </button>
-          </form>
-          <form
-            className="flex flex-1 gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              create();
-            }}
-          >
-            <input value={creating} maxLength={40} onChange={(e) => setCreating(e.target.value)} placeholder="New league's name" aria-label="New league's name" className={FIELD} />
-            <button type="submit" disabled={!creating.trim()} className={BUTTON}>
-              Create
-            </button>
-          </form>
-        </div>
-        {problem ? <p className="text-xs text-[var(--status-critical)]">{problem}</p> : null}
-
-        <LeagueCard
-          title="Everyone"
-          note={picked >= GAMES ? "Every bracket with every game picked" : `Pick every game to join (${picked} of ${GAMES} picked)`}
-          loaded={loaded[""]}
-          games={games}
-        />
-        {leagues.map((league) => (
+        <NameField state={state} />
+        <JoinAndCreate state={state} row />
+        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} games={games} />
+        {state.leagues.map((league) => (
           <LeagueCard
             key={league.code}
             title={league.name}
             code={league.code}
-            loaded={loaded[league.code]}
+            loaded={state.loaded[league.code]}
             games={games}
             // Made just now: in no one's synced data yet but yours, on its way.
             justMade={!!league.owner}
-            onLeave={() => leave(league.code)}
+            onLeave={() => state.leave(league.code)}
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** From tablet width up, the wall's left column: the standings of the league picked on the right (`code`; "" global). */
+export function BracketLeagueStandings({
+  state,
+  code,
+  games,
+  picked,
+  signedIn,
+  onSignIn,
+}: {
+  state: BracketLeaguesState;
+  code: string;
+  games: CfpGame[];
+  picked: number;
+  signedIn: boolean;
+  onSignIn: () => void;
+}) {
+  if (!signedIn) return <SignInForLeagues onSignIn={onSignIn} />;
+  const league = state.leagues.find((l) => l.code === code);
+  return (
+    <div className="absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {league ? (
+        <LeagueCard
+          key={league.code}
+          title={league.name}
+          code={league.code}
+          loaded={state.loaded[league.code]}
+          games={games}
+          justMade={!!league.owner}
+          onLeave={() => state.leave(league.code)}
+          all
+        />
+      ) : (
+        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} games={games} all />
+      )}
+    </div>
+  );
+}
+
+/**
+ * From tablet width up, the wall's right column: the leagues to pick from — the global leaderboard first, then yours —
+ * the one picked (`code`) lit, its standings on the left; your name; and joining and making a league.
+ */
+export function BracketLeaguePicker({
+  state,
+  code,
+  onPick,
+  signedIn,
+  onSignIn,
+}: {
+  state: BracketLeaguesState;
+  code: string;
+  onPick: (code: string) => void;
+  signedIn: boolean;
+  onSignIn: () => void;
+}) {
+  if (!signedIn) return <SignInForLeagues onSignIn={onSignIn} />;
+  const choices = [{ code: "", name: GLOBAL_NAME }, ...state.leagues];
+  return (
+    <div className="absolute inset-0 flex flex-col gap-4 overflow-y-auto overscroll-contain pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <section className="flex flex-col gap-1">
+        <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Leagues</h3>
+        <ul className="flex flex-col border border-ink-muted/50 bg-page/60">
+          {choices.map((c) => {
+            const on = c.code === code;
+            const got = state.loaded[c.code];
+            const count = got && "members" in got ? got.members.length : null;
+            return (
+              <li key={c.code || "global"} className="border-b border-ink-muted/30 last:border-b-0">
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onPick(c.code)}
+                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors ${on ? "bg-ink-primary text-page" : "text-ink-secondary hover:text-ink-primary"}`}
+                >
+                  <span className="min-w-0 flex-1 truncate font-bold uppercase tracking-wide">{c.name}</span>
+                  {count !== null ? <span className={`shrink-0 tabular-nums ${on ? "" : "text-ink-muted"}`}>{count}</span> : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section className="flex flex-col gap-2">
+        <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Join or make a league</h3>
+        <JoinAndCreate state={state} />
+      </section>
+      <NameField state={state} />
     </div>
   );
 }
@@ -204,6 +342,7 @@ function LeagueCard({
   games,
   justMade = false,
   onLeave,
+  all = false,
 }: {
   title: string;
   note?: string;
@@ -212,6 +351,8 @@ function LeagueCard({
   games: CfpGame[];
   justMade?: boolean;
   onLeave?: () => void;
+  /** Every row, not just the top SHOWN. */
+  all?: boolean;
 }) {
   const rows = useMemo(() => (loaded && "members" in loaded ? standings(loaded.members, games) : null), [loaded, games]);
   const [copied, setCopied] = useState(false);
@@ -230,7 +371,7 @@ function LeagueCard({
     }
   };
   const mine = rows?.find((r) => r.member.me);
-  const shown = rows ? rows.slice(0, SHOWN) : [];
+  const shown = rows ? (all ? rows : rows.slice(0, SHOWN)) : [];
   const missing = loaded && "error" in loaded && !(justMade && /no league/i.test(loaded.error));
   return (
     <section className="flex flex-col gap-2 border border-ink-muted/50 bg-page/60 p-3">

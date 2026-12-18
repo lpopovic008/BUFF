@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { WallRoom } from "@/components/WallRoom";
 import { BracketWall, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
 import { BracketFloorMap } from "@/components/BracketFloorMap";
-import { BracketLeagues } from "@/components/BracketLeagues";
+import { BracketLeaguePicker, BracketLeagues, BracketLeagueStandings, useBracketLeagues } from "@/components/BracketLeagues";
 import { Popup } from "@/components/ui/Popup";
 import { SignInChoices } from "@/components/AuthChoices";
 import { useSession } from "@/lib/auth";
@@ -12,6 +12,7 @@ import { supabaseConfigured } from "@/lib/supabase";
 import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, getCfpGames, withPick } from "@/lib/cfp-bracket";
 import { getBracketPicks, onLocalWrite, saveBracketPicks } from "@/lib/localStore";
 import { cleanCode } from "@/lib/bracket-leagues";
+import { TABLET_UP } from "@/lib/layout";
 
 /** How often the games are read again while any's on or about to be (ms). */
 const LIVE_MS = 60_000;
@@ -19,11 +20,20 @@ const LIVE_MS = 60_000;
 /** Where the horizon lies (a share of the room's height): higher than the other rooms', the wall's bracket given more of it. */
 const FLOOR_SHARE = 0.64;
 
+/** Heard as the screen crosses tablet width. */
+const onTabletChange = (fn: () => void) => {
+  const query = window.matchMedia(TABLET_UP);
+  query.addEventListener("change", fn);
+  return () => query.removeEventListener("change", fn);
+};
+
 /**
  * The Bracket Challenge: the College Football Playoff's bracket along the back wall — every game, who's in it, and
  * your pick to win each, each pick open to change till its game kicks off — and on the floor a map of the whole
  * bracket, the part the wall's showing marked out on it. Or, in its place on the wall, the leagues: yours, made or
- * joined by a code, and the global one, every bracket with every game picked. Picks go with your account, so signing
+ * joined by a code, and the global one, every bracket with every game picked. From tablet width up the wall has all of
+ * it at once, in three columns: the standings of the league picked on the left, the bracket in the middle, and the
+ * leagues to pick from (and to join and make) on the right. Picks go with your account, so signing
  * in's asked for first. Brought here by a league's invite link (?join=CODE), it's the leagues that are up, to join it — as they are from
  * the home page's call to them (?view=leagues).
  */
@@ -46,6 +56,17 @@ export default function BracketPage() {
       setView("leagues");
     });
   }, []);
+
+  const wide = useSyncExternalStore(onTabletChange, () => window.matchMedia(TABLET_UP).matches, () => false);
+  // The league whose standings are up ("" the global leaderboard): one joined or made, picked as it is.
+  const [leagueCode, setLeagueCode] = useState("");
+  const added = useCallback((code: string) => {
+    setLeagueCode(code);
+    setView("leagues");
+  }, []);
+  const leagues = useBracketLeagues({ season, signedIn, joinCode, onAdded: added });
+  // (One since left: the global leaderboard instead.)
+  const shownCode = leagueCode && leagues.leagues.some((l) => l.code === leagueCode) ? leagueCode : "";
 
   const [games, setGames] = useState<CfpGame[] | null | undefined>(undefined);
   useEffect(() => {
@@ -93,13 +114,28 @@ export default function BracketPage() {
   const wall = useRef<BracketWallHandle>(null);
   const [viewport, setViewport] = useState<BracketViewport | null>(null);
 
+  // The bracket on the wall, or word of why it isn't.
+  const bracket =
+    games === undefined ? (
+      <p className="p-2 text-sm text-ink-secondary">Loading the playoff…</p>
+    ) : (
+      <>
+        <BracketWall slots={slots} canPick={signedIn} onPick={pick} onViewport={setViewport} handle={wall} />
+        {games === null ? (
+          <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">Couldn&rsquo;t reach ESPN for the playoff&rsquo;s games.</p>
+        ) : games.length === 0 ? (
+          <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">The playoff&rsquo;s games aren&rsquo;t set yet.</p>
+        ) : null}
+      </>
+    );
+
   return (
     <>
       <WallRoom
         title="Bracket Challenge"
         floorShare={FLOOR_SHARE}
         floor={
-          view === "bracket"
+          wide || view === "bracket"
             ? (room) => <BracketFloorMap room={room} slots={slots} viewport={viewport} onAim={(x, y, smooth) => wall.current?.centerOn(x, y, smooth)} />
             : null
         }
@@ -122,7 +158,8 @@ export default function BracketPage() {
                   </button>
                 )}
               </div>
-              <div role="tablist" aria-label="Bracket Challenge" className="flex shrink-0 border border-ink-muted/60 text-[0.6875rem] font-bold uppercase tracking-wide">
+              {/* (From tablet width up, both at once: no switching.) */}
+              <div role="tablist" aria-label="Bracket Challenge" className="flex shrink-0 md:hidden border border-ink-muted/60 text-[0.6875rem] font-bold uppercase tracking-wide">
                 {(["bracket", "leagues"] as const).map((v) => (
                   <button
                     key={v}
@@ -137,22 +174,25 @@ export default function BracketPage() {
                 ))}
               </div>
             </div>
-            <div className="relative min-h-0 flex-1">
-              {view === "leagues" ? (
-                <BracketLeagues season={season} games={games ?? []} picked={score.picked} signedIn={signedIn} onSignIn={() => setAsked(false)} joinCode={joinCode} />
-              ) : games === undefined ? (
-                <p className="p-2 text-sm text-ink-secondary">Loading the playoff…</p>
-              ) : (
-                <>
-                  <BracketWall slots={slots} canPick={signedIn} onPick={pick} onViewport={setViewport} handle={wall} />
-                  {games === null ? (
-                    <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">Couldn&rsquo;t reach ESPN for the playoff&rsquo;s games.</p>
-                  ) : games.length === 0 ? (
-                    <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">The playoff&rsquo;s games aren&rsquo;t set yet.</p>
-                  ) : null}
-                </>
-              )}
-            </div>
+            {wide ? (
+              <div className="grid min-h-0 flex-1 grid-cols-[14rem_minmax(0,1fr)_14rem] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)_17rem] lg:gap-6">
+                <div className="relative min-h-0">
+                  <BracketLeagueStandings state={leagues} code={shownCode} games={games ?? []} picked={score.picked} signedIn={signedIn} onSignIn={() => setAsked(false)} />
+                </div>
+                <div className="relative min-h-0">{bracket}</div>
+                <div className="relative min-h-0">
+                  <BracketLeaguePicker state={leagues} code={shownCode} onPick={setLeagueCode} signedIn={signedIn} onSignIn={() => setAsked(false)} />
+                </div>
+              </div>
+            ) : (
+              <div className="relative min-h-0 flex-1">
+                {view === "leagues" ? (
+                  <BracketLeagues state={leagues} games={games ?? []} picked={score.picked} signedIn={signedIn} onSignIn={() => setAsked(false)} />
+                ) : (
+                  bracket
+                )}
+              </div>
+            )}
           </div>
         </section>
       </WallRoom>
