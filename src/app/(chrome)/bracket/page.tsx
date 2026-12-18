@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { WallRoom } from "@/components/WallRoom";
 import { BracketSubmit } from "@/components/BracketSubmit";
-import { BEFORE_ODDS, BracketWall, Star, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
+import { BracketWall } from "@/components/BracketWall";
 import { BracketFloorMap } from "@/components/BracketFloorMap";
 import { BracketLeaguePicker, BracketLeagues, BracketLeagueStandings, useBracketLeagues } from "@/components/BracketLeagues";
 import { Popup } from "@/components/ui/Popup";
@@ -171,9 +171,6 @@ export default function BracketPage() {
     setEntry(toSubmit);
   };
 
-  const wall = useRef<BracketWallHandle>(null);
-  const [viewport, setViewport] = useState<BracketViewport | null>(null);
-
   // The bracket on the wall, or word of why it isn't.
   const bracket =
     games === undefined ? (
@@ -184,20 +181,9 @@ export default function BracketPage() {
           slots={shownSlots}
           canPick={signedIn && !other}
           onPick={pick}
-          onViewport={setViewport}
-          handle={wall}
           tiebreaker={{ value: (other ? other.picks : picks)[TIEBREAKER] ?? "", editable: signedIn && !other && !finalKicked, onChange: setTiebreaker }}
-          // Under it, scrolling with it: what a starred number is, and (bottom right) submitting your bracket.
-          footer={
-            games && games.length > 0 ? (
-              <>
-                <p className="min-w-0 max-w-xs text-[0.5625rem] leading-snug text-ink-muted">
-                  <Star /> {BEFORE_ODDS}
-                </p>
-                {signedIn && !other ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : null}
-              </>
-            ) : undefined
-          }
+          // Right under the tiebreaker: submitting your bracket.
+          submit={signedIn && !other && games && games.length > 0 ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : undefined}
         />
         {games === null ? (
           <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">Couldn&rsquo;t reach ESPN for the playoff&rsquo;s games.</p>
@@ -232,7 +218,7 @@ export default function BracketPage() {
         floorShare={FLOOR_SHARE}
         floor={
           wide || view === "bracket"
-            ? (room) => <BracketFloorMap room={room} slots={shownSlots} viewport={viewport} onAim={(x, y, smooth) => wall.current?.centerOn(x, y, smooth)} />
+            ? (room) => <BracketFloorMap room={room} slots={shownSlots} />
             : null
         }
       >
