@@ -810,14 +810,15 @@ export default function DashboardPage() {
     >
       <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} />
       {/* The week's games along the floor's back row, the window being played in its middle (see FloorTimeline). */}
-      {/* (From tablet width up, on the floor between the Red Zone's column and the starters list's, as the fields are.) */}
+      {/* (The whole row's width, behind the Red Zone and the starters list too — the weeks either side filling it.) */}
       {weekGames.length > 0 ? (
         <FloorTimeline
           games={weekGames}
+          season={nflPhase.season ?? config.season}
+          week={shownWeek}
           share={horizon}
           camera={floorCamera}
           tilt={floorTilt}
-          bounds={desktop && stand ? { left: stand.fields.left, right: stand.fields.right } : undefined}
         />
       ) : null}
     </div>

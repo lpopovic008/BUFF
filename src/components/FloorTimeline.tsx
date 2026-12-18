@@ -4,14 +4,16 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { FLOOR_TILT, floorPoint, floorScale, GRID_PX, HORIZON_SHARE } from "@/lib/grid-room";
 import { kickoffBlockLabel } from "@/lib/game-map";
 import { nflLogoUrl } from "@/lib/nfl-logos";
-import type { NFLGame } from "@/lib/nfl-schedule";
+import { getWeekGames, type NFLGame } from "@/lib/nfl-schedule";
 import type { FloorCameraStore } from "@/lib/floor-camera";
 import type { FloorTiltStore } from "@/lib/floor-tilt";
 import { useFloorCamera } from "./FloorGrid";
 
 // The week's games along the floor's back row of grid squares, a game to a square in kickoff order: the window being
 // played now (or the next to kick off) from the square in the floor's middle column on, those before it off to the
-// left, those after it to the right — so as each window's games finish, the row moves along to the next. In each
+// left, those after it to the right — so as each window's games finish, the row moves along to the next. The weeks
+// before it (the games already played) and the week after it carry the row on either way, so every square of it
+// that shows has a game in it, behind whatever stands on the floor too. In each
 // square the game's two teams' logos stand up off the floor, away "vs" home, narrower than the square, so one square's
 // game doesn't run into the next's. The squares under each window's games are lit, every other window, to tell the
 // windows apart: the one being played (or next up) lit, the ones either side of it not, and so on.
@@ -25,21 +27,29 @@ const LIT_SHARE = 15;
 
 const still = () => () => {};
 
-/** The week's games (`games`) along the back row of the floor (see above) — moved with the floor (`camera`), and laid
- * back as far as it is (`tilt`); those whose squares are within screen x `bounds` (the floor between the columns
- * standing on it, from tablet width up), the whole width without. */
+/** How many weeks before the week shown, and after it, carry the row on either side. */
+const WEEKS_BEFORE = 2;
+const WEEKS_AFTER = 1;
+/** The regular season's weeks. */
+const LAST_WEEK = 18;
+
+/** The week's games (`games`, as they stand now: week `week` of `season`) along the back row of the floor (see above),
+ * the weeks either side of it carrying the row on — moved with the floor (`camera`), and laid back as far as it is
+ * (`tilt`). */
 export function FloorTimeline({
-  games,
+  games: thisWeek,
+  season,
+  week,
   share = HORIZON_SHARE,
   camera: store,
   tilt: tiltStore,
-  bounds,
 }: {
   games: NFLGame[];
+  season: string | null;
+  week: number | null;
   share?: number;
   camera?: FloorCameraStore;
   tilt?: FloorTiltStore;
-  bounds?: { left: number; right: number };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const camera = useFloorCamera(store).camera;
@@ -55,8 +65,27 @@ export function FloorTimeline({
     return () => observer.disconnect();
   }, []);
 
+  // The weeks either side of this one, fetched once a week shown (they don't change as this week's games are played).
+  const [around, setAround] = useState<NFLGame[]>([]);
+  useEffect(() => {
+    if (!season || week == null) return;
+    let cancelled = false;
+    const weeks = [];
+    for (let w = week - WEEKS_BEFORE; w <= week + WEEKS_AFTER; w++) if (w !== week && w >= 1 && w <= LAST_WEEK) weeks.push(w);
+    Promise.all(weeks.map((w) => getWeekGames(season, w))).then((lists) => {
+      if (!cancelled) setAround(lists.flat());
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [season, week]);
+  const games = useMemo(() => {
+    const ids = new Set(thisWeek.map((g) => g.id));
+    return [...around.filter((g) => !ids.has(g.id)), ...thisWeek];
+  }, [around, thisWeek]);
+
   // The games in kickoff order, each with its window's place among the windows; and the window being played (the
-  // first with a game not over), or with them all over, the last.
+  // first of this week's with a game not over), or with them all over, this week's last.
   const order = useMemo(() => {
     const sorted = [...games].sort((a, b) => (Date.parse(a.kickoff) || 0) - (Date.parse(b.kickoff) || 0) || a.id.localeCompare(b.id));
     const blocks: string[] = [];
@@ -65,11 +94,12 @@ export function FloorTimeline({
       if (blocks[blocks.length - 1] !== label) blocks.push(label);
       return { game, block: blocks.length - 1 };
     });
-    const live = rows.find((r) => r.game.state !== "post");
-    const current = live ? live.block : (rows[rows.length - 1]?.block ?? 0);
+    const mine = new Set(thisWeek.map((g) => g.id));
+    const live = rows.find((r) => mine.has(r.game.id) && r.game.state !== "post");
+    const current = live ? live.block : (rows.filter((r) => mine.has(r.game.id)).at(-1)?.block ?? rows[rows.length - 1]?.block ?? 0);
     const first = rows.findIndex((r) => r.block === current);
     return { rows, current, first: Math.max(0, first) };
-  }, [games]);
+  }, [games, thisWeek]);
 
   const placed = view
     ? (() => {
@@ -93,7 +123,7 @@ export function FloorTimeline({
             x,
             y,
             logo: Math.min(LOGO_MOST_PX, wide * LOGO_SHARE),
-            shown: x - wide / 2 >= (bounds?.left ?? -wide) && x + wide / 2 <= (bounds?.right ?? width + wide),
+            shown: x + wide > 0 && x - wide < width,
           };
         });
       })()
