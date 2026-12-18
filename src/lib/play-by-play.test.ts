@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanPlayText, downAndDistance, playAction, playTextActors, FeedCandidate, GamePlay, isBigPlay, parseSummaryPlays, playersInPlay, playTextNamePattern, yardLineLabel } from "./play-by-play";
-import { isSamePlay, noteScoreboardSnap, playFromLastPlay, runningClock } from "./play-by-play";
+import { holdPlays, isSamePlay, noteScoreboardSnap, playFromLastPlay, runningClock } from "./play-by-play";
 
 function play(over: Partial<GamePlay>): GamePlay {
   return {
@@ -226,4 +226,23 @@ test("isSamePlay knows the scoreboard's own wording of a score, and no other pla
   // Another score by the same two, for other yards; and a catch that wasn't a score.
   assert.equal(isSamePlay({ ...td, id: "402", yards: 7, text: "J.Allen pass short right to D.Kincaid for 7 yards, TOUCHDOWN." }, short), false);
   assert.equal(isSamePlay({ ...td, id: "403", scoring: false, text: "J.Allen pass short right to D.Kincaid for 19 yards." }, short), false);
+});
+
+test("holdPlays keeps a play shown until its put-right version is in, or it's really gone", () => {
+  const run = play({ id: "10", sequence: 10, period: 2, clock: "5:10", downDistance: "1st & 10", yardsToEndzone: 40, offense: "BUF", text: "J.Cook up the middle for 4 yards." });
+  const td = play({ id: "11", sequence: 11, period: 2, clock: "4:31", downDistance: "2nd & 6", yardsToEndzone: 36, offense: "BUF", type: "Passing Touchdown", scoring: true, yards: 36, text: "J.Allen pass deep left to K.Shakir for 36 yards, TOUCHDOWN." });
+  const xp = play({ id: "12", sequence: 12, period: 2, clock: "4:31", downDistance: null, offense: "BUF", type: "Extra Point Good", scoring: true, text: "T.Bass extra point is GOOD." });
+  let held = holdPlays(undefined, [run, td], false);
+  // The try comes in and the touchdown drops out for a read: the touchdown stays, the try doesn't stand in for it.
+  held = holdPlays(held, [run, xp], false);
+  assert.deepEqual(held.plays.map((p) => p.id), ["10", "11", "12"]);
+  // ESPN puts it right under a new id — the same snap, a new catcher: that one takes its place.
+  const fixed = { ...td, id: "21", sequence: 13, text: "J.Allen pass deep left to D.Kincaid for 36 yards, TOUCHDOWN." };
+  assert.deepEqual(holdPlays(held, [run, xp, fixed], false).plays.map((p) => p.id), ["10", "12", "21"]);
+  // Missing read after read, it was really taken out.
+  held = holdPlays(held, [run, xp], false);
+  assert.deepEqual(held.plays.map((p) => p.id), ["10", "11", "12"]);
+  assert.deepEqual(holdPlays(held, [run, xp], false).plays.map((p) => p.id), ["10", "12"]);
+  // The final read, at the whistle, is taken as it is.
+  assert.deepEqual(holdPlays(holdPlays(undefined, [run, td], false), [run], true).plays.map((p) => p.id), ["10"]);
 });

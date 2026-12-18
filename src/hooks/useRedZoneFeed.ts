@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GameStarters, GroupedStarter } from "@/lib/my-starters";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { LIVE_TTL_SECONDS } from "@/lib/live-clock";
-import { FeedCandidate, GamePlay, getGamePlays, isSamePlay, noteScoreboardSnap, playFirstSeenAt, playFromLastPlay, playersInPlay, runningClock } from "@/lib/play-by-play";
+import { FeedCandidate, GamePlay, getGamePlays, HeldPlays, holdPlays, isSamePlay, noteScoreboardSnap, playFirstSeenAt, playFromLastPlay, playersInPlay, runningClock } from "@/lib/play-by-play";
 import { checkAgainstOfficial, LinePlayer, linesForPlays, PlayLine } from "@/lib/play-lines";
 
 /** A play — with whichever of your starters were part of it (none, in the all-plays view, for most) — and everyone in it, a line each. */
@@ -44,9 +44,18 @@ function candidatesOf(players: GroupedStarter[]): FeedCandidate[] {
   return players.map((p) => ({ playerId: p.playerId, name: p.name, position: p.position, team: p.team }));
 }
 
+/** How long a play the scoreboard showed is kept on, once it has moved on, waiting for the play-by-play to have it. */
+const SCOREBOARD_KEEP_MS = 10 * 60_000;
+/** How many of each game's latest scoreboard plays are kept. */
+const SCOREBOARD_KEEP = 6;
+// Each game's latest plays as the scoreboard showed them, oldest first — kept after it moves on (to the try after
+// a touchdown, say) until the play-by-play has them, so a play shown isn't taken down before it's in.
+const scoreboardSeen = new Map<string, GamePlay[]>();
+
 /**
  * A game's plays, with the scoreboard's latest play added on the end until
- * the play-by-play catches up to it.
+ * the play-by-play catches up to it — and the ones it showed before that,
+ * while the game's on, until the play-by-play has those too.
  */
 export function withScoreboardPlay(game: NFLGame, plays: GamePlay[]): GamePlay[] {
   const live = game.live;
@@ -61,11 +70,27 @@ export function withScoreboardPlay(game: NFLGame, plays: GamePlay[]): GamePlay[]
     offense: live?.possession ?? null,
   });
   const last = live?.lastPlay;
-  if (!last) return plays;
-  const synthetic = playFromLastPlay(game.id, last, playFirstSeenAt(last.id), now);
-  // Caught up to: the same play, though the scoreboard may word a score its own way (see isSamePlay) — among the last
-  // few, a score's try and the kickoff after it maybe in by then too.
-  return plays.slice(-SAME_PLAY_REACH).some((p) => isSamePlay(p, synthetic)) || plays.some((p) => p.id === synthetic.id) ? plays : [...plays, synthetic];
+  const synthetic = last ? playFromLastPlay(game.id, last, playFirstSeenAt(last.id), now) : null;
+  const at = Date.now();
+  const seen = [...(scoreboardSeen.get(game.id) ?? []).filter((s) => s.id !== synthetic?.id && at - (s.at ?? 0) < SCOREBOARD_KEEP_MS), ...(synthetic ? [synthetic] : [])].slice(
+    -SCOREBOARD_KEEP
+  );
+  scoreboardSeen.set(game.id, seen);
+  // Only the latest once the game's not on (between quarters it can still be showing it).
+  const showing = game.state === "in" ? seen : synthetic ? [synthetic] : [];
+  const added: GamePlay[] = [];
+  let passed = false;
+  for (let i = showing.length - 1; i >= 0; i--) {
+    const play = showing[i];
+    // Caught up to: the same play, though the scoreboard may word a score its own way (see isSamePlay) — among the
+    // last few, a score's try and the kickoff after it maybe in by then too, and the plays shown since.
+    const reach = SAME_PLAY_REACH + (showing.length - 1 - i);
+    const caughtUp = plays.some((p) => p.id === play.id) || plays.slice(-reach).some((p) => isSamePlay(p, play));
+    if (caughtUp) passed = true;
+    // Not in, though a play shown after it is: the play-by-play has moved past it, put right or taken out.
+    else if (!passed) added.unshift(play);
+  }
+  return added.length > 0 ? [...plays, ...added] : plays;
 }
 
 /**
@@ -83,6 +108,10 @@ export function useGamePlays(games: GameStarters[]): Record<string, GamePlay[]> 
   const fetchedThrough = useRef(new Map<string, string | null>());
   /** Finished games whose final play-by-play is in hand. */
   const finalFetched = useRef(new Set<string>());
+  /** Each game's plays as last shown, with any a fresh read left out kept on for now (see holdPlays). */
+  const held = useRef(new Map<string, HeldPlays>());
+  /** Each game's last fresh read, so the same read handed back again isn't counted twice. */
+  const lastRead = useRef(new Map<string, GamePlay[]>());
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +125,16 @@ export function useGamePlays(games: GameStarters[]): Record<string, GamePlay[]> 
           if (final) finalFetched.current.delete(gameId);
         }
         if (cancelled && plays === null) return;
-        setPlaysByGame((prev) => (plays === null ? (gameId in prev ? prev : { ...prev, [gameId]: [] }) : { ...prev, [gameId]: plays }));
+        if (plays === null) {
+          setPlaysByGame((prev) => (gameId in prev ? prev : { ...prev, [gameId]: [] }));
+          return;
+        }
+        if (lastRead.current.get(gameId) === plays && !final) return;
+        lastRead.current.set(gameId, plays);
+        // A play already shown stays up until ESPN's put-right version of it is in, or it's really been taken out.
+        const next = holdPlays(held.current.get(gameId), plays, final);
+        held.current.set(gameId, next);
+        setPlaysByGame((prev) => (prev[gameId] === next.plays ? prev : { ...prev, [gameId]: next.plays }));
       });
     };
 
@@ -183,7 +221,7 @@ export function useRedZoneFeed(
       if (game.state === "pre") continue;
       const fetched = playsByGame[game.id] ?? [];
       const plays = withScoreboardPlay(game, fetched);
-      const added = plays === fetched ? null : JSON.stringify(plays[plays.length - 1]);
+      const added = plays === fetched ? null : JSON.stringify(plays.slice(fetched.length));
       // Worked out again as Sleeper's official lines change, and each minute (as plays age into its count).
       const key = [fetched, added, players.map((p) => p.playerId).join(), teamPlayers, scope, game.homeTeam, game.awayTeam, official, minute];
       const kept = byGame.get(game.id);

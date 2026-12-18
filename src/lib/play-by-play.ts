@@ -328,6 +328,66 @@ export function isSamePlay(play: GamePlay, last: GamePlay): boolean {
   return !yards || Number(yards[1]) === play.yards || new RegExp(`for ${yards[1]} yards?\\b`, "i").test(play.text);
 }
 
+/** How many fresh reads of the play-by-play in a row a play it already showed can be missing from before it's taken as removed. */
+const MISSES_TO_REMOVE = 3;
+
+/** A game's plays as last shown, and how many fresh reads in a row each one kept on has been missing from. */
+export interface HeldPlays {
+  plays: GamePlay[];
+  misses: Record<string, number>;
+}
+
+/** What sort of snap a play is, so a correction is only taken for one of its own sort: a try isn't the touchdown before it. */
+function playKind(play: GamePlay): string {
+  if (/extra point|two-point|conversion|\bpat\b/i.test(play.type)) return "try";
+  if (/kickoff/i.test(play.type)) return "kickoff";
+  if (/punt/i.test(play.type)) return "punt";
+  if (/field goal/i.test(play.type)) return "field goal";
+  return "scrimmage";
+}
+
+/** Run from the same snap: the same moment of the game, down, distance and spot, and the same sort of play. */
+function sameSnap(a: GamePlay, b: GamePlay): boolean {
+  return (
+    a.period === b.period &&
+    a.clock !== "" &&
+    a.clock === b.clock &&
+    a.downDistance === b.downDistance &&
+    a.yardsToEndzone === b.yardsToEndzone &&
+    playKind(a) === playKind(b) &&
+    (a.offense === b.offense || !a.offense || !b.offense)
+  );
+}
+
+/**
+ * A game's plays from a fresh read of the play-by-play, keeping on any play already shown that the read left out —
+ * as ESPN can, for a moment, while it corrects a play or adds the try after a score — until a new play turns up
+ * that replaces it (the same play reworded, or another run from the same snap), or it's been missing from
+ * MISSES_TO_REMOVE reads in a row and so was really taken out. The final read, at the whistle, is taken as it is.
+ */
+export function holdPlays(held: HeldPlays | undefined, fresh: GamePlay[], final: boolean): HeldPlays {
+  if (!held || final) return { plays: fresh, misses: {} };
+  const freshIds = new Set(fresh.map((p) => p.id));
+  const heldIds = new Set(held.plays.map((p) => p.id));
+  const newcomers = fresh.filter((p) => !heldIds.has(p.id));
+  const used = new Set<string>();
+  const kept: GamePlay[] = [];
+  const misses: Record<string, number> = {};
+  for (const play of held.plays) {
+    if (freshIds.has(play.id)) continue;
+    const replacement = newcomers.find((q) => !used.has(q.id) && ((q.period === play.period && isSamePlay(q, play)) || sameSnap(q, play)));
+    if (replacement) {
+      used.add(replacement.id);
+      continue;
+    }
+    const missed = (held.misses[play.id] ?? 0) + 1;
+    if (missed >= MISSES_TO_REMOVE) continue;
+    misses[play.id] = missed;
+    kept.push(play);
+  }
+  return { plays: kept.length > 0 ? [...fresh, ...kept].sort((a, b) => a.sequence - b.sequence) : fresh, misses };
+}
+
 /** A play's "big play" marks, for the feed's filter and badges. */
 export function isBigPlay(play: GamePlay): boolean {
   return play.scoring || play.turnover || play.yards >= 20 || play.redZone;
