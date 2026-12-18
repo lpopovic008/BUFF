@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import { BRACKET, CfpTeam, formatBracketPoints, ROUND_LABEL, ROUND_POINTS, slotChance, SlotSide, SlotView, slotWorth } from "@/lib/cfp-bracket";
+import { BRACKET, CfpTeam, formatBracketPoints, pickWorth, ROUND_LABEL, ROUND_POINTS, slotChance, SlotSide, SlotView, slotWorth } from "@/lib/cfp-bracket";
 
 // The playoff's bracket as it's drawn on the back wall, in its own px (scaled to the wall): tall, its rounds in columns
 // from left to right — the first round, the quarterfinals, the semifinals, the championship — each game its two teams,
@@ -54,7 +54,7 @@ export const SLOT_BOX: Record<string, SlotBox> = {
 };
 
 /** What a starred number's worth (see TeamRow): said under the bracket, after its star. */
-export const BEFORE_ODDS = "The round's points before odds: at kickoff a pick's worth those times its team's chance of losing.";
+export const BEFORE_ODDS = `Even odds till there's a line. A right pick pays its round's ${Object.values(ROUND_POINTS).join(" · ")} points × its team's chance of losing, at kickoff.`;
 
 /** The star by a number, up at its top right. */
 export function Star() {
@@ -133,6 +133,7 @@ export function BracketWall({
   onViewport,
   handle,
   footer,
+  tiebreaker,
 }: {
   slots: Map<string, SlotView>;
   canPick: boolean;
@@ -140,6 +141,8 @@ export function BracketWall({
   onViewport: (view: BracketViewport) => void;
   handle: React.Ref<BracketWallHandle>;
   footer?: React.ReactNode;
+  /** The championship's total points, as guessed (see Tiebreaker): open to change while `editable`. */
+  tiebreaker?: { value: string; editable: boolean; onChange: (value: string) => void };
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
@@ -234,6 +237,7 @@ export function BracketWall({
             ))}
           </svg>
           <Champion view={slots.get("F")} />
+          {tiebreaker ? <Tiebreaker view={slots.get("F")} {...tiebreaker} /> : null}
           {BRACKET.map((slot) => {
             const view = slots.get(slot.id);
             return view ? <GameBox key={slot.id} view={view} canPick={canPick} onPick={(teamId) => onPick(slot.id, teamId)} /> : null;
@@ -273,6 +277,35 @@ function Champion({ view }: { view: SlotView | undefined }) {
  * A team's logo, on a faint light in the ink — white on the dark theme, black on the light — just the size of the
  * logo's place, so a logo all black (or all white) still shows against the wall.
  */
+/**
+ * Under the championship, small: the tiebreaker — its two teams (as they stand, or as your picks have them), and the
+ * total points you guess they'll score between them. Closest wins a tie in the standings.
+ */
+function Tiebreaker({ view, value, editable, onChange }: { view: SlotView | undefined; value: string; editable: boolean; onChange: (value: string) => void }) {
+  const box = SLOT_BOX.F;
+  const [a, b] = (view?.sides ?? []).map((s) => (s.actual ?? s.picked)?.abbr || "TBD");
+  return (
+    <div className="absolute flex flex-col gap-1 px-1.5" style={{ left: box.x, width: box.w, top: box.cy + box.row + 18 }}>
+      <span className="text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">Tiebreaker</span>
+      <label className="flex items-center gap-2 text-[0.625rem] uppercase tracking-wide text-ink-secondary" title="The championship's total points, both teams together">
+        <span className="min-w-0 flex-1 truncate">
+          {a ?? "TBD"} · {b ?? "TBD"}
+        </span>
+        <input
+          inputMode="numeric"
+          value={value}
+          disabled={!editable}
+          maxLength={3}
+          placeholder="Total"
+          aria-label="Tiebreaker: the championship's total points"
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 3))}
+          className="w-12 border border-ink-muted/60 bg-page/70 px-1 py-0.5 text-right text-[0.6875rem] normal-case tabular-nums text-ink-primary placeholder:text-ink-muted focus:border-ink-primary focus:outline-none disabled:opacity-60"
+        />
+      </label>
+    </div>
+  );
+}
+
 function TeamLogo({ team, size }: { team: CfpTeam; size: number }) {
   const inset = Math.max(1, Math.round(size / 16));
   return (
@@ -319,7 +352,7 @@ function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; 
 /**
  * One of a game's teams: the one in it — or, till that's known, the one your picks put there, faint — its seed, logo
  * and name, and its score once it's on. Till then, with odds to go by, what picking it is worth (+7: the bigger the
- * underdog, the more), at its right edge — or, with no odds yet, its round's points as they are, starred (see
+ * underdog, the more), at its right edge — or, with no odds yet, what it's worth at even odds, starred (see
  * BEFORE_ODDS); your pick, once it's won, what it scored. Your pick to win the game is marked by a light fading out
  * from its left: in the good color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your
  * pick — or, your pick already, it's taken off.
@@ -340,8 +373,9 @@ function TeamRow({ side, view, canPick, onPick, small }: { side: SlotSide; view:
   const worth = side.actual && (chance !== null || (picked && view.right === true)) ? slotWorth(view, side.actual.id) : null;
   const scored = picked && view.right === true;
   const shownWorth = worth !== null && (scored || (!view.winner && game?.state !== "post")) ? worth : null;
-  // No odds yet (and nothing scored): the round's points, the odds not taken to them yet.
-  const roundWorth = shownWorth === null && team && chance === null && !view.winner && game?.state !== "post" ? ROUND_POINTS[view.slot.round] : null;
+  // No odds yet (and nothing scored): what it's worth at even odds — half its round's points, the two sides adding up
+  // to them, as a first-round game's do.
+  const roundWorth = shownWorth === null && team && chance === null && !view.winner && game?.state !== "post" ? pickWorth(view.slot.round, null) : null;
   return (
     <button
       type="button"

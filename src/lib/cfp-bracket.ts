@@ -13,21 +13,34 @@ export const ROUND_LABEL: Record<CfpRound, string> = { first: "First round", qua
  * times its team's chance of losing the game, as the sportsbooks had it (see pickWorth): picking a 90% favorite that
  * wins is worth a tenth of it, a 30% underdog that does, seven tenths.
  */
-export const ROUND_POINTS: Record<CfpRound, number> = { first: 10, quarter: 20, semi: 40, final: 80 };
+export const ROUND_POINTS: Record<CfpRound, number> = { first: 100, quarter: 200, semi: 400, final: 800 };
 
 /** How a right pick's scored, in a line. */
-export const SCORING_RULE = `A right pick scores its round's ${Object.values(ROUND_POINTS).join(" · ")} points times the team's chance of losing, by the sportsbooks' odds at kickoff: a 90% favorite that wins pays a tenth of them, a 30% underdog seven tenths. No odds yet: half.`;
+export const SCORING_RULE = `A right pick scores its round's ${Object.values(ROUND_POINTS).join(" · ")} points times the team's chance of losing, by the sportsbooks' odds at kickoff: a 90% favorite that wins pays a tenth of them, a 30% underdog seven tenths. No odds yet: half. Tied on points, the most points still possible ranks higher; then the tiebreaker closest to the championship's total points.`;
 
 /** A team's chance to win, when there are no odds to go by: a coin flip. */
 const EVEN = 0.5;
 
-/** What a right pick of a team with `chance` to win (null: no odds known) is worth in `round`, to a tenth of a point. */
+/** What a right pick of a team with `chance` to win (null: no odds known — even odds) is worth in `round`, in whole
+ * points: a game's two teams' worths add up to its round's points. */
 export function pickWorth(round: CfpRound, chance: number | null): number {
-  return Math.round(ROUND_POINTS[round] * (1 - (chance ?? EVEN)) * 10) / 10;
+  return Math.round(ROUND_POINTS[round] * (1 - (chance ?? EVEN)));
 }
 
-/** Points as they're shown: whole where they're whole, else to a tenth. */
-export const formatBracketPoints = (n: number): string => (Number.isInteger(Math.round(n * 10) / 10) ? String(Math.round(n)) : n.toFixed(1));
+/** Points as they're shown: whole. */
+export const formatBracketPoints = (n: number): string => String(Math.round(n));
+
+/** Where in a bracket's picks its tiebreaker's kept: the championship's total points, as guessed. */
+export const TIEBREAKER = "TB";
+
+/** A bracket's tiebreaker guess, if it has one. */
+export function tiebreakerOf(picks: BracketPicks): number | null {
+  const n = Number(picks[TIEBREAKER]);
+  return picks[TIEBREAKER] !== undefined && picks[TIEBREAKER] !== "" && Number.isFinite(n) ? n : null;
+}
+
+/** How many of the bracket's games a bracket picks (its tiebreaker not counted). */
+export const gamesPicked = (picks: BracketPicks) => BRACKET.filter((b) => picks[b.id]).length;
 
 /** A place in the bracket: a game, and the two places (or seeds) its teams come from. */
 export interface BracketSlot {
@@ -399,6 +412,10 @@ export function entryToSubmit(slots: Map<string, SlotView>, picks: BracketPicks,
     const team = kickedOff(view, now) ? entry?.[id] : picks[id];
     if (team) next[id] = team;
   }
+  // The tiebreaker, till the championship kicks off.
+  const final = slots.get("F");
+  const tiebreaker = final && kickedOff(final, now) ? entry?.[TIEBREAKER] : picks[TIEBREAKER];
+  if (tiebreaker) next[TIEBREAKER] = tiebreaker;
   return next;
 }
 
@@ -453,8 +470,7 @@ export function bracketScore(slots: Map<string, SlotView>): { points: number; po
       still += teams.length === 2 ? Math.max(...teams.map((t) => slotWorth(v, t.id))) : pickWorth(v.slot.round, null);
     }
   }
-  const tenth = (n: number) => Math.round(n * 10) / 10;
-  return { points: tenth(points), possible: tenth(points + still), picked };
+  return { points, possible: points + still, picked };
 }
 
 /** A team's chance to win a slot's game, by the odds held for it; null with none (or with the team not in it). */
@@ -585,24 +601,48 @@ export interface LeagueMember {
 /** A row of a league's standings. */
 export interface Standing {
   member: LeagueMember;
-  /** 1 for the leader — the same for anyone tied on points. */
+  /** 1 for the leader — the same for anyone tied (on points, possible points and the tiebreaker). */
   rank: number;
   points: number;
   possible: number;
   picked: number;
   /** Who they've picked to win it all. */
   champion: CfpTeam | null;
+  /** How far their tiebreaker's off the championship's total points, once it's played (null till then, or with none). */
+  tiebreakerOff: number | null;
 }
 
-/** A league's standings: most points first; tied, you first of them, then the rest alphabetically by name. */
+/** The championship's total points, once it's over. */
+function championshipTotal(slots: Map<string, SlotView>): number | null {
+  const game = slots.get("F")?.game;
+  if (!game || game.state !== "post") return null;
+  const scores = game.sides.map((s) => s.score);
+  return scores.every((n): n is number => n !== null) ? scores.reduce((a, b) => a + b, 0) : null;
+}
+
+/**
+ * A league's standings: most points first; then the most still possible (the bolder picks, underdogs paying more, ahead);
+ * then, once the championship's played, the tiebreaker closest to its total points; then, still tied, you first of them;
+ * then the rest alphabetically by name.
+ */
 export function standings(members: LeagueMember[], games: CfpGame[], now = Date.now()): Standing[] {
   const rows = members.map((member) => {
     const { slots } = bracketView(games, member.picks, now);
     const score = bracketScore(slots);
-    return { member, rank: 0, ...score, champion: slots.get("F")?.pick ?? null };
+    const total = championshipTotal(slots);
+    const guess = tiebreakerOf(member.picks);
+    return { member, rank: 0, ...score, champion: slots.get("F")?.pick ?? null, tiebreakerOff: total !== null && guess !== null ? Math.abs(guess - total) : null };
   });
-  // Tied, you're first of those you're tied with.
-  rows.sort((a, b) => b.points - a.points || Number(b.member.me) - Number(a.member.me) || a.member.name.localeCompare(b.member.name, undefined, { sensitivity: "base" }));
-  rows.forEach((row, i) => (row.rank = i > 0 && rows[i - 1].points === row.points ? rows[i - 1].rank : i + 1));
+  const off = (r: Standing) => r.tiebreakerOff ?? Infinity;
+  const tied = (a: Standing, b: Standing) => a.points === b.points && a.possible === b.possible && off(a) === off(b);
+  rows.sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.possible - a.possible ||
+      off(a) - off(b) ||
+      Number(b.member.me) - Number(a.member.me) ||
+      a.member.name.localeCompare(b.member.name, undefined, { sensitivity: "base" })
+  );
+  rows.forEach((row, i) => (row.rank = i > 0 && tied(rows[i - 1], row) ? rows[i - 1].rank : i + 1));
   return rows;
 }

@@ -24,8 +24,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?commish\.win$/, /^https:\/\/lpopovic008\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^capacitor:\/\/localhost$/];
 const SITE_ORIGIN = (Deno.env.get("SITE_ORIGIN") ?? "").replace(/\/+$/, "");
-/** The bracket's games: a submitted bracket with every one picked is in the global league. */
-const GAMES = 11;
+/** The bracket's games, by their places in it (as src/lib/cfp-bracket.ts has them): a submitted bracket with every one
+ * picked is in the global league. (A bracket's picks keep its tiebreaker too, under "TB": not a game.) */
+const SLOTS = ["FR1", "FR2", "FR3", "FR4", "QF1", "QF2", "QF3", "QF4", "SF1", "SF2", "F"];
 /** How many rows are read at a time. */
 const PAGE = 1000;
 /** What a username can be (as the app has it, see src/lib/bracket-leagues.ts). */
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
     const picks = row.bracketEntries?.[season];
     return picks && typeof picks === "object" ? picks : {};
   };
-  const chosen = body.action === "league" ? rows.filter(inLeague) : rows.filter((row) => Object.keys(picksOf(row)).length >= GAMES);
+  const chosen = body.action === "league" ? rows.filter(inLeague) : rows.filter((row) => SLOTS.every((slot) => picksOf(row)[slot]));
   if (body.action === "league" && chosen.length === 0) return reply({ error: "No league has that code." }, 404);
 
   const members = await Promise.all(

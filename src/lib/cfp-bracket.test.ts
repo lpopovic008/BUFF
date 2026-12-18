@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bracketScore, bracketView, CfpGame, entryToSubmit, samePicks, gameName, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withoutPick, withPick } from "./cfp-bracket";
+import { bracketScore, bracketView, CfpGame, entryToSubmit, gamesPicked, samePicks, gameName, tiebreakerOf, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withoutPick, withPick } from "./cfp-bracket";
 
 /** A team as ESPN's scoreboard lists it in a game. */
 const side = (id: string, rank: number, extra: Record<string, unknown> = {}) => ({
@@ -72,9 +72,9 @@ test("results score your picks, and a pick knocked out early can't come right", 
   assert.deepEqual(slots.get("QF1")!.sides.map((s) => s.actual?.id), [R(1), R(9)]);
   const score = bracketScore(slots);
   assert.equal(score.points, 0);
-  // No odds: every pick worth half its round's points. FR1 and QF1 gone; FR2 (5) still alive; the rest still to pick:
-  // FR3, FR4 (5 each), the three quarterfinals left (10 each), the semifinals (20 each) and the championship (40).
-  assert.equal(score.possible, 125);
+  // No odds: every pick worth half its round's points. FR1 and QF1 gone; FR2 (50) still alive; the rest still to pick:
+  // FR3, FR4 (50 each), the three quarterfinals left (100 each), the semifinals (200 each) and the championship (400).
+  assert.equal(score.possible, 1250);
   assert.equal(score.picked, 3);
 });
 
@@ -94,7 +94,7 @@ test("a league's standings: most points first, then you, then by name, ties shar
   const games = parseCfpGames({ events: done });
   const member = (name: string, picks: Record<string, string>) => ({ id: name, name, picks, me: false });
   const rows = standings([member("Ann", { FR1: R(8), FR2: R(5) }), member("Bo", { FR1: R(9), FR2: R(5), F: R(1) }), member("Cy", { FR1: R(9), FR2: R(5) })], games, Date.parse("2026-12-20T00:00Z"));
-  assert.deepEqual(rows.map((r) => [r.member.name, r.rank, r.points]), [["Bo", 1, 10], ["Cy", 1, 10], ["Ann", 3, 5]]);
+  assert.deepEqual(rows.map((r) => [r.member.name, r.rank, r.points]), [["Bo", 1, 100], ["Cy", 1, 100], ["Ann", 3, 50]]);
   assert.equal(rows[0].champion?.id, R(1));
   // Tied, you're first of those you're tied with, whatever your name.
   const mine = standings([member("Bo", { FR1: R(9), FR2: R(5) }), { ...member("Zed", { FR1: R(9), FR2: R(5) }), me: true }, member("Ann", { FR1: R(8) })], games, Date.parse("2026-12-20T00:00Z"));
@@ -107,11 +107,13 @@ test("a playoff game's name is its bowl's, sponsors left off", () => {
 });
 
 test("a right pick's worth: its round's points times its team's chance of losing", () => {
-  assert.equal(pickWorth("first", 0.9), 1);
-  assert.equal(pickWorth("quarter", 0.9), 2);
-  assert.equal(pickWorth("first", 0.3), 7);
-  assert.equal(pickWorth("final", 0.25), 60);
-  assert.equal(pickWorth("semi", null), 20);
+  assert.equal(pickWorth("first", 0.9), 10);
+  assert.equal(pickWorth("quarter", 0.9), 20);
+  assert.equal(pickWorth("first", 0.3), 70);
+  assert.equal(pickWorth("final", 0.25), 600);
+  assert.equal(pickWorth("semi", null), 200);
+  // Whole points, a game's two sides adding up to its round's.
+  assert.equal(pickWorth("first", 0.724) + pickWorth("first", 0.276), 100);
 });
 
 test("odds: moneylines with the book's cut taken out, else the point spread", () => {
@@ -156,8 +158,8 @@ test("each game's odds are held as they were at kickoff", () => {
   assert.equal(game.odds![R(9)], 0.137);
   const { slots } = bracketView(after.games, { FR1: R(9) }, Date.parse("2026-12-20T00:00Z"));
   assert.equal(slots.get("FR1")!.right, true);
-  assert.equal(slotWorth(slots.get("FR1")!, R(9)), 8.6);
-  assert.equal(bracketScore(slots).points, 8.6);
+  assert.equal(slotWorth(slots.get("FR1")!, R(9)), 86);
+  assert.equal(bracketScore(slots).points, 86);
 });
 
 test("submitting takes your picks, but keeps what you'd submitted for a game that's kicked off", () => {
@@ -185,4 +187,33 @@ test("a pick taken off takes off the later picks that counted on its team", () =
   assert.deepEqual(withoutPick(picks, "QF1"), { FR1: R(9), FR2: R(5) });
   assert.deepEqual(withoutPick({ FR1: R(9), QF1: R(1) }, "FR1"), { QF1: R(1) });
   assert.equal(withoutPick(picks, "QF2"), picks);
+});
+
+test("standings: tied on points, the most still possible first; then, the championship played, the closest tiebreaker", () => {
+  const member = (name: string, picks: Record<string, string>, me = false) => ({ id: name, name, picks, me });
+  const games = parseCfpGames({ events: [...first, ...quarters] });
+  const now = Date.parse("2026-12-18T00:00Z");
+  // No points, and no odds: every slot's worth half its round's points, picked or not — tied, sharing first.
+  const early = standings([member("Ann", { FR1: R(9) }), member("Bo", { FR1: R(9), QF1: R(9) })], games, now);
+  assert.deepEqual(early.map((r) => [r.member.name, r.rank]), [["Ann", 1], ["Bo", 1]]);
+  const final = event("11", "College Football Playoff National Championship", "2027-01-20T01:00Z", [side(R(1), 1, { winner: true, score: "30" }), side(R(2), 2, { score: "20" })], "post");
+  const played = parseCfpGames({ events: [...first, ...quarters, final] });
+  const rows = standings(
+    [member("Ann", { F: R(1), TB: "45" }), member("Bo", { F: R(1), TB: "52" }), member("Cy", { F: R(1) }, true), member("Di", { F: R(2), TB: "50" })],
+    played,
+    Date.parse("2027-01-21T00:00Z")
+  );
+  // The total's 50: Bo's 2 off, Ann's 5, Cy none; Di's pick was wrong.
+  assert.deepEqual(rows.map((r) => [r.member.name, r.rank, r.tiebreakerOff]), [["Bo", 1, 2], ["Ann", 2, 5], ["Cy", 3, null], ["Di", 4, 0]]);
+});
+
+test("the tiebreaker's submitted with the bracket till the championship kicks off, and isn't counted as a game", () => {
+  const games = parseCfpGames({ events: [...first, ...quarters] });
+  const now = Date.parse("2026-12-18T00:00Z");
+  const picks = { FR1: R(9), TB: "48" };
+  const { slots } = bracketView(games, picks, now);
+  assert.deepEqual(entryToSubmit(slots, picks, null, now), { FR1: R(9), TB: "48" });
+  assert.equal(gamesPicked(picks), 1);
+  assert.equal(tiebreakerOf(picks), 48);
+  assert.equal(tiebreakerOf({}), null);
 });

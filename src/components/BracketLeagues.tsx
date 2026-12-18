@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BracketPicks, CfpGame, formatBracketPoints, LeagueMember, SCORING_RULE, Standing, standings } from "@/lib/cfp-bracket";
+import { BracketPicks, CfpGame, formatBracketPoints, gamesPicked, LeagueMember, SCORING_RULE, Standing, standings } from "@/lib/cfp-bracket";
 import { cleanCode, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
 import { BracketLeague, getBracketEntry, getBracketLeagues, getUsername, onLocalWrite, saveBracketLeagues } from "@/lib/localStore";
 
@@ -206,6 +206,8 @@ export function BracketLeagues({
   picked,
   signedIn,
   onSignIn,
+  started,
+  onView,
 }: {
   state: BracketLeaguesState;
   games: CfpGame[];
@@ -213,14 +215,14 @@ export function BracketLeagues({
   picked: number;
   signedIn: boolean;
   onSignIn: () => void;
-}) {
+} & Viewing) {
   if (!signedIn) return <SignInForLeagues onSignIn={onSignIn} />;
   return (
     <div className="absolute inset-0 overflow-y-auto overscroll-contain pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="mx-auto flex max-w-xl flex-col gap-4">
         <JoinAndCreate state={state} row />
         <ScoringNote />
-        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} />
+        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} started={started} onView={onView} />
         {state.leagues.map((league) => (
           <LeagueCard
             key={league.code}
@@ -230,6 +232,8 @@ export function BracketLeagues({
             me={meIn(state, false)}
             games={games}
             onLeave={() => state.leave(league.code)}
+            started={started}
+            onView={onView}
           />
         ))}
       </div>
@@ -237,7 +241,15 @@ export function BracketLeagues({
   );
 }
 
-/** From tablet width up, the wall's left column: the standings of the league picked on the right (`code`; "" global). */
+/** Whether the playoff's under way (its first game kicked off), and seeing a member's bracket — open only then: before,
+ * no one's picks but yours are shown. */
+interface Viewing {
+  started: boolean;
+  onView: (member: LeagueMember) => void;
+}
+
+/** From tablet width up, the wall's left column: the standings of the league picked on the right (`code`; "" global),
+ * on the wall itself — no box round them. */
 export function BracketLeagueStandings({
   state,
   code,
@@ -245,6 +257,8 @@ export function BracketLeagueStandings({
   picked,
   signedIn,
   onSignIn,
+  started,
+  onView,
 }: {
   state: BracketLeaguesState;
   code: string;
@@ -252,7 +266,7 @@ export function BracketLeagueStandings({
   picked: number;
   signedIn: boolean;
   onSignIn: () => void;
-}) {
+} & Viewing) {
   if (!signedIn) return <SignInForLeagues onSignIn={onSignIn} />;
   const league = state.leagues.find((l) => l.code === code);
   return (
@@ -267,9 +281,12 @@ export function BracketLeagueStandings({
           games={games}
           onLeave={() => state.leave(league.code)}
           all
+          bare
+          started={started}
+          onView={onView}
         />
       ) : (
-        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} all />
+        <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} me={meIn(state, true)} games={games} all bare started={started} onView={onView} />
       )}
     </div>
   );
@@ -277,7 +294,7 @@ export function BracketLeagueStandings({
 
 /**
  * From tablet width up, the wall's right column: the leagues to pick from — the global leaderboard first, then yours —
- * the one picked (`code`) lit, its standings on the left; your name; and joining and making a league.
+ * the one picked (`code`) lit, its standings on the left — and, by the Add button at the top right, joining or making one.
  */
 export function BracketLeaguePicker({
   state,
@@ -292,12 +309,28 @@ export function BracketLeaguePicker({
   signedIn: boolean;
   onSignIn: () => void;
 }) {
+  const [adding, setAdding] = useState(false);
   if (!signedIn) return <SignInForLeagues onSignIn={onSignIn} />;
   const choices = [{ code: "", name: GLOBAL_NAME }, ...state.leagues];
   return (
     <div className="absolute inset-0 flex flex-col gap-4 overflow-y-auto overscroll-contain pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <section className="flex flex-col gap-1">
-        <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Leagues</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Leagues</h3>
+          <button
+            type="button"
+            aria-expanded={adding}
+            onClick={() => setAdding((was) => !was)}
+            className="border border-ink-muted/60 px-2 py-0.5 text-[0.625rem] font-bold uppercase tracking-wide text-ink-primary transition-colors hover:border-ink-primary"
+          >
+            {adding ? "Close" : "+ Add"}
+          </button>
+        </div>
+        {adding ? (
+          <div className="pb-2 pt-1">
+            <JoinAndCreate state={state} />
+          </div>
+        ) : null}
         <ul className="flex flex-col border border-ink-muted/50 bg-page/60">
           {choices.map((c) => {
             const on = c.code === code;
@@ -319,10 +352,6 @@ export function BracketLeaguePicker({
           })}
         </ul>
       </section>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Join or make a league</h3>
-        <JoinAndCreate state={state} />
-      </section>
     </div>
   );
 }
@@ -330,7 +359,7 @@ export function BracketLeaguePicker({
 /** You, as the standings have you: your submitted bracket under your username — in the global league, once it picks
  * every game. None till you've submitted one. */
 const meIn = (state: BracketLeaguesState, global: boolean): Mine | null =>
-  state.entry && (!global || Object.keys(state.entry).length >= GAMES) ? { name: state.username, picks: state.entry } : null;
+  state.entry && (!global || gamesPicked(state.entry) >= GAMES) ? { name: state.username, picks: state.entry } : null;
 
 interface Mine {
   name: string;
@@ -355,6 +384,9 @@ function LeagueCard({
   games,
   onLeave,
   all = false,
+  bare = false,
+  started,
+  onView,
 }: {
   title: string;
   note?: string;
@@ -365,7 +397,9 @@ function LeagueCard({
   onLeave?: () => void;
   /** Every row, not just the top SHOWN. */
   all?: boolean;
-}) {
+  /** On the wall itself, no box round it. */
+  bare?: boolean;
+} & Viewing) {
   // (Not reached, or not had yet — a league made just now isn't in anyone's synced data but yours: just you.)
   const rows = useMemo(() => (loaded ? standings(withMe("members" in loaded ? loaded.members : [], me), games) : null), [loaded, me, games]);
   const [copied, setCopied] = useState(false);
@@ -386,7 +420,7 @@ function LeagueCard({
   const mine = rows?.find((r) => r.member.me);
   const shown = rows ? (all ? rows : rows.slice(0, SHOWN)) : [];
   return (
-    <section className="flex flex-col gap-2 border border-ink-muted/50 bg-page/60 p-3">
+    <section className={`flex flex-col gap-2 ${bare ? "" : "border border-ink-muted/50 bg-page/60 p-3"}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-extrabold uppercase tracking-wide text-ink-primary">{title}</h3>
@@ -416,12 +450,12 @@ function LeagueCard({
       ) : rows && rows.length > 0 ? (
         <ol className="flex flex-col">
           {shown.map((row) => (
-            <StandingRow key={row.member.id} row={row} />
+            <StandingRow key={row.member.id} row={row} started={started} onView={onView} />
           ))}
           {mine && !shown.includes(mine) ? (
             <>
               <li aria-hidden className="text-center text-xs leading-none text-ink-muted">⋯</li>
-              <StandingRow row={mine} />
+              <StandingRow row={mine} started={started} onView={onView} />
             </>
           ) : null}
         </ol>
@@ -432,19 +466,37 @@ function LeagueCard({
   );
 }
 
-function StandingRow({ row }: { row: Standing }) {
+/**
+ * A row of the standings: its place, the name (yours in Pro's cyan), who they've picked to win it all, and their points
+ * of the most still possible. Before the playoff's under way, no one's champion but yours is shown; once it is, a name's
+ * tapped to see that bracket.
+ */
+function StandingRow({ row, started, onView }: { row: Standing } & Viewing) {
+  const me = row.member.me;
+  const champion = me || started ? row.champion : null;
   return (
-    <li className={`flex items-center gap-2 py-1 text-xs ${row.member.me ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>
+    <li className={`flex items-center gap-2 py-1 text-xs ${me ? "font-extrabold text-[var(--pro-cyan)]" : "text-ink-secondary"}`}>
       <span className="w-6 shrink-0 text-right tabular-nums text-ink-muted">{row.rank}</span>
-      <span className="min-w-0 flex-1 truncate">{row.member.name}</span>
-      {row.champion?.logo ? (
+      {started ? (
+        <button
+          type="button"
+          onClick={() => onView(row.member)}
+          title={me ? "Your bracket" : `${row.member.name}'s bracket`}
+          className="min-w-0 flex-1 truncate text-left underline decoration-transparent decoration-dotted underline-offset-2 transition-colors hover:decoration-current"
+        >
+          {row.member.name}
+        </button>
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{row.member.name}</span>
+      )}
+      {champion?.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- ESPN's own logo, on a static export
-        <img src={row.champion.logo} alt={row.champion.name} title={`Champion: ${row.champion.name}`} className="h-4 w-4 shrink-0 object-contain" />
+        <img src={champion.logo} alt={champion.name} title={`Champion: ${champion.name}`} className="h-4 w-4 shrink-0 object-contain" />
       ) : (
         <span className="h-4 w-4 shrink-0" />
       )}
-      <span className="w-10 shrink-0 text-right tabular-nums text-ink-primary">{formatBracketPoints(row.points)}</span>
-      <span className="w-14 shrink-0 text-right tabular-nums text-ink-muted">/ {formatBracketPoints(row.possible)}</span>
+      <span className={`w-12 shrink-0 text-right tabular-nums ${me ? "" : "text-ink-primary"}`}>{formatBracketPoints(row.points)}</span>
+      <span className="w-16 shrink-0 text-right tabular-nums text-ink-muted">/ {formatBracketPoints(row.possible)}</span>
     </li>
   );
 }
