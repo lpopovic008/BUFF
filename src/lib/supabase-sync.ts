@@ -75,6 +75,9 @@ export function mergeFirstSync(remote: AccountData, local: AccountData): Account
   const config: Partial<AppConfig> = { ...lc, ...rc, leagues };
   for (const key of ["sleeperUsername", "sleeperUserId", "googleClientId"] as const) config[key] = rc[key] ?? lc[key] ?? null;
   const both = (key: string) => ({ ...((local[key] as object) ?? {}), ...((remote[key] as object) ?? {}) });
+  // Bracket Challenge leagues: the account's, and any this device had joined besides.
+  const bracketLeagues = [...((remote.bracketLeagues as { code: string }[]) ?? [])];
+  for (const l of (local.bracketLeagues as { code: string }[]) ?? []) if (!bracketLeagues.some((r) => r.code === l.code)) bracketLeagues.push(l);
   const targets = [...new Set([...((remote.draftTargets as string[]) ?? []), ...((local.draftTargets as string[]) ?? [])])];
   return {
     ...local,
@@ -84,6 +87,9 @@ export function mergeFirstSync(remote: AccountData, local: AccountData): Account
     payoutPlans: both("payoutPlans"),
     recapLayouts: both("recapLayouts"),
     playerMarks: both("playerMarks"),
+    bracketPicks: both("bracketPicks"),
+    bracketLeagues,
+    bracketName: (remote.bracketName as string) || (local.bracketName as string) || "",
     theme: remote.theme && remote.theme !== "system" ? remote.theme : local.theme,
     exportTheme: remote.exportTheme && remote.exportTheme !== DEFAULT_EXPORT_THEME ? remote.exportTheme : local.exportTheme,
     // The account's logins, and any this device had for a site the account had none for.

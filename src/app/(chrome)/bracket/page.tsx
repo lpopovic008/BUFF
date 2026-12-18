@@ -1,0 +1,165 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { WallRoom } from "@/components/WallRoom";
+import { BracketWall, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
+import { BracketFloorMap } from "@/components/BracketFloorMap";
+import { BracketLeagues } from "@/components/BracketLeagues";
+import { Popup } from "@/components/ui/Popup";
+import { SignInChoices } from "@/components/AuthChoices";
+import { useSession } from "@/lib/auth";
+import { supabaseConfigured } from "@/lib/supabase";
+import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, getCfpGames, withPick } from "@/lib/cfp-bracket";
+import { getBracketPicks, onLocalWrite, saveBracketPicks } from "@/lib/localStore";
+import { cleanCode } from "@/lib/bracket-leagues";
+
+/** How often the games are read again while any's on or about to be (ms). */
+const LIVE_MS = 60_000;
+
+/** Where the horizon lies (a share of the room's height): higher than the other rooms', the wall's bracket given more of it. */
+const FLOOR_SHARE = 0.64;
+
+/**
+ * The Bracket Challenge: the College Football Playoff's bracket along the back wall — every game, who's in it, and
+ * your pick to win each, each pick open to change till its game kicks off — and on the floor a map of the whole
+ * bracket, the part the wall's showing marked out on it. Or, in its place on the wall, the leagues: yours, made or
+ * joined by a code, and the global one, every bracket with every game picked. Picks go with your account, so signing
+ * in's asked for first. Brought here by a league's invite link (?join=CODE), it's the leagues that are up, to join it.
+ */
+export default function BracketPage() {
+  const season = useMemo(() => cfpSeason(), []);
+  const { session, loaded } = useSession();
+  const signedIn = !supabaseConfigured || !!session;
+  // Asked to sign in on arrival; closed, the bracket's still there to look at.
+  const [asked, setAsked] = useState(false);
+  const askOpen = loaded && !signedIn && !asked;
+  // The bracket, or the leagues — and a league to join, from an invite link.
+  const [view, setView] = useState<"bracket" | "leagues">("bracket");
+  const [joinCode, setJoinCode] = useState<string | null>(null);
+  useEffect(() => {
+    const code = cleanCode(new URLSearchParams(window.location.search).get("join") ?? "");
+    if (!code) return;
+    queueMicrotask(() => {
+      setJoinCode(code);
+      setView("leagues");
+    });
+  }, []);
+
+  const [games, setGames] = useState<CfpGame[] | null | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    let timer = 0;
+    const load = async () => {
+      const got = await getCfpGames(season);
+      if (cancelled) return;
+      setGames((was) => got ?? (was && was.length ? was : null));
+      const soon = (got ?? []).some((g) => g.state === "in" || (g.state === "pre" && g.at !== null && g.at - Date.now() < 30 * 60_000));
+      timer = window.setTimeout(load, soon ? LIVE_MS : 5 * LIVE_MS);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [season]);
+
+  const [picks, setPicks] = useState<BracketPicks>({});
+  useEffect(() => {
+    const read = () => setPicks(getBracketPicks(String(season)));
+    read();
+    // (A sync from another device brings its picks in.)
+    return onLocalWrite(read);
+  }, [season]);
+  const pick = useCallback(
+    (slotId: string, teamId: string) => {
+      const next = withPick(getBracketPicks(String(season)), slotId, teamId);
+      saveBracketPicks(String(season), next);
+      setPicks(next);
+    },
+    [season]
+  );
+
+  // A minute's tick, so a game's pick closes as it kicks off.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const { slots } = useMemo(() => bracketView(games ?? [], picks, now), [games, picks, now]);
+  const score = bracketScore(slots);
+
+  const wall = useRef<BracketWallHandle>(null);
+  const [viewport, setViewport] = useState<BracketViewport | null>(null);
+
+  return (
+    <>
+      <WallRoom
+        title="Bracket Challenge"
+        floorShare={FLOOR_SHARE}
+        floor={
+          view === "bracket"
+            ? (room) => <BracketFloorMap room={room} slots={slots} viewport={viewport} onAim={(x, y, smooth) => wall.current?.centerOn(x, y, smooth)} />
+            : null
+        }
+      >
+        <section aria-label="Bracket" className="relative min-w-0 flex-1">
+          <div className="absolute inset-x-0 bottom-0 flex flex-col" style={{ top: "calc(var(--header-h, 0px) + 0.625rem)" }}>
+            {/* What it is, how you're doing, and the bracket or the leagues. */}
+            <div className="flex items-center justify-between gap-3 pb-2">
+              <div className="flex min-w-0 flex-col">
+                <h2 className="text-xs font-extrabold uppercase tracking-wide text-ink-primary sm:text-sm">
+                  Bracket Challenge <span className="font-semibold text-ink-muted">· CFP {season}–{String(season + 1).slice(2)}</span>
+                </h2>
+                {signedIn ? (
+                  <span className="text-[0.6875rem] tabular-nums text-ink-secondary sm:text-xs">
+                    <span className="font-extrabold text-ink-primary">{score.points}</span> pts · {score.possible} max · {score.picked} of 11 picked
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setAsked(false)} className="self-start text-[0.6875rem] font-bold uppercase tracking-wide text-ink-primary underline decoration-dotted sm:text-xs">
+                    Sign in to pick
+                  </button>
+                )}
+              </div>
+              <div role="tablist" aria-label="Bracket Challenge" className="flex shrink-0 border border-ink-muted/60 text-[0.6875rem] font-bold uppercase tracking-wide">
+                {(["bracket", "leagues"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === v}
+                    onClick={() => setView(v)}
+                    className={`px-2.5 py-1 transition-colors ${view === v ? "bg-ink-primary text-page" : "text-ink-secondary hover:text-ink-primary"}`}
+                  >
+                    {v === "bracket" ? "Bracket" : "Leagues"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="relative min-h-0 flex-1">
+              {view === "leagues" ? (
+                <BracketLeagues season={season} games={games ?? []} picked={score.picked} signedIn={signedIn} onSignIn={() => setAsked(false)} joinCode={joinCode} />
+              ) : games === undefined ? (
+                <p className="p-2 text-sm text-ink-secondary">Loading the playoff…</p>
+              ) : (
+                <>
+                  <BracketWall slots={slots} canPick={signedIn} onPick={pick} onViewport={setViewport} handle={wall} />
+                  {games === null ? (
+                    <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">Couldn&rsquo;t reach ESPN for the playoff&rsquo;s games.</p>
+                  ) : games.length === 0 ? (
+                    <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">The playoff&rsquo;s games aren&rsquo;t set yet.</p>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+      </WallRoom>
+      <Popup title="Bracket Challenge" open={askOpen} onClose={() => setAsked(true)}>
+        <p className="text-sm text-ink-secondary">
+          Sign in to pick the College Football Playoff, every game to the championship, and play your friends in a league of your own. Your picks are saved to your account.
+        </p>
+        <SignInChoices returnPath={joinCode ? `/bracket?join=${joinCode}` : "/bracket"} />
+      </Popup>
+    </>
+  );
+}

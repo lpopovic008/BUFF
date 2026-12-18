@@ -1,0 +1,367 @@
+// The College Football Playoff's bracket, for the Bracket Challenge: twelve teams, seeded 1–12. The four top seeds sit
+// out the first round; 5–12 play it on campus (8 v 9, 5 v 12, 7 v 10, 6 v 11), its winners going on to the top seeds
+// in the quarterfinals, then the semifinals and the championship. The games come from ESPN's college football
+// scoreboard for the postseason (the bowls among them, the playoff's picked out by their names); the bracket's shape
+// is fixed, so each game's found its place by the seeds in it.
+
+/** A round of the playoff, first to last. */
+export type CfpRound = "first" | "quarter" | "semi" | "final";
+
+export const ROUND_LABEL: Record<CfpRound, string> = { first: "First round", quarter: "Quarterfinals", semi: "Semifinals", final: "Championship" };
+/** What a right pick's worth, by round. */
+export const ROUND_POINTS: Record<CfpRound, number> = { first: 1, quarter: 2, semi: 4, final: 8 };
+
+/** A place in the bracket: a game, and the two places (or seeds) its teams come from. */
+export interface BracketSlot {
+  id: string;
+  round: CfpRound;
+  /** Where its two teams come from, top then bottom: a seed (a team in from the start), or another slot's winner. */
+  from: [number | string, number | string];
+}
+
+/** The bracket, its slots in round order: the left half (1, 8/9, 4, 5/12) over the right (2, 7/10, 3, 6/11). */
+export const BRACKET: BracketSlot[] = [
+  { id: "FR1", round: "first", from: [8, 9] },
+  { id: "FR2", round: "first", from: [5, 12] },
+  { id: "FR3", round: "first", from: [7, 10] },
+  { id: "FR4", round: "first", from: [6, 11] },
+  { id: "QF1", round: "quarter", from: [1, "FR1"] },
+  { id: "QF2", round: "quarter", from: [4, "FR2"] },
+  { id: "QF3", round: "quarter", from: [2, "FR3"] },
+  { id: "QF4", round: "quarter", from: [3, "FR4"] },
+  { id: "SF1", round: "semi", from: ["QF1", "QF2"] },
+  { id: "SF2", round: "semi", from: ["QF3", "QF4"] },
+  { id: "F", round: "final", from: ["SF1", "SF2"] },
+];
+const SLOT = new Map(BRACKET.map((s) => [s.id, s]));
+
+export interface CfpTeam {
+  id: string;
+  /** "Ohio State". */
+  name: string;
+  /** "OSU". */
+  abbr: string;
+  logo: string | null;
+  /** The playoff seed, 1–12, once known. */
+  seed: number | null;
+  /** Where it's ranked (the playoff committee's ranking, as ESPN has it), for working out seeds it doesn't give. */
+  rank: number | null;
+}
+
+export interface CfpGame {
+  id: string;
+  round: CfpRound;
+  /** The game's name: "Rose Bowl", "CFP First Round". */
+  name: string;
+  /** Kickoff, in ms. */
+  at: number | null;
+  state: "pre" | "in" | "post";
+  /** ESPN's short status: "Final", "Q3 4:12", "12/20 - 8:00 PM EST". */
+  status: string;
+  /** Its two teams, as ESPN lists them (null where it's still to be decided), with their scores. */
+  sides: { team: CfpTeam | null; score: number | null; winner: boolean }[];
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const num = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/** The playoff round a postseason game's name puts it in, or null for a bowl that's not in the playoff. */
+export function roundOf(name: string): CfpRound | null {
+  if (!/college football playoff|\bcfp\b/i.test(name)) return null;
+  if (/first round/i.test(name)) return "first";
+  if (/quarterfinal/i.test(name)) return "quarter";
+  if (/semifinal/i.test(name)) return "semi";
+  if (/championship/i.test(name)) return "final";
+  return null;
+}
+
+/** A playoff game's name, short: its bowl, sponsors left off ("Capital One Orange Bowl - CFP Quarterfinal": "Orange
+ * Bowl"), or the round's. */
+export function gameName(name: string, round: CfpRound): string {
+  const bowl = /\b(Rose|Sugar|Orange|Cotton|Fiesta|Peach) Bowl\b/i.exec(name);
+  return bowl ? `${bowl[1][0].toUpperCase()}${bowl[1].slice(1).toLowerCase()} Bowl` : ROUND_LABEL[round];
+}
+
+/** The playoff's games in ESPN's postseason scoreboard. Tolerates any missing or unexpected field. */
+export function parseCfpGames(data: unknown): CfpGame[] {
+  const events = isRecord(data) && Array.isArray(data.events) ? data.events : [];
+  const out: CfpGame[] = [];
+  for (const ev of events) {
+    if (!isRecord(ev)) continue;
+    const comp = Array.isArray(ev.competitions) && isRecord(ev.competitions[0]) ? ev.competitions[0] : null;
+    if (!comp) continue;
+    const notes = Array.isArray(comp.notes) ? comp.notes.map((n) => (isRecord(n) ? str(n.headline) : "")).join(" · ") : "";
+    const name = [notes, str(ev.name), str(ev.shortName)].find((n) => roundOf(n)) ?? "";
+    const round = roundOf(name);
+    if (!round) continue;
+    const status = isRecord(comp.status) ? comp.status : isRecord(ev.status) ? ev.status : {};
+    const type = isRecord(status.type) ? status.type : {};
+    const state = str(type.state);
+    const at = Date.parse(str(comp.date) || str(ev.date));
+    const competitors = Array.isArray(comp.competitors) ? comp.competitors.filter(isRecord) : [];
+    // Home listed first by ESPN's order isn't promised: the bracket orders them by seed anyway.
+    const sides = competitors.map((c) => {
+      const t = isRecord(c.team) ? c.team : {};
+      const id = str(t.id) || str(c.id);
+      const abbr = str(t.abbreviation);
+      const tbd = !id || id === "-1" || /^tbd$/i.test(abbr) || /^tbd$/i.test(str(t.displayName));
+      const rank = isRecord(c.curatedRank) ? num(c.curatedRank.current) : null;
+      const seed = num(c.seed);
+      const logos = Array.isArray(t.logos) ? t.logos.filter(isRecord) : [];
+      const team: CfpTeam | null = tbd
+        ? null
+        : {
+            id,
+            name: str(t.location) || str(t.shortDisplayName) || str(t.displayName) || abbr,
+            abbr: abbr || str(t.shortDisplayName),
+            logo: str(t.logo) || (logos[0] ? str(logos[0].href) : "") || null,
+            seed: seed !== null && seed >= 1 && seed <= 12 ? seed : null,
+            rank: rank !== null && rank > 0 && rank < 99 ? rank : null,
+          };
+      return { team, score: state === "pre" ? null : num(c.score), winner: c.winner === true };
+    });
+    out.push({
+      id: str(ev.id),
+      round,
+      name: gameName(name, round),
+      at: Number.isFinite(at) ? at : null,
+      state: state === "in" || state === "post" ? state : "pre",
+      status: str(type.shortDetail) || str(type.detail),
+      sides,
+    });
+  }
+  return out.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+}
+
+/**
+ * Each team's seed, by team id: ESPN's where it gives them; otherwise worked out from who plays when — the four with a
+ * quarterfinal and no first-round game are the top seeds, the rest 5–12 — each group in the order they're ranked.
+ */
+export function seedsOf(games: CfpGame[]): Map<string, number> {
+  const seeds = new Map<string, number>();
+  const teams = new Map<string, CfpTeam>();
+  for (const g of games) for (const s of g.sides) if (s.team) teams.set(s.team.id, s.team);
+  for (const t of teams.values()) if (t.seed) seeds.set(t.id, t.seed);
+  if (seeds.size >= 12) return seeds;
+  const inFirst = new Set(games.filter((g) => g.round === "first").flatMap((g) => g.sides.map((s) => s.team?.id).filter(Boolean) as string[]));
+  if (inFirst.size < 8) return seeds;
+  const byes = new Set(
+    games
+      .filter((g) => g.round === "quarter")
+      .flatMap((g) => g.sides.map((s) => s.team?.id).filter((id): id is string => !!id && !inFirst.has(id)))
+  );
+  if (byes.size !== 4) return seeds;
+  const byRank = (ids: Set<string>) => [...ids].sort((a, b) => (teams.get(a)?.rank ?? 99) - (teams.get(b)?.rank ?? 99));
+  const worked = new Map<string, number>();
+  byRank(byes).forEach((id, i) => worked.set(id, i + 1));
+  byRank(inFirst).forEach((id, i) => worked.set(id, i + 5));
+  return worked;
+}
+
+/** The seeds that can reach a slot: its own, and those of the slots feeding it. */
+function seedsInto(slotId: string): Set<number> {
+  const slot = SLOT.get(slotId);
+  const out = new Set<number>();
+  if (!slot) return out;
+  for (const f of slot.from) {
+    if (typeof f === "number") out.add(f);
+    else for (const s of seedsInto(f)) out.add(s);
+  }
+  return out;
+}
+
+/** Each slot's game, by slot id: placed by the seeds in it — a game with no team known yet, in kickoff order. */
+export function placeGames(games: CfpGame[], seeds: Map<string, number>): Map<string, CfpGame> {
+  const placed = new Map<string, CfpGame>();
+  const left: CfpGame[] = [];
+  for (const g of games) {
+    const known = g.sides.map((s) => (s.team ? seeds.get(s.team.id) : undefined)).filter((s): s is number => s !== undefined);
+    const slot = known.length > 0 ? BRACKET.find((b) => b.round === g.round && !placed.has(b.id) && known.every((s) => seedsInto(b.id).has(s))) : undefined;
+    if (slot) placed.set(slot.id, g);
+    else left.push(g);
+  }
+  for (const g of left) {
+    const open = BRACKET.find((b) => b.round === g.round && !placed.has(b.id));
+    if (open) placed.set(open.id, g);
+  }
+  return placed;
+}
+
+/** Your picks: the winner you've picked for each slot, by slot id — a team id. */
+export type BracketPicks = Record<string, string>;
+
+/** A side of a slot as it stands: the team actually in it (once known), and the one your picks put there. */
+export interface SlotSide {
+  actual: CfpTeam | null;
+  picked: CfpTeam | null;
+  /** Where it comes from: a seed, or the slot whose winner it is. */
+  from: number | string;
+}
+
+export interface SlotView {
+  slot: BracketSlot;
+  game: CfpGame | null;
+  sides: [SlotSide, SlotSide];
+  /** Who won it, once it's over. */
+  winner: CfpTeam | null;
+  /** Your pick for it, if you've one. */
+  pick: CfpTeam | null;
+  /** Your pick's still to be decided (null), right or wrong. */
+  right: boolean | null;
+  /** Picking's open: it hasn't kicked off, and there's a team on each side (in it, or by your picks). */
+  open: boolean;
+}
+
+/**
+ * The whole bracket as it stands, slot by slot: who's in each game (and who your picks put there), who won, and how
+ * each of your picks did.
+ */
+export function bracketView(games: CfpGame[], picks: BracketPicks, now = Date.now()): { slots: Map<string, SlotView>; teams: Map<string, CfpTeam> } {
+  const seeds = seedsOf(games);
+  const teams = new Map<string, CfpTeam>();
+  for (const g of games) for (const s of g.sides) if (s.team) teams.set(s.team.id, { ...s.team, seed: seeds.get(s.team.id) ?? s.team.seed });
+  const bySeed = new Map([...teams.values()].filter((t) => t.seed).map((t) => [t.seed!, t]));
+  const placed = placeGames(games, seeds);
+  const slots = new Map<string, SlotView>();
+  for (const slot of BRACKET) {
+    const game = placed.get(slot.id) ?? null;
+    const sides = slot.from.map((from): SlotSide => {
+      if (typeof from === "number") {
+        const t = bySeed.get(from) ?? null;
+        return { actual: t, picked: t, from };
+      }
+      const feeder = slots.get(from);
+      return { actual: feeder?.winner ?? null, picked: feeder?.pick ?? null, from };
+    }) as [SlotSide, SlotSide];
+    // Who's actually in it: from the game itself where it says (a team the bracket hadn't got to yet).
+    if (game) {
+      for (const s of game.sides) {
+        if (!s.team || sides.some((side) => side.actual?.id === s.team!.id)) continue;
+        const seed = teams.get(s.team.id)?.seed;
+        const into = sides.find((side) => !side.actual && (seed === undefined || seed === null || seedsUnder(side.from).has(seed)));
+        if (into) into.actual = teams.get(s.team.id) ?? s.team;
+      }
+    }
+    const won = game?.state === "post" ? game.sides.find((s) => s.winner)?.team : null;
+    const winner = won ? (teams.get(won.id) ?? won) : null;
+    const pickId = picks[slot.id];
+    const pick = pickId ? (teams.get(pickId) ?? null) : null;
+    const started = game ? game.state !== "pre" || (game.at !== null && game.at <= now) : false;
+    const pickable = sides.every((s) => s.actual || s.picked);
+    slots.set(slot.id, { slot, game, sides, winner, pick, right: pick && winner ? pick.id === winner.id : null, open: !started && pickable });
+  }
+  // A pick whose team's already out — beaten in an earlier round — can't come right.
+  for (const view of slots.values()) {
+    if (view.right !== null || !view.pick) continue;
+    if (eliminatedBefore(view.pick.id, view.slot.id, slots)) view.right = false;
+  }
+  return { slots, teams };
+}
+
+/** The seeds that can fill a side coming from `from`. */
+function seedsUnder(from: number | string): Set<number> {
+  return typeof from === "number" ? new Set([from]) : seedsInto(from);
+}
+
+/** Whether a team's lost a game before the slot (it can't be in it, then). */
+function eliminatedBefore(teamId: string, slotId: string, slots: Map<string, SlotView>): boolean {
+  const slot = SLOT.get(slotId);
+  if (!slot) return false;
+  return slot.from.some((f) => {
+    if (typeof f === "number") return false;
+    const feeder = slots.get(f);
+    if (!feeder) return false;
+    if (feeder.winner && feeder.winner.id !== teamId && feeder.sides.some((s) => s.actual?.id === teamId)) return true;
+    return eliminatedBefore(teamId, f, slots);
+  });
+}
+
+/** Your picks with `slotId`'s set to `teamId` — and any later pick that counted on the team it replaces taken off. */
+export function withPick(picks: BracketPicks, slotId: string, teamId: string): BracketPicks {
+  const was = picks[slotId];
+  const next: BracketPicks = { ...picks, [slotId]: teamId };
+  if (was && was !== teamId) {
+    // Every slot this one feeds, on up to the championship.
+    let at = slotId;
+    for (;;) {
+      const up = BRACKET.find((b) => b.from.includes(at));
+      if (!up) break;
+      if (next[up.id] === was) delete next[up.id];
+      at = up.id;
+    }
+  }
+  return next;
+}
+
+/** Your score so far, the most it could still come to (every pick still alive, and every game still to pick, right),
+ * and how many games you've picked. */
+export function bracketScore(slots: Map<string, SlotView>): { points: number; possible: number; picked: number } {
+  let points = 0;
+  let still = 0;
+  let picked = 0;
+  for (const v of slots.values()) {
+    const worth = ROUND_POINTS[v.slot.round];
+    if (v.pick) picked++;
+    if (v.right === true) points += worth;
+    else if (v.right === null && (v.pick || v.open || !v.game || v.game.state === "pre")) still += worth;
+  }
+  return { points, possible: points + still, picked };
+}
+
+const SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard";
+
+/** The season a date's playoff belongs to: the fall it started in (January's games are the season before's). */
+export function cfpSeason(now = new Date()): number {
+  return now.getMonth() < 6 ? now.getFullYear() - 1 : now.getFullYear();
+}
+
+/** The playoff's games for `season`, from ESPN's postseason scoreboard. Null when it couldn't be fetched. */
+export async function getCfpGames(season: number): Promise<CfpGame[] | null> {
+  try {
+    const url = `${SCOREBOARD_URL}?seasontype=3&groups=80&limit=200&dates=${season}1201-${season + 1}0131`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return parseCfpGames(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+/** A player in a league, as the bracket function hands them back (see supabase/functions/bracket). */
+export interface LeagueMember {
+  id: string;
+  name: string;
+  picks: BracketPicks;
+  /** It's you. */
+  me: boolean;
+}
+
+/** A row of a league's standings. */
+export interface Standing {
+  member: LeagueMember;
+  /** 1 for the leader — the same for anyone tied on points. */
+  rank: number;
+  points: number;
+  possible: number;
+  picked: number;
+  /** Who they've picked to win it all. */
+  champion: CfpTeam | null;
+}
+
+/** A league's standings: most points first, then the most still possible, then by name. */
+export function standings(members: LeagueMember[], games: CfpGame[], now = Date.now()): Standing[] {
+  const rows = members.map((member) => {
+    const { slots } = bracketView(games, member.picks, now);
+    const score = bracketScore(slots);
+    return { member, rank: 0, ...score, champion: slots.get("F")?.pick ?? null };
+  });
+  rows.sort((a, b) => b.points - a.points || b.possible - a.possible || a.member.name.localeCompare(b.member.name));
+  rows.forEach((row, i) => (row.rank = i > 0 && rows[i - 1].points === row.points ? rows[i - 1].rank : i + 1));
+  return rows;
+}

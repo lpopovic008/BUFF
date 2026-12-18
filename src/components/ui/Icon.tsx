@@ -385,6 +385,20 @@ export function SignOutIcon(props: IconProps) {
   );
 }
 
+/** A playoff bracket: two pairs of lines meeting, from either side, at a pedestal in the middle — the Bracket Challenge. */
+export function BracketIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M2.5 4h4v5.5h2" />
+      <path d="M2.5 15h4V9.5" />
+      <path d="M17.5 4h-4v5.5h-2" />
+      <path d="M17.5 15h-4V9.5" />
+      <path d="M10 9.5v4.5" />
+      <path d="M8 16.5h4" />
+    </svg>
+  );
+}
+
 export function UserIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

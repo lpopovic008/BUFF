@@ -33,3 +33,4 @@ jobs:
           # Called by a signed-in user, with their token.
           supabase functions deploy delete-account --project-ref "$PROJECT" --yes
           supabase functions deploy billing --project-ref "$PROJECT" --yes
+          supabase functions deploy bracket --project-ref "$PROJECT" --yes

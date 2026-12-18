@@ -18,6 +18,9 @@ const PAYOUT_PLANS_KEY = "commish:payout-plans";
 const RECAP_LAYOUTS_KEY = "commish:recap-layouts";
 const PLAYER_MARKS_KEY = "commish:player-marks";
 const VALUES_VIEW_KEY = "commish:values-view";
+const BRACKET_PICKS_KEY = "commish:bracket-picks";
+const BRACKET_LEAGUES_KEY = "commish:bracket-leagues";
+const BRACKET_NAME_KEY = "commish:bracket-name";
 
 export interface TrackedLeague {
   /** Sleeper's id for it, or for a league on another site, one saying which site, season and league (see sites/ids). */
@@ -367,6 +370,71 @@ export function saveBowlPicks(leagueId: string, season: string, week: number, pi
   writeBowlPicks(all);
 }
 
+/** Your Bracket Challenge picks, by season ("2026"): each playoff game's (by its place in the bracket) winner, a team id. */
+function readBracketPicks(): Record<string, Record<string, string>> {
+  if (!isBrowser()) return {};
+  try {
+    const raw = window.localStorage.getItem(BRACKET_PICKS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeBracketPicks(picks: Record<string, Record<string, string>>): void {
+  if (!isBrowser()) return;
+  window.localStorage.setItem(BRACKET_PICKS_KEY, JSON.stringify(picks));
+  notifyLocalWrite();
+}
+
+export function getBracketPicks(season: string): Record<string, string> {
+  return readBracketPicks()[season] ?? {};
+}
+
+export function saveBracketPicks(season: string, picks: Record<string, string>): void {
+  writeBracketPicks({ ...readBracketPicks(), [season]: picks });
+}
+
+/** A Bracket Challenge league you're in: its code (all a league is — see supabase/functions/bracket), and its name. */
+export interface BracketLeague {
+  code: string;
+  name: string;
+  /** You made it. */
+  owner?: boolean;
+}
+
+export function getBracketLeagues(): BracketLeague[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = window.localStorage.getItem(BRACKET_LEAGUES_KEY);
+    return raw ? (JSON.parse(raw) as BracketLeague[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveBracketLeagues(leagues: BracketLeague[]): void {
+  if (!isBrowser()) return;
+  window.localStorage.setItem(BRACKET_LEAGUES_KEY, JSON.stringify(leagues));
+  notifyLocalWrite();
+}
+
+/** The name your bracket goes by in its leagues' standings. */
+export function getBracketName(): string {
+  if (!isBrowser()) return "";
+  try {
+    return window.localStorage.getItem(BRACKET_NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveBracketName(name: string): void {
+  if (!isBrowser()) return;
+  window.localStorage.setItem(BRACKET_NAME_KEY, name);
+  notifyLocalWrite();
+}
+
 /**
  * Draft Room's tagged/marked target players — keyed by player identity
  * (position-name, see draftPoolKey), not grid position, so a tag survives a
@@ -681,6 +749,9 @@ export function exportAllData(): string {
       recapLayouts: readRecapLayouts(),
       playerMarks: getPlayerMarks(),
       valuesView: getValuesView(),
+      bracketPicks: readBracketPicks(),
+      bracketLeagues: getBracketLeagues(),
+      bracketName: getBracketName(),
     },
     null,
     2
@@ -697,6 +768,9 @@ export function importAllData(json: string): void {
     recapLayouts?: Record<string, string[]>;
     playerMarks?: Record<string, PlayerMark>;
     valuesView?: ValuesView;
+    bracketPicks?: Record<string, Record<string, string>>;
+    bracketLeagues?: BracketLeague[];
+    bracketName?: string;
   };
   if (parsed.config) saveConfig(parsed.config);
   if (parsed.recaps) writeRecaps(parsed.recaps);
@@ -706,4 +780,7 @@ export function importAllData(json: string): void {
   if (parsed.recapLayouts) writeRecapLayouts(parsed.recapLayouts);
   if (parsed.playerMarks) savePlayerMarks(parsed.playerMarks);
   if (parsed.valuesView) saveValuesView({ ...DEFAULT_VALUES_VIEW, ...parsed.valuesView });
+  if (parsed.bracketPicks) writeBracketPicks(parsed.bracketPicks);
+  if (parsed.bracketLeagues) saveBracketLeagues(parsed.bracketLeagues);
+  if (typeof parsed.bracketName === "string") saveBracketName(parsed.bracketName);
 }

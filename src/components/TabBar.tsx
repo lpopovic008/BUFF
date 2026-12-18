@@ -3,19 +3,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, LeagueRoomIcon, SwapIcon, TrendIcon, UserIcon } from "@/components/ui/Icon";
+import { BracketIcon, HomeIcon, LeagueRoomIcon, SwapIcon, TrendIcon, UserIcon } from "@/components/ui/Icon";
 import { useProMember } from "@/lib/billing";
 import { NEON_STOPS } from "@/lib/neon";
 import { PageViews, usePageViews } from "@/lib/page-views";
 
+/** Profile & settings: from tablet width up and on a phone alike, a button at the header's right (see NavBar). */
+export function profilePage(pathname: string) {
+  return { href: "/settings", label: "Profile & settings", icon: UserIcon, active: pathname === "/settings" || pathname.startsWith("/settings/") };
+}
+
 /**
- * The app's pages, in order, and whether each is the one at `pathname` — the phone's tab bar and the header's tabs
- * alike. Home among them (`home`) only in the phone's tab bar: in the header, the logo's home.
+ * The app's pages, in order, and whether each is the one at `pathname` — the phone's tab bar (`home`: Home among them)
+ * and, Home left out, the header's tabs from tablet width up, where the logo's home.
  */
 export function appPages(pathname: string, home = false) {
   const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   return [
-    { href: "/settings", label: "Profile & settings", icon: UserIcon, active: at("/settings") },
+    { href: "/bracket", label: "Bracket", icon: BracketIcon, active: at("/bracket") },
     { href: "/league", label: "League", icon: LeagueRoomIcon, active: at("/league") || at("/team") },
     ...(home ? [{ href: "/", label: "Home", icon: HomeIcon, active: pathname === "/" }] : []),
     { href: "/values", label: "Values", icon: TrendIcon, active: at("/values") },
@@ -24,7 +29,7 @@ export function appPages(pathname: string, home = false) {
 }
 
 /** The pages standing in the room, whose floor runs right under the tab bar to the screen's bottom. */
-const ROOM_PAGES = new Set(["/", "/league", "/values", "/monitor", "/settings"]);
+const ROOM_PAGES = new Set(["/", "/league", "/values", "/monitor", "/settings", "/bracket"]);
 
 // Each button is its whole column of the bar, to tap — not lit, nor, tapped, given the phone's own grey flash over the
 // column. The one you're on is told by its icon alone: grown well into the room its column has round it, and drawn in
@@ -40,9 +45,9 @@ const iconClass = (active: boolean) =>
 const NEON_ID = "tabbar-neon";
 
 /**
- * On a phone, the app's pages along the bottom of the screen: Profile & settings,
+ * On a phone, the app's pages along the bottom of the screen: the Bracket Challenge,
  * League, Home, Values and Trades — wider, the header has them (see NavBar), Home
- * there the logo. On a page with views of its own (the League's, the Trades', see
+ * there the logo. (Profile & settings is at the header's right, on a phone too.) On a page with views of its own (the League's, the Trades', see
  * PageViews), its button fans its other views out over it in a straight row (see
  * ViewFan) — at once when it's gone to, and at a press when it's up; pressed again, it
  * puts up the view it opens on, and a view picked from the fan is put up, the fan
