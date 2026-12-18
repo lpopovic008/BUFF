@@ -9,7 +9,7 @@ import { Popup } from "@/components/ui/Popup";
 import { SignInChoices } from "@/components/AuthChoices";
 import { useSession } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
-import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, getCfpGames, withPick } from "@/lib/cfp-bracket";
+import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, formatBracketPoints, getCfpGames, holdOdds, SCORING_RULE, withPick } from "@/lib/cfp-bracket";
 import { getBracketPicks, onLocalWrite, saveBracketPicks } from "@/lib/localStore";
 import { cleanCode } from "@/lib/bracket-leagues";
 import { TABLET_UP } from "@/lib/layout";
@@ -19,6 +19,24 @@ const LIVE_MS = 60_000;
 
 /** Where the horizon lies (a share of the room's height): higher than the other rooms', the wall's bracket given more of it. */
 const FLOOR_SHARE = 0.64;
+
+/** Where each game's odds are held as they were at kickoff, in this browser (see holdOdds). */
+const oddsKey = (season: number) => `commish:bracket-odds:${season}`;
+function readHeldOdds(season: number): Record<string, Record<string, number>> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(oddsKey(season)) ?? "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+function saveHeldOdds(season: number, held: Record<string, Record<string, number>>) {
+  try {
+    localStorage.setItem(oddsKey(season), JSON.stringify(held));
+  } catch {
+    // (Not kept, then: ESPN's own are used.)
+  }
+}
 
 /** Heard as the screen crosses tablet width. */
 const onTabletChange = (fn: () => void) => {
@@ -73,8 +91,15 @@ export default function BracketPage() {
     let cancelled = false;
     let timer = 0;
     const load = async () => {
-      const got = await getCfpGames(season);
+      const fetched = await getCfpGames(season);
       if (cancelled) return;
+      // Each game's odds as they stood at kickoff.
+      let got = fetched;
+      if (fetched) {
+        const held = holdOdds(fetched, readHeldOdds(season));
+        saveHeldOdds(season, held.held);
+        got = held.games;
+      }
       setGames((was) => got ?? (was && was.length ? was : null));
       const soon = (got ?? []).some((g) => g.state === "in" || (g.state === "pre" && g.at !== null && g.at - Date.now() < 30 * 60_000));
       timer = window.setTimeout(load, soon ? LIVE_MS : 5 * LIVE_MS);
@@ -150,7 +175,11 @@ export default function BracketPage() {
                 </h2>
                 {signedIn ? (
                   <span className="text-[0.6875rem] tabular-nums text-ink-secondary sm:text-xs">
-                    <span className="font-extrabold text-ink-primary">{score.points}</span> pts · {score.possible} max · {score.picked} of 11 picked
+                    <span className="font-extrabold text-ink-primary">{formatBracketPoints(score.points)}</span> pts · {formatBracketPoints(score.possible)} max · {score.picked} of 11 picked
+                    <span className="max-md:hidden" title={SCORING_RULE}>
+                      {" "}
+                      · underdogs pay more
+                    </span>
                   </span>
                 ) : (
                   <button type="button" onClick={() => setAsked(false)} className="self-start text-[0.6875rem] font-bold uppercase tracking-wide text-ink-primary underline decoration-dotted sm:text-xs">

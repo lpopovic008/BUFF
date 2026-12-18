@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bracketScore, bracketView, gameName, parseCfpGames, roundOf, seedsOf, standings, withPick } from "./cfp-bracket";
+import { bracketScore, bracketView, CfpGame, gameName, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withPick } from "./cfp-bracket";
 
 /** A team as ESPN's scoreboard lists it in a game. */
 const side = (id: string, rank: number, extra: Record<string, unknown> = {}) => ({
@@ -72,8 +72,9 @@ test("results score your picks, and a pick knocked out early can't come right", 
   assert.deepEqual(slots.get("QF1")!.sides.map((s) => s.actual?.id), [R(1), R(9)]);
   const score = bracketScore(slots);
   assert.equal(score.points, 0);
-  // Out of 28 in all: FR1 (1) and QF1 (2) gone.
-  assert.equal(score.possible, 25);
+  // No odds: every pick worth half its round's points. FR1 and QF1 gone; FR2 (5) still alive; the rest still to pick:
+  // FR3, FR4 (5 each), the three quarterfinals left (10 each), the semifinals (20 each) and the championship (40).
+  assert.equal(score.possible, 125);
   assert.equal(score.picked, 3);
 });
 
@@ -93,11 +94,65 @@ test("a league's standings: most points first, then by name, ties sharing a plac
   const games = parseCfpGames({ events: done });
   const member = (name: string, picks: Record<string, string>) => ({ id: name, name, picks, me: false });
   const rows = standings([member("Ann", { FR1: R(8), FR2: R(5) }), member("Bo", { FR1: R(9), FR2: R(5), F: R(1) }), member("Cy", { FR1: R(9), FR2: R(5) })], games, Date.parse("2026-12-20T00:00Z"));
-  assert.deepEqual(rows.map((r) => [r.member.name, r.rank, r.points]), [["Bo", 1, 2], ["Cy", 1, 2], ["Ann", 3, 1]]);
+  assert.deepEqual(rows.map((r) => [r.member.name, r.rank, r.points]), [["Bo", 1, 10], ["Cy", 1, 10], ["Ann", 3, 5]]);
   assert.equal(rows[0].champion?.id, R(1));
 });
 
 test("a playoff game's name is its bowl's, sponsors left off", () => {
   assert.equal(gameName("Capital One Orange Bowl - CFP Quarterfinal", "quarter"), "Orange Bowl");
   assert.equal(gameName("College Football Playoff First Round", "first"), "First round");
+});
+
+test("a right pick's worth: its round's points times its team's chance of losing", () => {
+  assert.equal(pickWorth("first", 0.9), 1);
+  assert.equal(pickWorth("quarter", 0.9), 2);
+  assert.equal(pickWorth("first", 0.3), 7);
+  assert.equal(pickWorth("final", 0.25), 60);
+  assert.equal(pickWorth("semi", null), 20);
+});
+
+test("odds: moneylines with the book's cut taken out, else the point spread", () => {
+  const home = { team: { id: "H", name: "Home", abbr: "HOM", logo: null, seed: null, rank: null }, home: true };
+  const away = { team: { id: "A", name: "Away", abbr: "AWY", logo: null, seed: null, rank: null }, home: false };
+  const ml = oddsOf([{ homeTeamOdds: { moneyLine: -300 }, awayTeamOdds: { moneyLine: 250 } }], [away, home])!;
+  assert.equal(ml.H, 0.724);
+  assert.equal(ml.A, 0.276);
+  // ESPN's newer shape: the closing line's.
+  const close = oddsOf([{ moneyline: { home: { open: { odds: "-110" }, close: { odds: "+150" } }, away: { close: { odds: "-180" } } } }], [away, home])!;
+  assert.ok(close.A > 0.6 && close.H < 0.4);
+  const spread = oddsOf([{ details: "AWY -7.5" }], [away, home])!;
+  assert.ok(spread.A > 0.65 && spread.A < 0.75);
+  assert.equal(oddsOf([{ details: "PK" }], [away, home])!.H, 0.5);
+  assert.equal(oddsOf([], [away, home]), null);
+});
+
+test("each game's odds are held as they were at kickoff", () => {
+  const scoreboard = (state: string, ml: [number, number]) =>
+    parseCfpGames({
+      events: [
+        {
+          id: "1",
+          date: "2026-12-19T01:00Z",
+          competitions: [
+            {
+              date: "2026-12-19T01:00Z",
+              notes: [{ headline: "College Football Playoff First Round" }],
+              status: { type: { state } },
+              competitors: [side(R(9), 9, { homeAway: "away", winner: state === "post" }), side(R(8), 8, { homeAway: "home" })],
+              odds: [{ homeTeamOdds: { moneyLine: ml[0] }, awayTeamOdds: { moneyLine: ml[1] } }],
+            },
+          ],
+        },
+      ],
+    });
+  const before = holdOdds(scoreboard("pre", [-900, 600]), {});
+  assert.equal(before.held["1"][R(8)], 0.863);
+  // Over, ESPN's odds since moved: the ones at kickoff still count.
+  const after = holdOdds(scoreboard("post", [-150, 130]), before.held);
+  const game: CfpGame = after.games[0];
+  assert.equal(game.odds![R(9)], 0.137);
+  const { slots } = bracketView(after.games, { FR1: R(9) }, Date.parse("2026-12-20T00:00Z"));
+  assert.equal(slots.get("FR1")!.right, true);
+  assert.equal(slotWorth(slots.get("FR1")!, R(9)), 8.6);
+  assert.equal(bracketScore(slots).points, 8.6);
 });

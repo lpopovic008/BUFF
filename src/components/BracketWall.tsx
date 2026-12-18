@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import { BRACKET, CfpTeam, ROUND_LABEL, SlotSide, SlotView } from "@/lib/cfp-bracket";
+import { BRACKET, CfpTeam, formatBracketPoints, ROUND_LABEL, slotChance, SlotSide, SlotView, slotWorth } from "@/lib/cfp-bracket";
 
 // The playoff's bracket as it's drawn on the back wall, in its own px (scaled to the wall): tall, its rounds in columns
 // from left to right — the first round, the quarterfinals, the semifinals, the championship — each game a box of its
@@ -237,8 +237,9 @@ function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; 
 
 /**
  * One of a game's teams: the one in it — or, till that's known, the one your picks put there, faint — its seed, logo
- * and name, and its score once it's on. Your pick to win the game is outlined: in the good color once it has, the bad
- * once it can't. Tapped, while the game's still to kick off, it's your pick.
+ * and name, and its score once it's on. Till then, with odds to go by, what picking it is worth (+7: the bigger the
+ * underdog, the more); your pick, once it's won, what it scored. Your pick to win the game is outlined: in the good
+ * color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your pick.
  */
 function TeamRow({ side, view, index, canPick, onPick }: { side: SlotSide; view: SlotView; index: number; canPick: boolean; onPick: (teamId: string) => void }) {
   const team = side.actual ?? side.picked;
@@ -251,13 +252,19 @@ function TeamRow({ side, view, index, canPick, onPick }: { side: SlotSide; view:
   const color = picked ? (view.right === true ? "var(--status-good)" : view.right === false ? "var(--status-critical)" : "var(--ink-primary)") : null;
   const tappable = canPick && view.open && !!team;
   const seed = team?.seed ?? (typeof side.from === "number" ? side.from : null);
+  // What picking it's worth (with odds to go by, the game still to be played), or what your pick scored.
+  const chance = side.actual ? slotChance(view, side.actual.id) : null;
+  const worth = side.actual && (chance !== null || (picked && view.right === true)) ? slotWorth(view, side.actual.id) : null;
+  const scored = picked && view.right === true;
+  const shownWorth = worth !== null && (scored || (!view.winner && game?.state !== "post")) ? worth : null;
   return (
     <button
       type="button"
       disabled={!tappable}
       onClick={() => team && onPick(team.id)}
       aria-pressed={tappable ? picked : undefined}
-      aria-label={team ? `${team.name}${picked ? ", your pick" : ""}` : "To be decided"}
+      aria-label={team ? `${team.name}${picked ? ", your pick" : ""}${chance !== null ? `, ${Math.round(chance * 100)}% to win` : ""}${shownWorth !== null ? `, worth ${formatBracketPoints(shownWorth)}` : ""}` : "To be decided"}
+      title={team && chance !== null ? `${Math.round(chance * 100)}% to win · a right pick's worth ${formatBracketPoints(worth ?? 0)}` : undefined}
       className={`relative flex items-center gap-1.5 px-1.5 text-left text-[0.6875rem] leading-none transition-colors ${index === 0 ? "border-b border-ink-muted/30" : ""} ${
         tappable ? "cursor-pointer hover:bg-[color-mix(in_srgb,var(--ink-primary)_10%,transparent)] active:scale-[0.98]" : "cursor-default"
       }`}
@@ -275,6 +282,9 @@ function TeamRow({ side, view, index, canPick, onPick }: { side: SlotSide; view:
       >
         {team ? team.abbr || team.name : "TBD"}
       </span>
+      {shownWorth !== null ? (
+        <span className={`shrink-0 text-[0.5625rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}>+{formatBracketPoints(shownWorth)}</span>
+      ) : null}
       {score !== null ? <span className={`shrink-0 tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score}</span> : null}
     </button>
   );

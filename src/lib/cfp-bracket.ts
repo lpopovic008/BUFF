@@ -8,8 +8,26 @@
 export type CfpRound = "first" | "quarter" | "semi" | "final";
 
 export const ROUND_LABEL: Record<CfpRound, string> = { first: "First round", quarter: "Quarterfinals", semi: "Semifinals", final: "Championship" };
-/** What a right pick's worth, by round. */
-export const ROUND_POINTS: Record<CfpRound, number> = { first: 1, quarter: 2, semi: 4, final: 8 };
+/**
+ * A round's points: what a right pick in it's worth, at most — doubling round on round. A right pick's worth this much
+ * times its team's chance of losing the game, as the sportsbooks had it (see pickWorth): picking a 90% favorite that
+ * wins is worth a tenth of it, a 30% underdog that does, seven tenths.
+ */
+export const ROUND_POINTS: Record<CfpRound, number> = { first: 10, quarter: 20, semi: 40, final: 80 };
+
+/** How a right pick's scored, in a line. */
+export const SCORING_RULE = `A right pick scores its round's ${Object.values(ROUND_POINTS).join(" · ")} points times the team's chance of losing, by the sportsbooks' odds at kickoff: a 90% favorite that wins pays a tenth of them, a 30% underdog seven tenths. No odds yet: half.`;
+
+/** A team's chance to win, when there are no odds to go by: a coin flip. */
+const EVEN = 0.5;
+
+/** What a right pick of a team with `chance` to win (null: no odds known) is worth in `round`, to a tenth of a point. */
+export function pickWorth(round: CfpRound, chance: number | null): number {
+  return Math.round(ROUND_POINTS[round] * (1 - (chance ?? EVEN)) * 10) / 10;
+}
+
+/** Points as they're shown: whole where they're whole, else to a tenth. */
+export const formatBracketPoints = (n: number): string => (Number.isInteger(Math.round(n * 10) / 10) ? String(Math.round(n)) : n.toFixed(1));
 
 /** A place in the bracket: a game, and the two places (or seeds) its teams come from. */
 export interface BracketSlot {
@@ -60,6 +78,8 @@ export interface CfpGame {
   status: string;
   /** Its two teams, as ESPN lists them (null where it's still to be decided), with their scores. */
   sides: { team: CfpTeam | null; score: number | null; winner: boolean }[];
+  /** Each team's chance to win it (by team id), from the sportsbooks' odds ESPN gives — null with none. */
+  odds: Record<string, number> | null;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -125,7 +145,7 @@ export function parseCfpGames(data: unknown): CfpGame[] {
             seed: seed !== null && seed >= 1 && seed <= 12 ? seed : null,
             rank: rank !== null && rank > 0 && rank < 99 ? rank : null,
           };
-      return { team, score: state === "pre" ? null : num(c.score), winner: c.winner === true };
+      return { team, score: state === "pre" ? null : num(c.score), winner: c.winner === true, home: str(c.homeAway) === "home" };
     });
     out.push({
       id: str(ev.id),
@@ -134,10 +154,92 @@ export function parseCfpGames(data: unknown): CfpGame[] {
       at: Number.isFinite(at) ? at : null,
       state: state === "in" || state === "post" ? state : "pre",
       status: str(type.shortDetail) || str(type.detail),
-      sides,
+      sides: sides.map(({ team, score, winner }) => ({ team, score, winner })),
+      odds: oddsOf(comp.odds, sides),
     });
   }
   return out.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+}
+
+/** A moneyline as ESPN writes it — -300, "+250", "EVEN" — as a number. */
+function moneyline(v: unknown): number | null {
+  if (typeof v === "string" && /^\s*(even|ev|pk)\s*$/i.test(v)) return 100;
+  const n = num(typeof v === "string" ? v.replace(/^\+/, "") : v);
+  return n !== null && Math.abs(n) >= 100 ? n : null;
+}
+
+/** The chance a moneyline gives (the book's cut still in it). */
+const fromMoneyline = (ml: number) => (ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100));
+
+/** The normal distribution's cumulative chance (Abramowitz and Stegun's 7.1.26 for erf). */
+function normalCdf(z: number): number {
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}
+
+/** How far a college game's result strays from its point spread, typically (points): its chance to win from it. */
+const SPREAD_SPREAD = 14;
+
+/**
+ * Each team's chance to win, from the odds ESPN gives with a game (or its summary's pick center): its moneylines, the
+ * book's cut taken out — the closing line's where there is one — or, with none, its point spread (the home team's, or
+ * as "ABBR -7.5"). Null with neither.
+ */
+export function oddsOf(raw: unknown, sides: { team: CfpTeam | null; home: boolean }[]): Record<string, number> | null {
+  const home = sides.find((s) => s.home)?.team ?? sides[1]?.team ?? null;
+  const away = sides.find((s) => !s.home && s.team?.id !== home?.id)?.team ?? null;
+  if (!home || !away) return null;
+  const lines = Array.isArray(raw) ? raw.filter(isRecord) : isRecord(raw) ? [raw] : [];
+  const line = (o: unknown, ...path: string[]): unknown => path.reduce<unknown>((at, k) => (isRecord(at) ? at[k] : undefined), o);
+  const chances = (pHome: number) => {
+    const p = Math.min(0.99, Math.max(0.01, pHome));
+    return { [home.id]: Math.round(p * 1000) / 1000, [away.id]: Math.round((1 - p) * 1000) / 1000 };
+  };
+  for (const o of lines) {
+    const ml = (side: "home" | "away") =>
+      moneyline(line(o, "moneyline", side, "close", "odds")) ??
+      moneyline(line(o, side === "home" ? "homeTeamOdds" : "awayTeamOdds", "moneyLine")) ??
+      moneyline(line(o, "moneyline", side, "open", "odds"));
+    const [h, a] = [ml("home"), ml("away")];
+    if (h !== null && a !== null) {
+      const [ph, pa] = [fromMoneyline(h), fromMoneyline(a)];
+      return chances(ph / (ph + pa));
+    }
+  }
+  for (const o of lines) {
+    let spread = num(line(o, "pointSpread", "home", "close", "line")) ?? num(line(o, "spread"));
+    const details = str(line(o, "details"));
+    if (spread === null && details) {
+      if (/^\s*(even|pk|pick)/i.test(details)) spread = 0;
+      const m = /^\s*(\S+)\s+([+-]?\d+(?:\.\d+)?)/.exec(details);
+      if (m) spread = m[1].toUpperCase() === home.abbr.toUpperCase() ? Number(m[2]) : -Number(m[2]);
+    }
+    if (spread !== null) return chances(normalCdf(-spread / SPREAD_SPREAD));
+  }
+  return null;
+}
+
+/**
+ * Each game's odds held as they were when it kicked off: before then, the latest (kept in `held`, by game id); after,
+ * what was held for it — ESPN's own only where none was. What's held comes back, with this read's added.
+ */
+export function holdOdds(games: CfpGame[], held: Record<string, Record<string, number>>): { games: CfpGame[]; held: Record<string, Record<string, number>> } {
+  const next = { ...held };
+  const out = games.map((g) => {
+    const known = held[g.id];
+    const teams = g.sides.map((s) => s.team?.id).filter(Boolean) as string[];
+    const fits = (o: Record<string, number> | undefined) => !!o && teams.length === 2 && teams.every((id) => id in o);
+    if (g.state === "pre" && g.odds) {
+      next[g.id] = g.odds;
+      return g;
+    }
+    if (fits(known)) return { ...g, odds: known };
+    if (g.odds) next[g.id] = g.odds;
+    return g;
+  });
+  return { games: out, held: next };
 }
 
 /**
@@ -307,12 +409,27 @@ export function bracketScore(slots: Map<string, SlotView>): { points: number; po
   let still = 0;
   let picked = 0;
   for (const v of slots.values()) {
-    const worth = ROUND_POINTS[v.slot.round];
     if (v.pick) picked++;
-    if (v.right === true) points += worth;
-    else if (v.right === null && (v.pick || v.open || !v.game || v.game.state === "pre")) still += worth;
+    if (v.right === true) points += slotWorth(v, v.pick!.id);
+    else if (v.right === null && v.pick) still += slotWorth(v, v.pick.id);
+    // Not picked yet, and still to be played: the most a pick could be worth — its underdog's, with odds to go by.
+    else if (v.right === null && !v.pick && (v.open || !v.game || v.game.state === "pre")) {
+      const teams = v.sides.map((s) => s.actual ?? s.picked).filter((t): t is CfpTeam => !!t);
+      still += teams.length === 2 ? Math.max(...teams.map((t) => slotWorth(v, t.id))) : pickWorth(v.slot.round, null);
+    }
   }
-  return { points, possible: points + still, picked };
+  const tenth = (n: number) => Math.round(n * 10) / 10;
+  return { points: tenth(points), possible: tenth(points + still), picked };
+}
+
+/** A team's chance to win a slot's game, by the odds held for it; null with none (or with the team not in it). */
+export function slotChance(view: SlotView, teamId: string): number | null {
+  return view.game?.odds?.[teamId] ?? null;
+}
+
+/** What a right pick of `teamId` in a slot's worth (see pickWorth). */
+export function slotWorth(view: SlotView, teamId: string): number {
+  return pickWorth(view.slot.round, slotChance(view, teamId));
 }
 
 const SCOREBOARD_URL = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard";
@@ -337,9 +454,45 @@ export async function getCfpGames(season: number): Promise<CfpGame[] | null> {
     const games = await scoreboardGames(ask);
     if (games === null) continue;
     reached = true;
-    if (games.length > 0) return mergeGames(games, await missingDays(games, season));
+    if (games.length > 0) return withSummaryOdds(mergeGames(games, await missingDays(games, season)));
   }
   return reached ? [] : null;
+}
+
+const SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary";
+/** How long a game's odds from its summary are kept before they're asked for again (ms) — for good, once it's over. */
+const SUMMARY_ODDS_MS = 10 * 60_000;
+const summaryOdds = new Map<string, { at: number; odds: Record<string, number> | null }>();
+
+/** The games with odds — those the scoreboard gave none for, both teams known, from each one's summary's pick center. */
+async function withSummaryOdds(games: CfpGame[]): Promise<CfpGame[]> {
+  return Promise.all(
+    games.map(async (g) => {
+      if (g.odds || g.sides.some((s) => !s.team)) return g;
+      const kept = summaryOdds.get(g.id);
+      if (kept && (g.state === "post" || Date.now() - kept.at < SUMMARY_ODDS_MS)) return kept.odds ? { ...g, odds: kept.odds } : g;
+      let odds: Record<string, number> | null = null;
+      try {
+        const res = await fetch(`${SUMMARY_URL}?event=${encodeURIComponent(g.id)}`);
+        if (res.ok) odds = parseSummaryOdds(await res.json(), g);
+      } catch {
+        // (None, then.)
+      }
+      summaryOdds.set(g.id, { at: Date.now(), odds });
+      return odds ? { ...g, odds } : g;
+    })
+  );
+}
+
+/** A game's odds from its summary: its pick center's lines, its home team from its header. */
+export function parseSummaryOdds(data: unknown, game: CfpGame): Record<string, number> | null {
+  if (!isRecord(data)) return null;
+  const header = isRecord(data.header) && Array.isArray(data.header.competitions) && isRecord(data.header.competitions[0]) ? data.header.competitions[0] : null;
+  const competitors = header && Array.isArray(header.competitors) ? header.competitors.filter(isRecord) : [];
+  const homeSide = competitors.find((c) => str(c.homeAway) === "home");
+  const homeId = homeSide ? (isRecord(homeSide.team) ? str(homeSide.team.id) : "") || str(homeSide.id) : "";
+  const sides = game.sides.map((s, i) => ({ team: s.team, home: homeId ? s.team?.id === homeId : i === 1 }));
+  return oddsOf(data.pickcenter ?? data.odds, sides);
 }
 
 /** The playoff's games in one ask of ESPN's scoreboard; null if it couldn't be had. */

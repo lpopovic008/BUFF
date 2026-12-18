@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CfpGame, LeagueMember, Standing, standings } from "@/lib/cfp-bracket";
+import { CfpGame, formatBracketPoints, LeagueMember, SCORING_RULE, Standing, standings } from "@/lib/cfp-bracket";
 import { cleanCode, getGlobalLeague, getLeague, inviteLink, newLeagueCode } from "@/lib/bracket-leagues";
 import { BracketLeague, getBracketLeagues, getBracketName, onLocalWrite, saveBracketLeagues, saveBracketName } from "@/lib/localStore";
 
@@ -197,6 +197,16 @@ function JoinAndCreate({ state, row = false }: { state: BracketLeaguesState; row
   );
 }
 
+/** How it's scored, for the leagues' side. */
+function ScoringNote() {
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">How it&rsquo;s scored</h3>
+      <p className="text-[0.6875rem] leading-snug text-ink-secondary">{SCORING_RULE}</p>
+    </section>
+  );
+}
+
 /** What's said of the global league: who's in it, or how near you are to being. */
 const globalNote = (picked: number) => (picked >= GAMES ? "Every bracket with every game picked" : `Pick every game to join (${picked} of ${GAMES} picked)`);
 
@@ -224,6 +234,7 @@ export function BracketLeagues({
       <div className="mx-auto flex max-w-xl flex-col gap-4">
         <NameField state={state} />
         <JoinAndCreate state={state} row />
+        <ScoringNote />
         <LeagueCard title={GLOBAL_NAME} note={globalNote(picked)} loaded={state.loaded[""]} games={games} />
         {state.leagues.map((league) => (
           <LeagueCard
@@ -329,6 +340,7 @@ export function BracketLeaguePicker({
         <JoinAndCreate state={state} />
       </section>
       <NameField state={state} />
+      <ScoringNote />
     </div>
   );
 }
@@ -433,8 +445,8 @@ function StandingRow({ row }: { row: Standing }) {
       ) : (
         <span className="h-4 w-4 shrink-0" />
       )}
-      <span className="w-10 shrink-0 text-right tabular-nums text-ink-primary">{row.points}</span>
-      <span className="w-12 shrink-0 text-right tabular-nums text-ink-muted">/ {row.possible}</span>
+      <span className="w-10 shrink-0 text-right tabular-nums text-ink-primary">{formatBracketPoints(row.points)}</span>
+      <span className="w-14 shrink-0 text-right tabular-nums text-ink-muted">/ {formatBracketPoints(row.possible)}</span>
     </li>
   );
 }
