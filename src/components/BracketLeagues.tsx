@@ -323,7 +323,6 @@ export function BracketLeaguePicker({
         <h3 className="text-[0.625rem] font-bold uppercase tracking-wide text-ink-muted">Join or make a league</h3>
         <JoinAndCreate state={state} />
       </section>
-      <ScoringNote />
     </div>
   );
 }

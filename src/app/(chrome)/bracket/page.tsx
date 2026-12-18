@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { WallRoom } from "@/components/WallRoom";
 import { BracketSubmit } from "@/components/BracketSubmit";
-import { BracketWall, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
+import { BEFORE_ODDS, BracketWall, BracketWallHandle, BracketViewport } from "@/components/BracketWall";
 import { BracketFloorMap } from "@/components/BracketFloorMap";
 import { BracketLeaguePicker, BracketLeagues, BracketLeagueStandings, useBracketLeagues } from "@/components/BracketLeagues";
 import { Popup } from "@/components/ui/Popup";
@@ -160,7 +160,22 @@ export default function BracketPage() {
       <p className="p-2 text-sm text-ink-secondary">Loading the playoff…</p>
     ) : (
       <>
-        <BracketWall slots={slots} canPick={signedIn} onPick={pick} onViewport={setViewport} handle={wall} />
+        <BracketWall
+          slots={slots}
+          canPick={signedIn}
+          onPick={pick}
+          onViewport={setViewport}
+          handle={wall}
+          // Under it, scrolling with it: what a starred number is, and (bottom right) submitting your bracket.
+          footer={
+            games && games.length > 0 ? (
+              <>
+                <p className="min-w-0 max-w-xs text-[0.5625rem] leading-snug text-ink-muted">{BEFORE_ODDS}</p>
+                {signedIn ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : null}
+              </>
+            ) : undefined
+          }
+        />
         {games === null ? (
           <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">Couldn&rsquo;t reach ESPN for the playoff&rsquo;s games.</p>
         ) : games.length === 0 ? (
@@ -240,8 +255,6 @@ export default function BracketPage() {
           </div>
         </section>
       </WallRoom>
-      {/* Submitting your bracket, for the leagues to score: fixed in the screen's bottom-right corner. */}
-      {signedIn && games && games.length > 0 ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : null}
       <Popup title="Bracket Challenge" open={askOpen} onClose={() => setAsked(true)}>
         <p className="text-sm text-ink-secondary">
           Sign in to pick the College Football Playoff, every game to the championship, and play your friends in a league of your own. Your picks are saved to your account.

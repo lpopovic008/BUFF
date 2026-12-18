@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import { BRACKET, CfpTeam, formatBracketPoints, ROUND_LABEL, slotChance, SlotSide, SlotView, slotWorth } from "@/lib/cfp-bracket";
+import { BRACKET, CfpTeam, formatBracketPoints, ROUND_LABEL, ROUND_POINTS, slotChance, SlotSide, SlotView, slotWorth } from "@/lib/cfp-bracket";
 
 // The playoff's bracket as it's drawn on the back wall, in its own px (scaled to the wall): tall, its rounds in columns
 // from left to right — the first round, the quarterfinals, the semifinals, the championship — each game a box of its
@@ -36,6 +36,9 @@ export const SLOT_BOX: Record<string, { x: number; cy: number }> = {
   SF2: { x: colX(2), cy: (qfY(2) + qfY(3)) / 2 },
   F: { x: colX(3), cy: (qfY(0) + qfY(3)) / 2 },
 };
+
+/** What a starred number's worth (see TeamRow): said under the bracket. */
+export const BEFORE_ODDS = "* The round's points before odds: at kickoff a pick's worth those times its team's chance of losing.";
 
 /** The round names over the columns. */
 const COLUMN_HEADS = [ROUND_LABEL.first, ROUND_LABEL.quarter, ROUND_LABEL.semi, ROUND_LABEL.final];
@@ -78,7 +81,8 @@ const dateLabel = (at: number | null) =>
 /**
  * The bracket on the back wall: as wide as the wall, within limits, scrolling down it (and across, where it's too
  * narrow) — telling `onViewport` what's in view as it does, for the floor's map
- * of it. A team in a game still to kick off is picked to win it by a tap (`onPick`), when `canPick`.
+ * of it. A team in a game still to kick off is picked to win it by a tap (`onPick`), when `canPick`. Under it, scrolling
+ * with it, `footer` — across the wall's width, wherever it's scrolled across.
  */
 export function BracketWall({
   slots,
@@ -86,12 +90,14 @@ export function BracketWall({
   onPick,
   onViewport,
   handle,
+  footer,
 }: {
   slots: Map<string, SlotView>;
   canPick: boolean;
   onPick: (slotId: string, teamId: string) => void;
   onViewport: (view: BracketViewport) => void;
   handle: React.Ref<BracketWallHandle>;
+  footer?: React.ReactNode;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
@@ -104,12 +110,25 @@ export function BracketWall({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  // The footer's height: the bracket's centred in what's left over it.
+  const foot = useRef<HTMLDivElement>(null);
+  const [footH, setFootH] = useState(0);
+  const hasFooter = footer !== undefined;
+  useEffect(() => {
+    const el = foot.current;
+    if (!el) return;
+    const measure = () => setFootH(el.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasFooter]);
   // As wide as the wall, within limits — never so small it's hard to read (it scrolls across, then), nor blown up
   // past half again its size. However tall that makes it, it scrolls down.
   const scale = box ? Math.max(0.9, Math.min(box.width / BRACKET_W, 1.5)) : 1;
   const [w, h] = [BRACKET_W * scale, BRACKET_H * scale];
   // Centred where it's smaller than the wall.
-  const pad = box ? { x: Math.max(0, (box.width - w) / 2), y: Math.max(0, (box.height - h) / 2) } : { x: 0, y: 0 };
+  const pad = box ? { x: Math.max(0, (box.width - w) / 2), y: Math.max(0, (box.height - h - footH) / 2) } : { x: 0, y: 0 };
 
   const report = useRef(onViewport);
   useEffect(() => {
@@ -179,6 +198,11 @@ export function BracketWall({
           })}
         </div>
       </div>
+      {hasFooter ? (
+        <div ref={foot} className="sticky left-0 flex items-end justify-between gap-3 pb-1 pt-2" style={{ width: box?.width }}>
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -249,8 +273,9 @@ function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; 
 /**
  * One of a game's teams: the one in it — or, till that's known, the one your picks put there, faint — its seed, logo
  * and name, and its score once it's on. Till then, with odds to go by, what picking it is worth (+7: the bigger the
- * underdog, the more), at its right edge; your pick, once it's won, what it scored. Your pick to win the game is marked
- * by a bar at its left and a light fading out from it: in the good color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your pick.
+ * underdog, the more), at its right edge — or, with no odds yet, its round's points as they are, starred (see
+ * BEFORE_ODDS); your pick, once it's won, what it scored. Your pick to win the game is marked by a light fading out
+ * from its left: in the good color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your pick.
  */
 function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotView; canPick: boolean; onPick: (teamId: string) => void }) {
   const team = side.actual ?? side.picked;
@@ -268,20 +293,22 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
   const worth = side.actual && (chance !== null || (picked && view.right === true)) ? slotWorth(view, side.actual.id) : null;
   const scored = picked && view.right === true;
   const shownWorth = worth !== null && (scored || (!view.winner && game?.state !== "post")) ? worth : null;
+  // No odds yet (and nothing scored): the round's points, the odds not taken to them yet.
+  const roundWorth = shownWorth === null && team && chance === null && !view.winner && game?.state !== "post" ? ROUND_POINTS[view.slot.round] : null;
   return (
     <button
       type="button"
       disabled={!tappable}
       onClick={() => team && onPick(team.id)}
       aria-pressed={tappable ? picked : undefined}
-      aria-label={team ? `${team.name}${picked ? ", your pick" : ""}${chance !== null ? `, ${Math.round(chance * 100)}% to win` : ""}${shownWorth !== null ? `, worth ${formatBracketPoints(shownWorth)}` : ""}` : "To be decided"}
+      aria-label={team ? `${team.name}${picked ? ", your pick" : ""}${chance !== null ? `, ${Math.round(chance * 100)}% to win` : ""}${shownWorth !== null ? `, worth ${formatBracketPoints(shownWorth)}` : roundWorth !== null ? `, worth ${roundWorth} before odds` : ""}` : "To be decided"}
       title={team && chance !== null ? `${Math.round(chance * 100)}% to win · a right pick's worth ${formatBracketPoints(worth ?? 0)}` : undefined}
       className={`relative flex items-center gap-1.5 px-1.5 text-left text-[0.6875rem] leading-none transition-colors ${
         tappable ? "cursor-pointer hover:bg-[color-mix(in_srgb,var(--ink-primary)_10%,transparent)] active:scale-[0.98]" : "cursor-default"
       }`}
       style={{
         height: ROW_H,
-        ...(color ? { boxShadow: `inset 2px 0 0 ${color}`, background: `linear-gradient(90deg, color-mix(in srgb, ${color} 18%, transparent), transparent 75%)` } : {}),
+        ...(color ? { background: `radial-gradient(ellipse 85% 50% at 0% 50%, color-mix(in srgb, ${color} 24%, transparent), transparent)` } : {}),
       }}
     >
       <span className="w-3.5 shrink-0 text-right text-[0.5625rem] tabular-nums text-ink-muted">{seed ?? ""}</span>
@@ -296,6 +323,8 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
       {score !== null ? <span className={`shrink-0 tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score}</span> : null}
       {shownWorth !== null ? (
         <span className={`shrink-0 text-[0.5625rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}>+{formatBracketPoints(shownWorth)}</span>
+      ) : roundWorth !== null ? (
+        <span className="shrink-0 text-[0.5625rem] tabular-nums text-ink-muted">+{roundWorth}*</span>
       ) : null}
     </button>
   );
