@@ -408,20 +408,32 @@ export const samePicks = (a: BracketPicks, b: BracketPicks) => {
   return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
 };
 
+/** Takes off every pick after `slotId` (in each slot it feeds, on up to the championship) that counted on `teamId`. */
+function dropLater(picks: BracketPicks, slotId: string, teamId: string): void {
+  let at = slotId;
+  for (;;) {
+    const up = BRACKET.find((b) => b.from.includes(at));
+    if (!up) break;
+    if (picks[up.id] === teamId) delete picks[up.id];
+    at = up.id;
+  }
+}
+
 /** Your picks with `slotId`'s set to `teamId` — and any later pick that counted on the team it replaces taken off. */
 export function withPick(picks: BracketPicks, slotId: string, teamId: string): BracketPicks {
   const was = picks[slotId];
   const next: BracketPicks = { ...picks, [slotId]: teamId };
-  if (was && was !== teamId) {
-    // Every slot this one feeds, on up to the championship.
-    let at = slotId;
-    for (;;) {
-      const up = BRACKET.find((b) => b.from.includes(at));
-      if (!up) break;
-      if (next[up.id] === was) delete next[up.id];
-      at = up.id;
-    }
-  }
+  if (was && was !== teamId) dropLater(next, slotId, was);
+  return next;
+}
+
+/** Your picks with `slotId`'s taken off — and any later pick that counted on the team it had. */
+export function withoutPick(picks: BracketPicks, slotId: string): BracketPicks {
+  const was = picks[slotId];
+  if (!was) return picks;
+  const next: BracketPicks = { ...picks };
+  delete next[slotId];
+  dropLater(next, slotId, was);
   return next;
 }
 

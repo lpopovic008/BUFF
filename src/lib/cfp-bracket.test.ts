@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bracketScore, bracketView, CfpGame, entryToSubmit, samePicks, gameName, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withPick } from "./cfp-bracket";
+import { bracketScore, bracketView, CfpGame, entryToSubmit, samePicks, gameName, holdOdds, oddsOf, parseCfpGames, pickWorth, roundOf, seedsOf, slotWorth, standings, withoutPick, withPick } from "./cfp-bracket";
 
 /** A team as ESPN's scoreboard lists it in a game. */
 const side = (id: string, rank: number, extra: Record<string, unknown> = {}) => ({
@@ -177,4 +177,12 @@ test("submitting takes your picks, but keeps what you'd submitted for a game tha
   assert.equal(samePicks({ FR1: R(8) }, { FR1: R(8) }), true);
   assert.equal(samePicks({ FR1: R(8) }, { FR1: R(9) }), false);
   assert.equal(samePicks({ FR1: R(8) }, {}), false);
+});
+
+test("a pick taken off takes off the later picks that counted on its team", () => {
+  const picks = { FR1: R(9), QF1: R(9), SF1: R(9), F: R(9), FR2: R(5) };
+  assert.deepEqual(withoutPick(picks, "FR1"), { FR2: R(5) });
+  assert.deepEqual(withoutPick(picks, "QF1"), { FR1: R(9), FR2: R(5) });
+  assert.deepEqual(withoutPick({ FR1: R(9), QF1: R(1) }, "FR1"), { QF1: R(1) });
+  assert.equal(withoutPick(picks, "QF2"), picks);
 });

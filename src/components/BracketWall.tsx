@@ -313,7 +313,8 @@ function GameBox({ view, canPick, onPick }: { view: SlotView; canPick: boolean; 
  * and name, and its score once it's on. Till then, with odds to go by, what picking it is worth (+7: the bigger the
  * underdog, the more), at its right edge — or, with no odds yet, its round's points as they are, starred (see
  * BEFORE_ODDS); your pick, once it's won, what it scored. Your pick to win the game is marked by a light fading out
- * from its left: in the good color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your pick.
+ * from its left: in the good color once it has, the bad once it can't. Tapped, while the game's still to kick off, it's your
+ * pick — or, your pick already, it's taken off.
  */
 function TeamRow({ side, view, canPick, onPick, small }: { side: SlotSide; view: SlotView; canPick: boolean; onPick: (teamId: string) => void; small: boolean }) {
   const team = side.actual ?? side.picked;

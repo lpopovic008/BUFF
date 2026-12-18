@@ -10,7 +10,7 @@ import { Popup } from "@/components/ui/Popup";
 import { SignInChoices } from "@/components/AuthChoices";
 import { useSession } from "@/lib/auth";
 import { supabaseConfigured } from "@/lib/supabase";
-import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, entryToSubmit, formatBracketPoints, getCfpGames, holdOdds, samePicks, SCORING_RULE, withPick } from "@/lib/cfp-bracket";
+import { BracketPicks, bracketScore, bracketView, CfpGame, cfpSeason, entryToSubmit, formatBracketPoints, getCfpGames, holdOdds, samePicks, SCORING_RULE, withoutPick, withPick } from "@/lib/cfp-bracket";
 import { getBracketEntry, getBracketPicks, onLocalWrite, saveBracketEntry, saveBracketPicks } from "@/lib/localStore";
 import { cleanCode } from "@/lib/bracket-leagues";
 import { TABLET_UP } from "@/lib/layout";
@@ -126,7 +126,9 @@ export default function BracketPage() {
   }, [season]);
   const pick = useCallback(
     (slotId: string, teamId: string) => {
-      const next = withPick(getBracketPicks(String(season)), slotId, teamId);
+      // Your pick tapped again: taken off.
+      const was = getBracketPicks(String(season));
+      const next = was[slotId] === teamId ? withoutPick(was, slotId) : withPick(was, slotId, teamId);
       saveBracketPicks(String(season), next);
       setPicks(next);
     },
