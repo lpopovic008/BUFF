@@ -237,6 +237,7 @@ export function FloorProjection({
   map,
   floor,
   countdown: kickoffs,
+  flat = false,
 }: {
   place: ProjectorPlace;
   games: MappedGame[];
@@ -244,6 +245,8 @@ export function FloorProjection({
   floor?: FloorCameraStore;
   /** The week's kickoffs (ms): the countdown to the next one projected with the map, just over it. */
   countdown?: number[];
+  /** Hung flat on the back wall (see WallMap): just the picture — no lens on the floor, no beam up to it. */
+  flat?: boolean;
 }) {
   const view = useProjectorView(place, map, floor);
   // Its glow left off while it's moving (zoomed, panned, slid with the floor): blurred afresh every frame, it's the
@@ -291,7 +294,8 @@ export function FloorProjection({
   const spread = view.frame.width;
   return (
     <div className="absolute inset-0" aria-hidden>
-    {/* The light, flickering as a projector's does — on a layer of its own, so it's cheap to. */}
+    {/* The light, flickering as a projector's does — on a layer of its own, so it's cheap to. (None, hung flat.) */}
+    {flat ? null : (
     <svg className="projector-flicker absolute inset-0 h-full w-full">
       <defs>
         {/* The light: brightest as it leaves the lens, thinning as it spreads up to the map. */}
@@ -318,6 +322,7 @@ export function FloorProjection({
       <ellipse cx={sx} cy={sy} rx={spread * 0.11} ry={spread * 0.026} fill={`url(#${id}-lens)`} />
       <ellipse cx={sx} cy={sy} rx={3.5} ry={2} fill="var(--ink-primary)" />
     </svg>
+    )}
     {/* The picture, with it, a little. */}
     <svg className="projector-flicker-soft absolute inset-0 h-full w-full">
       <defs>
@@ -395,7 +400,20 @@ export function FloorProjection({
  * behind them): each game's stem from its ring, taller the more players it counts, with the matchup's tag hung off its
  * top on the left (on Mountain or Pacific time, the right). Those moved off the screen aren't there.
  */
-export function FloorProjectionTags({ place, games, map, floor }: { place: ProjectorPlace; games: MappedGame[]; map?: FloorCameraStore; floor?: FloorCameraStore }) {
+export function FloorProjectionTags({
+  place,
+  games,
+  map,
+  floor,
+  contained = false,
+}: {
+  place: ProjectorPlace;
+  games: MappedGame[];
+  map?: FloorCameraStore;
+  floor?: FloorCameraStore;
+  /** Within the box it's in (the map hung on the wall, see WallMap), not over the whole screen. */
+  contained?: boolean;
+}) {
   const view = useProjectorView(place, map, floor);
   const sites = useMemo(() => mapSites(games), [games]);
   // Lower on the map in front of higher; those off the screen gone.
@@ -413,7 +431,7 @@ export function FloorProjectionTags({ place, games, map, floor }: { place: Proje
     fade: lowest > highest ? FARTHEST_TAG + (1 - FARTHEST_TAG) * ((s.y - highest) / (lowest - highest)) : 1,
   }));
   return (
-    <div className="pointer-events-none fixed inset-0 z-10" aria-hidden>
+    <div className={`pointer-events-none inset-0 ${contained ? "absolute" : "fixed z-10"}`} aria-hidden>
       {placed.map((s) => (
         <div key={s.id} className="absolute left-0 top-0" style={{ transform: `translate(${s.x}px, ${s.y}px)`, opacity: s.fade }}>
           <span className="absolute bottom-0 left-0 w-px bg-[var(--map-edge)]" style={{ height: `${stemRem(s.count)}rem` }} />
@@ -425,6 +443,54 @@ export function FloorProjectionTags({ place, games, map, floor }: { place: Proje
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Room kept over the map on the wall for the kickoff countdown (px), and round it (px). */
+const WALL_TOP_PX = COUNTDOWN_PX + COUNTDOWN_GAP_PX + 6;
+const WALL_EDGE_PX = 8;
+
+/**
+ * The week's map hung flat on the back wall — in the place player graphs go up in, until one does (see the home page):
+ * the lower 48 as the projector lit them (see FloorProjection), its outline glowing, each game's ring and its stem and
+ * tag standing up off it, the countdown to the next kickoff over it — but no lens on the floor, and no beam. As big as
+ * fits the box it's in, in its middle; held still there (it isn't moved or zoomed).
+ */
+export function WallMap({ games, countdown }: { games: MappedGame[]; countdown?: number[] }) {
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!box) return;
+    const measure = () => setSize({ width: box.clientWidth, height: box.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box]);
+  const place = useMemo((): ProjectorPlace | null => {
+    if (!size || size.width < 40 || size.height < 40) return null;
+    const aspect = (MAP_BOUNDS.maxX - MAP_BOUNDS.minX) / (MAP_BOUNDS.maxY - MAP_BOUNDS.minY);
+    const room = { width: size.width - 2 * WALL_EDGE_PX, height: size.height - WALL_TOP_PX - WALL_EDGE_PX };
+    const width = Math.max(40, Math.min(room.width, room.height * aspect));
+    const height = width / aspect;
+    return {
+      width: size.width,
+      height: size.height,
+      share: 1,
+      source: [size.width / 2, size.height],
+      anchor: [0, 0],
+      frame: { left: (size.width - width) / 2, top: WALL_TOP_PX + (room.height - height) / 2, width, height },
+    };
+  }, [size]);
+  return (
+    <div ref={setBox} className="relative h-full w-full" aria-hidden>
+      {place ? (
+        <>
+          <FloorProjection place={place} games={games} countdown={countdown} flat />
+          <FloorProjectionTags place={place} games={games} contained />
+        </>
+      ) : null}
     </div>
   );
 }

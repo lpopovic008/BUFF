@@ -4,13 +4,14 @@ import { Welcome } from "@/components/Welcome";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Card } from "@/components/ui/Card";
 import type { MappedGame } from "@/components/GameMap";
-import { FloorProjection, FloorProjectionTags } from "@/components/FloorProjector";
+import { WallMap } from "@/components/FloorProjector";
 import { ProjectorPlace, fitProjector } from "@/lib/projector";
-import { HORIZON_SHARE, lowestGridLine } from "@/lib/grid-room";
+import { floorY, GRID_PX, HORIZON_SHARE, lowestGridLine } from "@/lib/grid-room";
 import { FloorGrid } from "@/components/FloorGrid";
 import { FloorCameraControls, RED_ZONE_PLAYS_AT_MS, RED_ZONE_PLAYS_MS, RED_ZONE_SINK_MS } from "@/components/FloorCameraControls";
 import { FloorReflection } from "@/components/FloorReflection";
 import { FloorFields } from "@/components/FloorFields";
+import { FloorTimeline } from "@/components/FloorTimeline";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { useListScroll } from "@/hooks/useListScroll";
 import { createFloorCameraStore } from "@/lib/floor-camera";
@@ -389,6 +390,8 @@ export default function DashboardPage() {
       // the Red Zone's column and the starters list's (as wide as each other), as large as fits there under the ticker.
       const desk = window.matchMedia(DESKTOP).matches;
       const horizonY = height * HORIZON_SHARE;
+      // The floor's back row of squares is the week's games (see FloorTimeline): the fields laid in front of it.
+      const backRow = floorY(GRID_PX, height, HORIZON_SHARE);
       const column = rootPx * (window.matchMedia("(min-width: 1024px)").matches ? 18 : 16);
       const projector = desk
         ? fitProjector({
@@ -424,8 +427,8 @@ export default function DashboardPage() {
         // Zone's column's edge and the starters list's (each a column 1rem in from the screen's side, see layCentered);
         // on a phone, across the screen, down to the Red Zone's switch.
         fields: desk
-          ? { left: rootPx + column, right: width - rootPx - column, front: height - 0.75 * rootPx, back: horizonY + 0.5 * rootPx, centered: true }
-          : { left: rootPx, right: width - rootPx, front: redZoneLine - 0.5 * rootPx, back: horizonY + 0.25 * rootPx },
+          ? { left: rootPx + column, right: width - rootPx - column, front: height - 0.75 * rootPx, back: backRow + 0.5 * rootPx, centered: true }
+          : { left: rootPx, right: width - rootPx, front: redZoneLine - 0.5 * rootPx, back: backRow + 0.25 * rootPx },
         on: height - lowestGridLine(height),
         horizon: height * HORIZON_SHARE,
         projector,
@@ -625,8 +628,10 @@ export default function DashboardPage() {
     [graphFor, listedGames]
   );
 
-  // A kickoff window's games starting (this week's, as it's under way): its top scorers in your matchups put up as
-  // graphs (see topFacing) — only if none are up already, and only once a window (closed, they stay down).
+  // A kickoff window's games starting (this week's, as it's under way): its four top scorers in your matchups — those
+  // the starters list shows with "VS" picked — put up as graphs (see topFacing), with or without Commish Pro, in place
+  // of any the app put up for the window before. Not if you've put any up yourself (those are left as they are); and
+  // only once a window (closed, they stay down till the next).
   useEffect(() => {
     if (shownWeek == null || shownWeek !== week) return;
     const live = [...new Set(weekGames.filter((g) => g.state === "in").map(kickoffBlockLabel))];
@@ -636,22 +641,21 @@ export default function DashboardPage() {
     const fresh = live.filter((label) => !done.includes(label));
     if (fresh.length === 0) return;
     const markDone = () => saveHomeView({ autoGraphs: { week: shownWeek, blocks: [...done, ...fresh] } });
-    // Graphs up already (or saved, about to be): left as they are.
+    // Graphs you've put up yourself (up, or saved and about to be): left as they are.
     const saved = getHomeView().graphs;
-    if (graphFor.length > 0 || (saved?.week === shownWeek && saved.picks.length > 0)) return markDone();
+    if (graphFor.some((p) => !p.auto) || (saved?.week === shownWeek && saved.picks.some((p) => !p.auto))) return markDone();
     // The latest of them to kick off.
     const kickoffOf = (label: string) => Math.max(...weekGames.filter((g) => kickoffBlockLabel(g) === label).map((g) => Date.parse(g.kickoff) || 0));
     const block = fresh.reduce((a, b) => (kickoffOf(b) > kickoffOf(a) ? b : a));
-    // (Without Pro, only as many as are shown in full: none put up just to be blurred.)
-    const picks = topFacing(listedGames, new Set(weekGames.filter((g) => kickoffBlockLabel(g) === block).map((g) => g.id)), pro ? MAX_GRAPHS : FREE_GRAPHS);
+    const picks = topFacing(listedGames, new Set(weekGames.filter((g) => kickoffBlockLabel(g) === block).map((g) => g.id)), MAX_GRAPHS);
     // (Not till your lineups are in.)
     if (picks.length === 0) return;
     markDone();
     queueMicrotask(() => setGraphPicks({ week: shownWeek, picks: picks.map((p) => ({ ...p, auto: true })) }));
-  }, [shownWeek, week, weekGames, listedGames, graphFor, pro]);
+  }, [shownWeek, week, weekGames, listedGames, graphFor]);
 
-  // A graph put up on its own comes down as soon as its game's over (the map back once none's left); one tapped open
-  // stays up till it's closed.
+  // A graph the app put up comes down as soon as its game's over (or the next window's put up in its place, above) —
+  // the map back on the wall once none's left; one you opened stays up till you close it.
   useEffect(() => {
     const over = new Set(weekGames.filter((g) => g.state === "post").map((g) => g.id));
     const ended = (p: GraphPick) => !!p.auto && over.has(p.gameId);
@@ -745,8 +749,6 @@ export default function DashboardPage() {
     const top = stand.redZoneFoot - (RED_ZONE_REM + RED_ZONE_FLOAT_REM) * stand.rootPx;
     return { ...stand.fields, front: Math.min(stand.fields.front, top - 0.5 * stand.rootPx) };
   }, [stand, desktop, redZoneUp]);
-  // Whether there are fields on the floor: then there's no map on it (the grid's kept, hidden only under each field).
-  const fieldsUp = fieldsFloor !== null && shownFieldGames.length > 0;
   // The floor, slid toward you for the Red Zone; and the projected map moved and zoomed in its frame (see
   // FloorCameraControls), at home on the next games to kick off.
   const [floorCamera] = useState(createFloorCameraStore);
@@ -795,17 +797,10 @@ export default function DashboardPage() {
 
   // The room the dashboard stands in: a grid floor running back to the horizon (see .grid-room).
   const horizon = HORIZON_SHARE;
-  // The map's projected over the middle of the floor (see FloorProjection), its games standing up off it in front of
-  // everything (FloorProjectionTags) — out of the way while the Red Zone takes the screen (⇕).
   const mapShown = stand !== null && weekGames.length > 0;
-  // The map's out whenever no game's being played: before the week's first kickoff, between one window's games and
-  // the next's, and once they're all over — never with fields on the floor (a game about to kick off lays its own).
-  // (From tablet width up, put away too while player graphs stand at the back of the room, where its frame floats.)
-  const mapOut =
-    mapShown &&
-    !fieldsUp &&
-    !weekGames.some((g) => g.state === "in") &&
-    !(desktop && graphed.length > 0 && !redZoneTall);
+  // The week's map, hung flat on the back wall where player graphs go up (see WallMap) — there till one does, live
+  // games' fields on the floor or not; out of the way while the Red Zone takes the screen (⇕).
+  const wallMap = mapShown && graphed.length === 0 && !redZoneTall;
   const roomView = (
     <div
       ref={setRoom}
@@ -814,9 +809,16 @@ export default function DashboardPage() {
       style={{ ["--horizon" as string]: `${horizon * 100}%` }}
     >
       <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} />
-      {mapOut ? (
-        // From tablet width up, the countdown to the next kickoff lit over it.
-        <FloorProjection place={stand.projector} games={projectedGames} map={mapCamera} floor={floorCamera} countdown={desktop ? kickoffs : undefined} />
+      {/* The week's games along the floor's back row, the window being played in its middle (see FloorTimeline). */}
+      {/* (From tablet width up, on the floor between the Red Zone's column and the starters list's, as the fields are.) */}
+      {weekGames.length > 0 ? (
+        <FloorTimeline
+          games={weekGames}
+          share={horizon}
+          camera={floorCamera}
+          tilt={floorTilt}
+          bounds={desktop && stand ? { left: stand.fields.left, right: stand.fields.right } : undefined}
+        />
       ) : null}
     </div>
   );
@@ -833,8 +835,9 @@ export default function DashboardPage() {
         }))}
         onClose={unpickGraph}
         onCursorPlay={setSpotlight}
-        // Without Pro, the first shown in full; any more, blurred, "Pro" over them (see FREE_GRAPHS).
-        shown={pro ? MAX_GRAPHS : FREE_GRAPHS}
+        // Without Pro, the first shown in full; any more, blurred, "Pro" over them (see FREE_GRAPHS) — but those the app
+        // put up for a kickoff window, all four in full.
+        shown={pro || graphFor.every((p) => p.auto) ? MAX_GRAPHS : FREE_GRAPHS}
       />
     ) : null;
   // The Red Zone, your starters' plays as they happen.
@@ -960,7 +963,8 @@ export default function DashboardPage() {
       desktop={desktop}
       // (From tablet width up the Red Zone's always up, a column of its own beside the map: no switch, nothing slid.)
       redZone={redZoneView && !desktop ? { on: redZoneUp, onChange: switchRedZone } : undefined}
-      out={mapOut}
+      // (The map's on the wall now, held still: nothing on the floor moves or zooms it.)
+      out={false}
     />
   ) : null;
 
@@ -990,9 +994,10 @@ export default function DashboardPage() {
               style={{ paddingTop: `calc(${underTicker})` }}
             >
               <div>
-                {graphsUp && stand ? (
+                {(graphsUp || wallMap) && stand ? (
                   <div className="flex flex-col pt-1" style={{ height: `calc(${stand.horizon}px - (${underTicker}))` }}>
-                    {graphsView}
+                    {/* The week's map on the wall, till a player graph goes up in its place. */}
+                    {graphsUp ? graphsView : <WallMap games={projectedGames} countdown={kickoffs} />}
                   </div>
                 ) : null}
                 <div className="pt-2">{startersView}</div>
@@ -1016,7 +1021,6 @@ export default function DashboardPage() {
           risesAtFirst={false}
         />
         {redZoneStage}
-        {mapOut ? <FloorProjectionTags place={stand.projector} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
         {/* The games being played, the one in view across the floor's front, the rest behind it. */}
         {stand && fieldsFloor ? (
           <FloorFields
@@ -1038,6 +1042,8 @@ export default function DashboardPage() {
   // From tablet width up, player graphs go up at the back of the room, left of the starters list: from under the
   // ticker down to the horizon, their foot on it — out of the way of the Red Zone stretched (⇕) over them.
   const graphsBack = graphsView !== null && !redZoneTall;
+  // Till then, the week's map hangs there (see WallMap).
+  const mapBack = !graphsBack && wallMap;
   return (
     // From tablet width up the columns reach the bottom of the screen: the page's own bottom padding is taken back.
     // Nothing scrolls but the starters list (and the Red Zone's plays, within it).
@@ -1061,10 +1067,15 @@ export default function DashboardPage() {
         <div
           data-floor
           className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] flex min-w-0 flex-1 origin-left flex-col [rotate:y_4deg]"
-          style={{ height: graphsBack ? `calc(${COLUMN_TO_HORIZON})` : 0 }}
+          style={{ height: graphsBack || mapBack ? `calc(${COLUMN_TO_HORIZON})` : 0 }}
         >
           {/* Faintly reflected in the floor (past the column's foot, so it isn't clipped to it). */}
           {graphsBack ? <div className="floor-reflect flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">{graphsView}</div> : null}
+          {mapBack ? (
+            <div className="floor-reflect pointer-events-none flex min-h-0 flex-1 animate-[rise_0.5s_ease-out_backwards] flex-col">
+              <WallMap games={projectedGames} countdown={kickoffs} />
+            </div>
+          ) : null}
         </div>
 
         {/* Starters by game, with its own scroll, so a long list here doesn't push the left column around or vice versa.
@@ -1085,9 +1096,6 @@ export default function DashboardPage() {
           <ScrollThumb source={startersList} />
         </div>
       </div>
-      {mapOut ? (
-        <FloorProjectionTags place={stand.projector} games={projectedGames} map={mapCamera} floor={floorCamera} />
-      ) : null}
       {/* The games being played, a field each, on the floor between the Red Zone and the starters list. */}
       {stand && fieldsFloor ? (
         <FloorFields
