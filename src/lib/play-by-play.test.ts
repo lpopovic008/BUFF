@@ -246,3 +246,25 @@ test("holdPlays keeps a play shown until its put-right version is in, or it's re
   // The final read, at the whistle, is taken as it is.
   assert.deepEqual(holdPlays(holdPlays(undefined, [run, td], false), [run], true).plays.map((p) => p.id), ["10"]);
 });
+
+test("a punt the scoreboard tags with the side fielding it is still the punting team's", () => {
+  const punt = {
+    id: "P1",
+    text: "M.Araiza punts 45 yards to BUF 20, Center-J.Winchester. K.Coleman to BUF 32 for 12 yards (J.Watson).",
+    type: "Punt",
+    scoreValue: 0,
+    team: "BUF",
+    athletes: [
+      { id: "1", name: "Matt Araiza", team: "KC" },
+      { id: "2", name: "Keon Coleman", team: "BUF" },
+    ],
+  };
+  assert.equal(playFromLastPlay("gP", punt, 0).offense, "KC");
+  // No athletes to go by: the team that had the ball just before it.
+  noteScoreboardSnap("gP2", "X", { period: 2, clock: "6:00", downDistance: "4th & 7", yardsToEndzone: 65, offense: "KC" });
+  noteScoreboardSnap("gP2", "P2", { period: 2, clock: "5:52", downDistance: "1st & 10", offense: "BUF" });
+  assert.equal(playFromLastPlay("gP2", { ...punt, id: "P2", athletes: [] }, 0).offense, "KC");
+  // A kickoff keeps ESPN's team: the side fielding it.
+  const kick = { ...punt, id: "K1", type: "Kickoff", text: "H.Butker kicks 65 yards from KC 35 to BUF 0. Touchback." };
+  assert.equal(playFromLastPlay("gK", kick, 0).offense, "BUF");
+});

@@ -207,6 +207,19 @@ export function noteScoreboardSnap(gameId: string, latestPlayId: string | null, 
 }
 
 /**
+ * Who had the ball on the scoreboard's latest play. ESPN's own team on it can be the side with the ball once it's
+ * over — the one fielding a punt — so for a snap it's whoever the line opens with (the passer, the runner, the
+ * punter), from the play's athletes; else the team that had the ball just before it came in. A kickoff keeps ESPN's
+ * team, as the play-by-play has it: the side fielding it, starting its drive.
+ */
+function offenseOf(last: LastPlay, snap: ScoreboardSnap | undefined): string | null {
+  const action = playAction(cleanPlayText(last.text));
+  if (/kickoff/i.test(last.type) || /^\S+\s+kicks\b/i.test(action)) return last.team ?? snap?.offense ?? null;
+  const lead = last.athletes.find((a) => a.team && playTextNamePattern(a.name)?.exec(action)?.index === 0);
+  return lead?.team ?? snap?.offense ?? last.team ?? null;
+}
+
+/**
  * The scoreboard's latest play, shaped like a summary play so it can sit in the feed until the summary
  * catches up — with the snap it was run from (see noteScoreboardSnap), or, not seen, at least the game's
  * time now, so it reads like every other play.
@@ -222,7 +235,7 @@ export function playFromLastPlay(gameId: string, last: LastPlay, seenAt: number,
     type: last.type,
     period: when.period,
     clock: when.clock,
-    offense: last.team ?? snap?.offense ?? null,
+    offense: offenseOf(last, snap),
     scoring: last.scoreValue > 0,
     turnover: /interception|fumble recovery \(opponent\)/i.test(last.type),
     yards: 0,
