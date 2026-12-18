@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Card } from "@/components/ui/Card";
 import type { MappedGame } from "@/components/GameMap";
-import { WallMap } from "@/components/FloorProjector";
+import { FloorProjection, FloorProjectionTags, WallMap } from "@/components/FloorProjector";
 import { ProjectorPlace, fitProjector } from "@/lib/projector";
 import { floorY, GRID_PX, HORIZON_SHARE, lowestGridLine } from "@/lib/grid-room";
 import { FloorGrid } from "@/components/FloorGrid";
@@ -372,6 +372,8 @@ export default function DashboardPage() {
     on: number;
     horizon: number;
     projector: ProjectorPlace;
+    /** On a phone, the map on the floor while the Red Zone's up: in front of the row of games, down to the Red Zone's top. */
+    projectorOverRedZone: ProjectorPlace;
     /** The line on the floor the Red Zone comes up out of (see redZoneStage). */
     redZoneLine: number;
     /** Where the Red Zone stands while it's up: from tablet width up, the screen's bottom (as the starters list does);
@@ -401,6 +403,21 @@ export default function DashboardPage() {
       // front of it.
       const backRow = floorY(2 * GRID_PX, height, HORIZON_SHARE);
       const column = rootPx * (window.matchMedia("(min-width: 1024px)").matches ? 18 : 16);
+      // On a phone, on the floor in front of the row of the week's games: as big as fits across the screen and from just
+      // in front of that row down to screen y `foot` (no lens or beam: it's drawn flat, see FloorProjection's `flat` —
+      // its spot only where it'd be, under the tab bar).
+      const phoneMap = (foot: number) =>
+        fitProjector({
+          width,
+          height,
+          share: HORIZON_SHARE,
+          centerX: width / 2,
+          bottom: height - tabBar,
+          maxWidth: width - 1.5 * rootPx,
+          highest: Math.max(horizonY, backRow) + 0.5 * rootPx,
+          spotY: height - tabBar / 2,
+          frameFoot: foot,
+        });
       const projector = desk
         ? fitProjector({
             width,
@@ -412,19 +429,7 @@ export default function DashboardPage() {
             // Under the ticker, the kickoff countdown over it.
             highest: Math.max(height * 0.24, (parseFloat(css.getPropertyValue("--header-h")) || 0) + (parseFloat(css.getPropertyValue("--ticker-h")) || 0) + 3 * rootPx),
           })
-        : // On a phone, covering the floor: as big as fits across the screen and from the horizon down to just over
-          // the tab bar — its spot under the tab bar's middle (Home), out of sight, the beam rising from behind it.
-          fitProjector({
-            width,
-            height,
-            share: HORIZON_SHARE,
-            centerX: width / 2,
-            bottom: height - tabBar,
-            maxWidth: width - 1.5 * rootPx,
-            highest: horizonY + 0.5 * rootPx,
-            spotY: height - tabBar / 2,
-            frameFoot: height - tabBar - 0.75 * rootPx,
-          });
+        : phoneMap(height - tabBar - 0.75 * rootPx);
       // Its switch's top: 0.75rem off the bottom (or a phone's tab bar), and 2.5rem tall.
       const redZoneLine = height - (desk ? 0 : tabBar) - 3.25 * rootPx;
       setStand({
@@ -440,6 +445,8 @@ export default function DashboardPage() {
         on: height - lowestGridLine(height),
         horizon: height * HORIZON_SHARE,
         projector,
+        // (The Red Zone's top as it first comes up, as the fields are laid in front of it.)
+        projectorOverRedZone: desk ? projector : phoneMap(height - tabBar - (RED_ZONE_REM + RED_ZONE_FLOAT_REM + 0.5) * rootPx),
         rootPx,
       });
     };
@@ -804,9 +811,15 @@ export default function DashboardPage() {
   // The room the dashboard stands in: a grid floor running back to the horizon (see .grid-room).
   const horizon = HORIZON_SHARE;
   const mapShown = stand !== null && weekGames.length > 0;
-  // The week's map, hung flat on the back wall where player graphs go up (see WallMap) — there till one does, live
-  // games' fields on the floor or not; out of the way while the Red Zone takes the screen (⇕).
-  const wallMap = mapShown && graphed.length === 0 && !redZoneTall;
+  // From tablet width up, the week's map hung flat on the back wall where player graphs go up (see WallMap) — there
+  // till one does, live games' fields on the floor or not; out of the way while the Red Zone takes the screen (⇕).
+  const wallMap = desktop && mapShown && graphed.length === 0 && !redZoneTall;
+  // On a phone, the map's on the floor, in front of the row of the week's games — without the projector's lens or its
+  // beam, moved and zoomed about the floor with a finger (see FloorCameraControls) — whenever there are no games'
+  // fields laid on the floor in its place; out of the way while the Red Zone takes the screen.
+  const phoneMap = !desktop && mapShown && !redZoneTall && !(fieldsFloor !== null && shownFieldGames.length > 0);
+  // Where it lies: down to the tab bar, or with the Red Zone up, in front of it — always in sight.
+  const mapPlace = stand && !desktop && redZoneUp ? stand.projectorOverRedZone : stand?.projector;
   const roomView = (
     <div
       ref={setRoom}
@@ -827,6 +840,7 @@ export default function DashboardPage() {
           tilt={floorTilt}
         />
       ) : null}
+      {phoneMap ? <FloorProjection flat place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
     </div>
   );
   // One graph in full; two side by side; three or four, one to a corner.
@@ -966,12 +980,14 @@ export default function DashboardPage() {
     <FloorCameraControls
       store={floorCamera}
       map={mapCamera}
-      place={stand.projector}
+      place={mapPlace!}
+      // (On a phone the map stays where it lies as the Red Zone comes up, in front of it: the floor isn't slid away.)
+      slideForRedZone={false}
       desktop={desktop}
       // (From tablet width up the Red Zone's always up, a column of its own beside the map: no switch, nothing slid.)
       redZone={redZoneView && !desktop ? { on: redZoneUp, onChange: switchRedZone } : undefined}
-      // (The map's on the wall now, held still: nothing on the floor moves or zooms it.)
-      out={false}
+      // (On a phone the map's on the floor, to be moved and zoomed; from tablet width up it's on the wall, held still.)
+      out={phoneMap}
     />
   ) : null;
 
@@ -1001,12 +1017,11 @@ export default function DashboardPage() {
               style={{ paddingTop: `calc(${underTicker})` }}
             >
               <div>
-                {(graphsUp || wallMap) && stand ? (
+                {graphsUp && stand ? (
                   <div className="flex flex-col pt-1" style={{ height: `calc(${stand.horizon}px - (${underTicker}))` }}>
-                    {/* The Bracket Challenge, under the ticker; then the week's map on the wall, till a player graph
-                        goes up in its place. */}
+                    {/* The Bracket Challenge, under the ticker; then any player graphs. */}
                     <BracketBanner className="mx-1 mb-3 mt-1 shrink-0" />
-                    {graphsUp ? graphsView : <WallMap games={projectedGames} countdown={kickoffs} />}
+                    {graphsView}
                   </div>
                 ) : (
                   <BracketBanner className="mx-1 mt-2" />
@@ -1032,6 +1047,8 @@ export default function DashboardPage() {
           risesAtFirst={false}
         />
         {redZoneStage}
+        {/* The map's games standing up off it, in front of everything. */}
+        {phoneMap ? <FloorProjectionTags place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
         {/* The games being played, the one in view across the floor's front, the rest behind it. */}
         {stand && fieldsFloor ? (
           <FloorFields

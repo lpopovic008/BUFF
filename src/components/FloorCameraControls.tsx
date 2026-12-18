@@ -50,7 +50,8 @@ function onFloor(target: EventTarget | null): boolean {
  * never the page, and leaving it where it's put. At home the whole map's in its frame; moved by you, it stays where
  * you put it until its home button (or a double-click on it) takes it back. Its Red Zone button slides the floor (`store`) toward you, whole squares at a time, till the
  * projector's gone off the screen's bottom — and the Red Zone comes up out of it (see page); again, it sinks back, and
- * the floor slides back home. The map holds still while it's up.
+ * the floor slides back home. The map holds still while it's up. (Or, `slideForRedZone` off, the floor stays where it
+ * is and the map's still moved and zoomed, the Red Zone up in front of it.)
  */
 export function FloorCameraControls({
   store,
@@ -59,6 +60,7 @@ export function FloorCameraControls({
   desktop,
   redZone,
   out = true,
+  slideForRedZone = true,
 }: {
   /** The floor's camera: slid toward you for the Red Zone. */
   store: FloorCameraStore;
@@ -72,6 +74,8 @@ export function FloorCameraControls({
   /** Whether the map's out (between weeks): without it, nothing moves, zooms or follows — and only the Red Zone's
    * switch is here. */
   out?: boolean;
+  /** Whether the floor's slid toward you, the map off the screen's bottom, as the Red Zone comes up. */
+  slideForRedZone?: boolean;
 }) {
   const map = out;
   const redZoneUp = redZone?.on ?? false;
@@ -82,9 +86,9 @@ export function FloorCameraControls({
   // Back home, as its home button takes it (double-clicked; see below) — kept for the handlers set up once.
   const homeAgain = useRef(() => {});
 
-  // Moved and zoomed — not while the Red Zone's up, or with no map out.
+  // Moved and zoomed — not while the Red Zone's up with the floor slid away under it, or with no map out.
   useEffect(() => {
-    if (redZoneUp || !map) return;
+    if ((redZoneUp && slideForRedZone) || !map) return;
     const { height, share } = place;
     const horizon = height * share;
     // The projector as it shows now, and whether a point's on its frame.
@@ -239,7 +243,7 @@ export function FloorCameraControls({
       document.removeEventListener("gesturechange", gestureChange);
       document.removeEventListener("gestureend", gestureEnd);
     };
-  }, [store, picture, place, redZoneUp, map]);
+  }, [store, picture, place, redZoneUp, map, slideForRedZone]);
 
   // Home: the whole map in its frame.
   const nextGames = useMemo(() => ({ key: `${map}|${place.width}x${place.height}`, camera: HOME_CAMERA }), [place, map]);
@@ -278,14 +282,14 @@ export function FloorCameraControls({
     wasUp.current = redZoneUp;
     if (redZoneUp) {
       // (With no map out, there's nothing to slide out of its way.)
-      if (map) slideAway();
+      if (map && slideForRedZone) slideAway();
       return;
     }
     window.setTimeout(() => {
       store.glide(HOME_CAMERA, true);
       goToNextGames();
     }, RED_ZONE_SINK_MS);
-  }, [redZoneUp, place, store, goToNextGames, map, slideAway]);
+  }, [redZoneUp, place, store, goToNextGames, map, slideAway, slideForRedZone]);
   // The map put away (a game's on): the floor back home, and the whole map in its frame again. Out again with the Red
   // Zone up: the floor slid out of its way, as it was.
   const wasOut = useRef<boolean | null>(null);
@@ -294,12 +298,12 @@ export function FloorCameraControls({
     const first = wasOut.current === null;
     wasOut.current = map;
     if (map) {
-      if (!first && redZoneUp) slideAway();
+      if (!first && redZoneUp && slideForRedZone) slideAway();
       return;
     }
     store.glide(HOME_CAMERA, true);
     picture.glide(HOME_CAMERA, true);
-  }, [map, store, picture, redZoneUp, slideAway]);
+  }, [map, store, picture, redZoneUp, slideAway, slideForRedZone]);
   // Its switch becoming the Red Zone's header as it comes up (and back), step by step (see RISE_AT_MS and the rest): the
   // header's title (`data-rz-title`) its switch while it's up; the rest of the header (`data-rz-head`) and its plays
   // (`data-rz-plays`) brought in after it.
