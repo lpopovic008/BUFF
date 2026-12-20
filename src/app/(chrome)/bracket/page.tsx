@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { WallRoom } from "@/components/WallRoom";
 import { BracketSubmit } from "@/components/BracketSubmit";
 import { BracketWall } from "@/components/BracketWall";
-import { BracketFloorMap } from "@/components/BracketFloorMap";
-import { BracketLeaguePicker, BracketLeagues, BracketLeagueStandings, useBracketLeagues } from "@/components/BracketLeagues";
+import { BracketFloorRound } from "@/components/BracketFloorRound";
+import { BracketLeaguePicker, BracketLeagues, BracketLeagueStandings, groupMembers, useBracketLeagues } from "@/components/BracketLeagues";
 import { Popup } from "@/components/ui/Popup";
 import { SignInChoices } from "@/components/AuthChoices";
 import { useSession } from "@/lib/auth";
@@ -144,9 +144,11 @@ export default function BracketPage() {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
-  const { slots } = useMemo(() => bracketView(games ?? [], picks, now, titles), [games, picks, now, titles]);
-  // Under way once its first game's kicked off: only then are others' brackets to be seen.
+  // Under way once its first game's kicked off: only then are others' brackets to be seen — and from then on, yours is
+  // locked: as you submitted it (what you'd picked, if you never did), with no more picking or submitting.
   const started = (games ?? []).some((g) => g.state !== "pre" || (g.at !== null && g.at <= now));
+  const mine = started && entry ? entry : picks;
+  const { slots } = useMemo(() => bracketView(games ?? [], mine, now, titles), [games, mine, now, titles]);
   // Someone's bracket, from the standings (null: yours, the one to pick).
   const [viewing, setViewing] = useState<LeagueMember | null>(null);
   const other = started && viewing && !viewing.me ? viewing : null;
@@ -155,9 +157,7 @@ export default function BracketPage() {
     setView("bracket");
   }, []);
   const shownSlots = useMemo(() => (other ? bracketView(games ?? [], other.picks, now, titles).slots : slots), [other, games, now, slots, titles]);
-  // The tiebreaker: yours to set till the championship kicks off.
-  const championship = slots.get("F")?.game;
-  const finalKicked = !!championship && (championship.state !== "pre" || (championship.at !== null && championship.at <= now));
+  // The tiebreaker: yours to set till the first game kicks off, with the rest of your bracket.
   const setTiebreaker = (value: string) => {
     const next = { ...getBracketPicks(String(season)) };
     if (value) next[TIEBREAKER] = value;
@@ -182,11 +182,11 @@ export default function BracketPage() {
       <>
         <BracketWall
           slots={shownSlots}
-          canPick={signedIn && !other}
+          canPick={signedIn && !other && !started}
           onPick={pick}
-          tiebreaker={{ value: (other ? other.picks : picks)[TIEBREAKER] ?? "", editable: signedIn && !other && !finalKicked, onChange: setTiebreaker }}
+          tiebreaker={{ value: (other ? other.picks : mine)[TIEBREAKER] ?? "", editable: signedIn && !other && !started, onChange: setTiebreaker }}
           // Right under the tiebreaker: submitting your bracket.
-          submit={signedIn && !other && games && games.length > 0 ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : undefined}
+          submit={signedIn && !other && !started && games && games.length > 0 ? <BracketSubmit submitted={entry !== null} unsubmitted={unsubmitted} left={left} onSubmit={submit} /> : undefined}
         />
         {games === null ? (
           <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-xs text-ink-secondary">Couldn&rsquo;t reach ESPN for the playoff&rsquo;s games.</p>
@@ -221,7 +221,7 @@ export default function BracketPage() {
         floorShare={FLOOR_SHARE}
         floor={
           wide || view === "bracket"
-            ? (room) => <BracketFloorMap room={room} slots={shownSlots} />
+            ? (room) => <BracketFloorRound room={room} slots={slots} members={groupMembers(leagues, shownCode)} started={started} />
             : null
         }
       >

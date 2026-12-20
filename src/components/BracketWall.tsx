@@ -142,7 +142,7 @@ function contentWidth(slots: Map<string, SlotView>): number {
   const bowls = longest(views.map((v) => v.game?.name ?? ""));
   const final = slots.get("F");
   const tie = final ? final.sides.map((s) => teamName(s.actual ?? s.picked) || "TBD").join(" · ").length : 0;
-  return Math.ceil(Math.max(BOX_W, 124 + teams * 7.4, 76 + bowls * 4.7, 64 + tie * 5.6));
+  return Math.ceil(Math.max(BOX_W, 156 + teams * 9, 76 + bowls * 4.7, 64 + tie * 5.6));
 }
 
 /** A team's name in full (its abbreviation only where there's no name). */
@@ -314,7 +314,7 @@ function Tiebreaker({
   );
 }
 
-function TeamLogo({ team, size }: { team: CfpTeam; size: number }) {
+export function TeamLogo({ team, size }: { team: CfpTeam; size: number }) {
   const inset = Math.max(1, Math.round(size / 16));
   return (
     <span
@@ -379,12 +379,14 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
   const chance = team ? slotChance(view, team.id) : null;
   const worth = team && (chance !== null || (picked && view.right === true)) ? slotWorth(view, team.id) : null;
   const scored = picked && view.right === true;
-  const shownWorth = worth !== null && (scored || (!view.winner && game?.state !== "post")) ? worth : null;
+  // Once it's over, what a right pick paid on the winner — picked or not — and +0 on the loser.
+  const finished = !!view.winner || game?.state === "post";
+  const shownWorth = finished ? (won && side.actual ? slotWorth(view, side.actual.id) : lost ? 0 : null) : worth;
   // No odds yet (and nothing scored): what it's worth at even odds — half its round's points, the two sides adding up
   // to them, as a first-round game's do.
   // Still rough — by title odds, or even odds — till a day before its round's first game: starred.
-  const rough = view.rough && !scored;
-  const roundWorth = shownWorth === null && team && chance === null && !view.winner && game?.state !== "post" ? pickWorth(view.slot.round, null) : null;
+  const rough = view.rough && !finished;
+  const roundWorth = shownWorth === null && team && chance === null && !finished ? pickWorth(view.slot.round, null) : null;
   return (
     <button
       type="button"
@@ -410,13 +412,21 @@ function TeamRow({ side, view, canPick, onPick }: { side: SlotSide; view: SlotVi
       >
         {team ? teamName(team) : "TBD"}
       </span>
-      {score !== null ? <span className={`shrink-0 tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score}</span> : null}
-      {shownWorth !== null || roundWorth !== null ? (
-        <span className={`shrink-0 text-[0.6875rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`} title={rough ? BEFORE_ODDS : undefined}>
-          +{formatBracketPoints(shownWorth ?? roundWorth ?? 0)}
-          {rough ? <Star /> : null}
-        </span>
+      {/* The score and the points each in a column of their own, lined up across the game's two rows. */}
+      {game && game.state !== "pre" ? (
+        <span className={`w-6 shrink-0 text-right tabular-nums ${won ? "font-extrabold text-ink-primary" : "text-ink-secondary"}`}>{score ?? ""}</span>
       ) : null}
+      <span
+        className={`w-11 shrink-0 whitespace-nowrap text-right text-[0.6875rem] tabular-nums ${scored ? "font-bold text-[var(--status-good)]" : "text-ink-muted"}`}
+        title={rough ? BEFORE_ODDS : undefined}
+      >
+        {shownWorth !== null || roundWorth !== null ? (
+          <>
+            +{formatBracketPoints(shownWorth ?? roundWorth ?? 0)}
+            {rough ? <Star /> : null}
+          </>
+        ) : null}
+      </span>
     </button>
   );
 }

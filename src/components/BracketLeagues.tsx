@@ -422,6 +422,12 @@ interface Mine {
   picks: BracketPicks;
 }
 
+/** A group's members (by its code; "" the global leaderboard), you among them as you are here — null till it's read. */
+export function groupMembers(state: BracketLeaguesState, code: string): LeagueMember[] | null {
+  const got = state.loaded[code];
+  return got && "members" in got ? withMe(got.members, meIn(state, code === "")) : null;
+}
+
 /** A league's members, with you as you are here (your bracket as you last submitted it — fresher than what's been
  * synced), whether it had you yet or not. */
 function withMe(members: LeagueMember[], me: Mine | null): LeagueMember[] {
