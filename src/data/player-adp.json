@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T21:38:35.676Z",
+  "updatedAt": "2026-12-22T19:53:42.884Z",
   "source": "yafsb",
   "dynastyOneQB": [
     {
@@ -3237,6 +3237,12 @@
       "position": "WR",
       "team": "DAL",
       "adp": 227.4
+    },
+    {
+      "name": "Jaydon Blue",
+      "position": "RB",
+      "team": "NO",
+      "adp": 227.8
     },
     {
       "name": "Ollie Gordon II",
