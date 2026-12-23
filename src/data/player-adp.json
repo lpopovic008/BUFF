@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-22T19:53:42.884Z",
+  "updatedAt": "2026-12-23T19:32:55.937Z",
   "source": "yafsb",
   "dynastyOneQB": [
     {
@@ -1261,6 +1261,12 @@
       "position": "RB",
       "team": "DAL",
       "adp": 212.1
+    },
+    {
+      "name": "Jaydon Blue",
+      "position": "RB",
+      "team": "NO",
+      "adp": 213.1
     },
     {
       "name": "Seth McGowan",
