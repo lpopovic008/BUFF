@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-23T19:23:23.562Z",
+  "updatedAt": "2026-12-24T19:18:18.250Z",
   "season": "2026",
   "throughWeek": 15,
   "players": [
@@ -34,6 +34,14 @@
       "ptsPpr": 45.4,
       "ptsHalfPpr": 37.9,
       "ptsStd": 30.4
+    },
+    {
+      "playerId": "10217",
+      "position": "QB",
+      "gamesPlayed": 1,
+      "ptsPpr": 0,
+      "ptsHalfPpr": 0,
+      "ptsStd": 0
     },
     {
       "playerId": "10218",
@@ -5178,6 +5186,14 @@
       "ptsPpr": 5.6,
       "ptsHalfPpr": 4.1,
       "ptsStd": 2.6
+    },
+    {
+      "playerId": "8423",
+      "position": "RB",
+      "gamesPlayed": 1,
+      "ptsPpr": 0,
+      "ptsHalfPpr": 0,
+      "ptsStd": 0
     },
     {
       "playerId": "8484",
