@@ -135,7 +135,8 @@ export function RecordText({ wins, losses, ties, parens = false }: { wins: numbe
   return (
     <span className="inline-flex whitespace-nowrap tabular-nums">
       {parens ? "(" : null}
-      <span className="inline-block min-w-[2ch] text-right">{wins}</span>-
+      {/* (In parentheses, tight to them: no room held for a second digit.) */}
+      <span className={`inline-block text-right ${parens ? "" : "min-w-[2ch]"}`}>{wins}</span>-
       <span className={`inline-block text-left ${parens ? "" : "min-w-[2ch]"}`}>
         {losses}
         {ties > 0 ? `-${ties}` : null}
