@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { barCenter, barWidth, currentDrive, driveBars, playKind } from "./drive-field";
+import { barCenter, currentDrive, driveBars, playKind } from "./drive-field";
 import { GamePlay } from "./play-by-play";
 
 const play = (id: string, extra: Partial<GamePlay>): GamePlay => ({
@@ -67,9 +67,7 @@ test("bars run from where a play was snapped to where it ended, labelled by what
   ]);
 });
 
-test("bars side by side, centered: one in the middle, narrower to fit more", () => {
+test("bars side by side, centered: one in the middle", () => {
   assert.equal(barCenter(0, 1, 4), 0);
   assert.deepEqual([0, 1].map((i) => barCenter(i, 2, 4)), [-2.5, 2.5]);
-  assert.equal(barWidth(1, 24, 4), 4);
-  assert.equal(barWidth(20, 24, 4), 24 / 24.75);
 });

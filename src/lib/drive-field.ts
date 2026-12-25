@@ -76,12 +76,6 @@ export function driveBars(plays: GamePlay[]): DriveBar[] {
   });
 }
 
-/** How wide each of `n` bars is across a band `band` wide: `bar` at most, a quarter of that between them, narrower to
- * fit them all. */
-export function barWidth(n: number, band: number, bar: number): number {
-  return Math.min(bar, band / Math.max(1, n * 1.25 - 0.25));
-}
-
 /** The middle of the `i`th of `n` bars `w` wide, a quarter of that apart, the lot centered on 0. */
 export function barCenter(i: number, n: number, w: number): number {
   const step = w * 1.25;

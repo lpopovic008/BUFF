@@ -810,7 +810,8 @@ export default function DashboardPage() {
       className="grid-room"
       style={{ ["--horizon" as string]: `${horizon * 100}%` }}
     >
-      <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} />
+      {/* (No grid on a phone while a game's field is out: the field's the floor then, see PhoneDriveField.) */}
+      {desktop || shownFieldGames.length === 0 ? <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} /> : null}
       {/* (The week's games along the floor's second row from the back — FloorTimeline — are off for now.) */}
       {phoneMap ? <FloorProjection flat place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
     </div>

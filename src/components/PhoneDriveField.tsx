@@ -1,20 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { barCenter, barWidth, currentDrive, DriveBar, DriveKind, driveBars } from "@/lib/drive-field";
+import { barCenter, currentDrive, DriveBar, DriveKind, driveBars } from "@/lib/drive-field";
 import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
 import { nflLogoUrl } from "@/lib/nfl-logos";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { GamePlay, getGamePlays } from "@/lib/play-by-play";
-import { teamColor } from "@/lib/team-colors";
+import { teamColor, teamName } from "@/lib/team-colors";
 
 /** A field's width against its length, end zones and all (53⅓ yards by 120). */
 const WIDTH_YARDS = 160 / 3;
-/** How far under the horizon the far end zone's back line lies (px on the screen). */
-const BACK_GAP = 6;
-/** The band across the middle of the field the drive's bars stand in, and the widest a bar is (yards). */
-const BAND_YARDS = 24;
+/** The widest a drive's bar is (yards), and the least room kept between the bars and the screen's sides (px). */
 const BAR_YARDS = 3.2;
+const EDGE_PX = 12;
 /** How often a live game's plays are read again, besides on each new play (ms), and how long a read's kept (s). */
 const REFRESH_MS = 20_000;
 const FRESH_S = 5;
@@ -22,17 +20,12 @@ const FRESH_S = 5;
 /** Each kind of play's color on the field. */
 const KIND_COLOR: Record<DriveKind, string> = {
   run: "var(--ink-primary)",
-  pass: "#2f7cf6",
+  pass: "#b18cff",
   punt: "#f08a24",
   kick: "#f08a24",
   penalty: "#9aa0a6",
   other: "#9aa0a6",
 };
-const LEGEND: [string, DriveKind][] = [
-  ["Run", "run"],
-  ["Pass", "pass"],
-  ["Punt", "punt"],
-];
 const SCRIMMAGE = "#2f7cf6";
 const FIRST_DOWN = "#f5d020";
 
@@ -93,14 +86,14 @@ export function PhoneDriveField({
   const defense = team === game.homeTeam ? game.awayTeam : team === game.awayTeam ? game.homeTeam : null;
   const bars = driveBars(drive.plays);
 
-  // The field: its own goal line on the tab bar's top, the far end zone's back line just under the horizon.
+  // The field: its own goal line on the tab bar's top, the far end zone's back line on the horizon.
   const horizon = height * share;
   const ownGoal = floorDepth(height - tabBar, height, share);
-  const farBack = floorDepth(horizon + BACK_GAP, height, share);
-  const yard = (ownGoal - farBack) / 110;
-  // A point on the field: `across` yards from its middle, `t` yards from the goal line it's driving at (−10 the far
-  // end zone's back line, 110 its own).
-  const at = (across: number, t: number) => floorPoint(across * yard, ownGoal - (100 - t) * yard, width, height, share);
+  const yard = ownGoal / 110;
+  // How far back a spot `t` yards from the goal line it's driving at is (−10 the far end zone's back line, 110 its own).
+  const depth = (t: number) => ownGoal - (100 - t) * yard;
+  // A point on the field: `across` yards from its middle, `t` yards from that goal line.
+  const at = (across: number, t: number) => floorPoint(across * yard, depth(t), width, height, share);
   const quad = (a0: number, a1: number, t0: number, t1: number) =>
     [at(a0, t0), at(a1, t0), at(a1, t1), at(a0, t1)].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const half = WIDTH_YARDS / 2;
@@ -109,50 +102,82 @@ export function PhoneDriveField({
     return <line key={key} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={stroke} strokeWidth={w} opacity={opacity} />;
   };
 
-  const los = game.live?.yardsToEndzone;
+  const los = game.state === "in" ? game.live?.yardsToEndzone : undefined;
   const toGo = distanceOf(game.live?.downDistance ?? null);
-  const w = barWidth(bars.length, BAND_YARDS, BAR_YARDS);
-  // Each bar's label by its far end — lifted clear of any it would run into.
-  const placed: { x: number; y: number; half: number; size: number }[] = [];
-  const labels = bars.map((bar, i) => {
-    const across = barCenter(i, bars.length, w);
-    const far = Math.min(bar.from, bar.to) - (bar.from === bar.to ? 0.6 : 0);
-    const [x, tip] = at(across, far);
-    const size = Math.max(9, Math.min(12, w * yard * floorScale(ownGoal - (100 - far) * yard) * 1.1));
-    const half = bar.label.length * size * 0.33 + 1;
-    const hitAt = (y: number) => placed.find((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < Math.max(o.size, size));
-    let y = tip - 3;
-    for (let hit = hitAt(y), n = 0; hit && n < 6; hit = hitAt(y), n++) y = hit.y - hit.size - 1;
-    // Lifted up past the horizon (near the far goal line, where the field's small): under its near end instead.
-    if (y < horizon + size) {
-      y = at(across, Math.max(bar.from, bar.to) + (bar.from === bar.to ? 0.6 : 0))[1] + size + 1;
-      for (let hit = hitAt(y), n = 0; hit && n < 6; hit = hitAt(y), n++) y = hit.y + Math.max(hit.size, size) + 1;
-    }
-    placed.push({ x, y, half, size });
-    return { across, x, y, size };
+  // The bars as wide as they can be (BAR_YARDS at most) with every one on the field and on the screen, the nearer
+  // ends (where the field's widest on the screen) kept inside its edges.
+  const edge = (t: number) => Math.min(half - 2, (width / 2 - EDGE_PX) / (yard * floorScale(depth(t))));
+  const w = bars.reduce((most, bar, i) => {
+    const k = Math.abs(i - (bars.length - 1) / 2);
+    return Math.min(most, edge(Math.max(bar.from, bar.to) + 0.6) / (k * 1.25 + 0.5));
+  }, BAR_YARDS);
+
+  // Each team's name in its end zone, in its color: the one it's driving at at the back, its own under the tab bar (its
+  // name faint there, behind the tabs).
+  const endZone = (side: string | null, t0: number, t1: number, key: string) => {
+    if (!side) return <polygon key={key} points={quad(-half, half, t0, t1)} fill="rgba(255,255,255,0.06)" />;
+    // (Only what's on the screen of it: the near one runs off its bottom, under the tab bar.)
+    const top = at(0, t0)[1];
+    const foot = Math.min(at(0, t1)[1], height);
+    const tall = Math.min(Math.abs(foot - top), 30);
+    const wide = Math.min(at(half, t0)[0] - at(-half, t0)[0], width - 2 * EDGE_PX);
+    return (
+      <g key={key}>
+        <polygon points={quad(-half, half, t0, t1)} fill={teamColor(side)} fillOpacity={0.85} />
+        {tall >= 4 ? (
+          <text
+            x={width / 2}
+            y={(top + Math.min(foot, top + tall * 1.4)) / 2}
+            dominantBaseline="central"
+            textAnchor="middle"
+            fontSize={tall * 1.05}
+            fontWeight={900}
+            fill="#fff"
+            fillOpacity={key === "own" ? 0.35 : 1}
+            textLength={wide * 0.8}
+            lengthAdjust="spacingAndGlyphs"
+          >
+            {teamName(side).toUpperCase()}
+          </text>
+        ) : null}
+      </g>
+    );
+  };
+  // The 50, and each 20 (the red zones' edges): a faint line, its number by each sideline (kept on the screen).
+  const marks = [20, 50, 80].map((t) => {
+    const [lx, y] = at(-half + 4, t);
+    const [rx] = at(half - 4, t);
+    const size = Math.max(9, Math.min(16, 2.2 * yard * floorScale(depth(t)) * 0.18 + 8));
+    return (
+      <g key={t}>
+        {line(t, "var(--ink-muted)", 1, `m${t}`, 0.6)}
+        {[Math.max(lx, EDGE_PX + 6), Math.min(rx, width - EDGE_PX - 6)].map((x, i) => (
+          <text key={i} x={x} y={y - 2} textAnchor="middle" fontSize={size} fontWeight={800} fill="var(--ink-secondary)">
+            {t === 80 ? 20 : t}
+          </text>
+        ))}
+      </g>
+    );
   });
 
   return (
     <>
       <svg aria-hidden className="pointer-events-none fixed left-0 top-0 z-[4]" width={width} height={height}>
-        {/* The end zones: the one it's driving at in the defense's color, its own in its. */}
-        <polygon points={quad(-half, half, -10, 0)} fill={defense ? tint(teamColor(defense), 0.28) : "rgba(255,255,255,0.06)"} />
-        <polygon points={quad(-half, half, 100, 110)} fill={team ? tint(teamColor(team), 0.28) : "rgba(255,255,255,0.06)"} />
         <polygon points={quad(-half, half, -10, 110)} fill="rgba(46,140,70,0.10)" stroke="var(--ink-secondary)" strokeWidth={1} />
-        {Array.from({ length: 21 }, (_, i) => i * 5).map((t) =>
-          line(t, "var(--ink-muted)", t % 10 === 0 ? 1 : 0.5, t, t === 0 || t === 100 ? 1 : t % 10 === 0 ? 0.55 : 0.3)
-        )}
+        {endZone(defense, -10, 0, "far")}
+        {endZone(team, 100, 110, "own")}
         {line(0, "var(--ink-primary)", 1.5, "goal")}
-        {line(100, "var(--ink-primary)", 1.5, "own")}
-        {/* Where the next play's snapped from, and the line to gain. */}
-        {los !== undefined && game.state === "in" ? line(los, SCRIMMAGE, 1.5, "los", 0.9) : null}
-        {los !== undefined && toGo !== null && game.state === "in" && los - toGo > 0 ? line(los - toGo, FIRST_DOWN, 1.5, "togo", 0.9) : null}
+        {line(100, "var(--ink-primary)", 1.5, "ownGoal")}
+        {marks}
         {/* The drive: a bar a play, across the middle, in order. */}
         {bars.map((bar, i) => (
-          <Bar key={bar.id} bar={bar} w={w} quad={quad} label={labels[i]} />
+          <Bar key={bar.id} bar={bar} across={barCenter(i, bars.length, w)} w={w} quad={quad} />
         ))}
+        {/* Where the next play's snapped from, and the line to gain. */}
+        {los !== undefined ? line(los, SCRIMMAGE, 2.5, "los") : null}
+        {los !== undefined && toGo !== null && los - toGo > 0 ? line(los - toGo, FIRST_DOWN, 2.5, "togo") : null}
       </svg>
-      {/* Who has the ball, at the floor's top left, off the field; and the other games on, to switch to. */}
+      {/* Who has the ball, at the floor's top left, off the field; tapped, the next game on. */}
       <button
         type="button"
         disabled={pool.length < 2}
@@ -172,69 +197,38 @@ export function PhoneDriveField({
             {game.awayTeam} @ {game.homeTeam}
           </span>
         )}
-        {/* Tapped, the next game on. */}
         {pool.length > 1 ? <span className="text-[0.5625rem] font-bold text-ink-muted">›</span> : null}
       </button>
-      {/* What the colors are. */}
-      <div className="pointer-events-none fixed right-4 z-[4] flex flex-col items-end gap-0.5" style={{ top: horizon + 8 }}>
-        {LEGEND.map(([name, kind]) => (
-          <span key={kind} className="flex items-center gap-1 text-[0.5625rem] font-bold uppercase tracking-wide text-ink-muted">
-            {name}
-            <span className="inline-block h-2 w-2" style={{ background: KIND_COLOR[kind] }} />
-          </span>
-        ))}
-      </div>
     </>
   );
 }
 
-/** A play's bar: from where it was snapped to where it ended, lying on the field; what happened written by its end. */
+/** A play's bar: from where it was snapped to where it ended, lying on the field. */
 function Bar({
   bar,
+  across,
   w,
   quad,
-  label,
 }: {
   bar: DriveBar;
+  /** Where it is across the field (yards from the middle), and how wide. */
+  across: number;
   w: number;
   quad: (a0: number, a1: number, t0: number, t1: number) => string;
-  /** Where it is across the field (yards from the middle), and its label (screen px, font size). */
-  label: { across: number; x: number; y: number; size: number };
 }) {
   const color = KIND_COLOR[bar.kind];
-  const across = label.across;
   // No gain (an incomplete pass): a short stub, so it's seen.
   const [t0, t1] = bar.from === bar.to ? [bar.from + 0.6, bar.from - 0.6] : [bar.from, bar.to];
   return (
-    <g>
-      <polygon
-        points={quad(across - w / 2, across + w / 2, t0, t1)}
-        fill={bar.kind === "penalty" || bar.from === bar.to ? "none" : color}
-        fillOpacity={0.85}
-        stroke={bar.turnover ? "#e5484d" : color}
-        strokeWidth={bar.turnover ? 1.5 : 1}
-        strokeDasharray={bar.kind === "penalty" ? "3 2" : undefined}
-      />
-      <text
-        x={label.x}
-        y={label.y}
-        textAnchor="middle"
-        fontSize={label.size}
-        fontWeight={800}
-        fill={bar.scoring ? "var(--status-good)" : bar.turnover ? "#e5484d" : "var(--ink-primary)"}
-        style={{ letterSpacing: "0.02em" }}
-      >
-        {bar.label}
-      </text>
-    </g>
+    <polygon
+      points={quad(across - w / 2, across + w / 2, t0, t1)}
+      fill={bar.kind === "penalty" || bar.from === bar.to ? "none" : color}
+      fillOpacity={0.85}
+      stroke={bar.turnover ? "#e5484d" : bar.scoring ? "var(--status-good)" : color}
+      strokeWidth={bar.turnover || bar.scoring ? 1.5 : 1}
+      strokeDasharray={bar.kind === "penalty" ? "3 2" : undefined}
+    />
   );
-}
-
-/** A team color as `rgba` at `alpha`. */
-function tint(color: string, alpha: number): string {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-  if (!m) return `rgba(255,255,255,${alpha})`;
-  return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${alpha})`;
 }
 
 /** The yards to go in a down and distance ("2nd & 6 at BUF 23": 6) — null for "& Goal", or none given. */
