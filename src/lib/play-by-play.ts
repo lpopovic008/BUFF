@@ -23,6 +23,8 @@ export interface GamePlay {
   clock: string;
   /** The team with the ball, when known. */
   offense: string | null;
+  /** ESPN's id for the drive it's part of, when it gives one. */
+  drive?: string;
   scoring: boolean;
   turnover: boolean;
   /** Yards gained (negative for a loss). */
@@ -106,6 +108,7 @@ export function parseSummaryPlays(gameId: string, data: unknown): GamePlay[] {
   for (const drive of drives) {
     if (!isRecord(drive)) continue;
     const driveTeam = isRecord(drive.team) && typeof drive.team.abbreviation === "string" ? normalizeTeam(drive.team.abbreviation) : null;
+    const driveId = typeof drive.id === "string" || typeof drive.id === "number" ? String(drive.id) : undefined;
     for (const p of Array.isArray(drive.plays) ? drive.plays : []) {
       if (!isRecord(p) || typeof p.text !== "string") continue;
       const id = typeof p.id === "string" || typeof p.id === "number" ? String(p.id) : null;
@@ -127,6 +130,7 @@ export function parseSummaryPlays(gameId: string, data: unknown): GamePlay[] {
         period: isRecord(p.period) ? Number(p.period.number) || 0 : 0,
         clock: isRecord(p.clock) && typeof p.clock.displayValue === "string" ? p.clock.displayValue : "",
         offense: driveTeam,
+        ...(driveId ? { drive: driveId } : {}),
         scoring: p.scoringPlay === true,
         turnover: p.isTurnover === true,
         yards: Number(p.statYardage) || 0,

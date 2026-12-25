@@ -9,6 +9,7 @@ import { floorY, GRID_PX, HORIZON_SHARE, lowestGridLine } from "@/lib/grid-room"
 import { FloorGrid } from "@/components/FloorGrid";
 import { FloorCameraControls, RED_ZONE_PLAYS_AT_MS, RED_ZONE_PLAYS_MS, RED_ZONE_SINK_MS } from "@/components/FloorCameraControls";
 import { FloorReflection } from "@/components/FloorReflection";
+import { PhoneDriveField } from "@/components/PhoneDriveField";
 import { FloorFields } from "@/components/FloorFields";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { useListScroll } from "@/hooks/useListScroll";
@@ -281,8 +282,8 @@ export default function DashboardPage() {
     setRedZoneDragTop(null);
   };
   // A Red Zone play picked to be acted out again on its game's field (see FloorFields' replay) — a field of its own
-  // laid for it if its game hasn't one, the map out of its way. On a phone, the Red Zone's let down to its first step
-  // while it plays, so the floor's in sight; once it's over, the page goes back just as it was.
+  // laid for it if its game hasn't one, the map out of its way. On a phone, just its game's field shown (see
+  // PhoneDriveField), the Red Zone left as it is.
   const [replay, setReplay] = useState<{
     game: NFLGame;
     play: GamePlay;
@@ -290,17 +291,7 @@ export default function DashboardPage() {
     restore: { level: 0 | 1 | 2; dragTop: number | null } | null;
   } | null>(null);
   const pickPlay = (entry: FeedEntry) => {
-    const lowered = !desktop && (redZoneLevel !== 0 || redZoneDragTop !== null);
-    setReplay({
-      game: entry.game,
-      play: entry.play,
-      key: (replay?.key ?? 0) + 1,
-      restore: replay?.restore ?? (lowered ? { level: redZoneLevel, dragTop: redZoneDragTop } : null),
-    });
-    if (lowered) {
-      setRedZoneLevel(0);
-      setRedZoneDragTop(null);
-    }
+    setReplay({ game: entry.game, play: entry.play, key: (replay?.key ?? 0) + 1, restore: null });
   };
   const replayed = (key: number) => {
     if (replay?.key !== key) return;
@@ -754,14 +745,8 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [replay?.key]
   );
-  // On a phone, while the Red Zone's up, they're laid in front of where its top first comes up to, and stay there however
-  // it's stretched or dragged after — still on the floor while it moves over them.
-  const fieldsFloor = useMemo(() => {
-    if (!stand) return null;
-    if (desktop || !redZoneUp) return stand.fields;
-    const top = stand.redZoneFoot - (RED_ZONE_REM + RED_ZONE_FLOAT_REM) * stand.rootPx;
-    return { ...stand.fields, front: Math.min(stand.fields.front, top - 0.5 * stand.rootPx) };
-  }, [stand, desktop, redZoneUp]);
+  // (From tablet width up: a phone has its one field, see PhoneDriveField.)
+  const fieldsFloor = stand ? stand.fields : null;
   // The floor, slid toward you for the Red Zone; and the projected map moved and zoomed in its frame (see
   // FloorCameraControls), at home on the next games to kick off.
   const [floorCamera] = useState(createFloorCameraStore);
@@ -1033,15 +1018,15 @@ export default function DashboardPage() {
         {redZoneStage}
         {/* The map's games standing up off it, in front of everything. */}
         {phoneMap ? <FloorProjectionTags place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
-        {/* The games being played, the one in view across the floor's front, the rest behind it. */}
-        {stand && fieldsFloor ? (
-          <FloorFields
+        {/* A game being played: one field, the long way back across the floor, its drive on it — where it is whatever's
+            up (see PhoneDriveField). */}
+        {stand && shownFieldGames.length > 0 ? (
+          <PhoneDriveField
             games={shownFieldGames}
             width={stand.projector.width}
             height={stand.room}
             share={stand.projector.share}
-            floor={fieldsFloor}
-            focused
+            tabBar={stand.room - stand.redZoneFoot}
             replay={fieldReplay}
             onReplayed={replayed}
           />
