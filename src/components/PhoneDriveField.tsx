@@ -116,7 +116,7 @@ export function PhoneDriveField({
     return Math.min(most, edge(Math.max(bar.from, bar.to) + 0.6) / (k * 1.25 + 0.5));
   }, BAR_YARDS);
 
-  // Each team's name in its end zone, in its color: the one it's driving at at the back, its own at the front.
+  // Each team's name in its end zone, tinted its color: the one it's driving at at the back, its own at the front.
   const endZone = (side: string | null, t0: number, t1: number, key: string) => {
     if (!side) return <polygon key={key} points={quad(-half, half, t0, t1)} fill="rgba(255,255,255,0.06)" />;
     const top = at(0, t0)[1];
@@ -125,7 +125,11 @@ export function PhoneDriveField({
     const wide = Math.min(at(half, t0)[0] - at(-half, t0)[0], width - 2 * EDGE_PX);
     return (
       <g key={key}>
-        <polygon points={quad(-half, half, t0, t1)} fill={teamColor(side)} fillOpacity={0.85} />
+        {/* Tinted as the starters list tints a team's side of a game's header (see .team-bar). */}
+        <polygon
+          points={quad(-half, half, t0, t1)}
+          style={{ fill: `color-mix(in srgb, color-mix(in srgb, ${teamColor(side)}, white var(--team-lift)) var(--tint, 22%), transparent)` }}
+        />
         {tall >= 4 ? (
           <text
             x={width / 2}
@@ -134,7 +138,7 @@ export function PhoneDriveField({
             textAnchor="middle"
             fontSize={tall * 1.05}
             fontWeight={900}
-            fill="#fff"
+            fill="var(--ink-primary)"
             textLength={wide * 0.8}
             lengthAdjust="spacingAndGlyphs"
           >
