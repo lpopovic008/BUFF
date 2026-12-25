@@ -13,6 +13,10 @@ const WIDTH_YARDS = 160 / 3;
 /** The widest a drive's bar is (yards), and the least room kept between the bars and the screen's sides (px). */
 const BAR_YARDS = 3.2;
 const EDGE_PX = 12;
+/** The yard numbers: how tall (yards) and how far in from the sideline their middles are, as on a field (6 feet tall,
+ * their tops 9 yards in). */
+const NUMBER_YARDS = 2;
+const NUMBER_IN = 8;
 /** How often a live game's plays are read again, besides on each new play (ms), and how long a read's kept (s). */
 const REFRESH_MS = 20_000;
 const FRESH_S = 5;
@@ -143,22 +147,44 @@ export function PhoneDriveField({
       </g>
     );
   };
-  // The 50, and each 20 (the red zones' edges): a faint line, its number by each sideline (kept on the screen).
-  const marks = [20, 50, 80].map((t) => {
-    const [lx, y] = at(-half + 4, t);
-    const [rx] = at(half - 4, t);
-    const size = Math.max(9, Math.min(16, 2.2 * yard * floorScale(depth(t)) * 0.18 + 8));
-    return (
-      <g key={t}>
-        {line(t, "var(--ink-muted)", 1, `m${t}`, 0.6)}
-        {[Math.max(lx, EDGE_PX + 6), Math.min(rx, width - EDGE_PX - 6)].map((x, i) => (
-          <text key={i} x={x} y={y - 2} textAnchor="middle" fontSize={size} fontWeight={800} fill="var(--ink-secondary)">
-            {t === 80 ? 20 : t}
+  // Every five yards a line across, the tens a little brighter (the goal lines drawn on their own).
+  const yardLines = Array.from({ length: 19 }, (_, i) => (i + 1) * 5).map((t) =>
+    line(t, "var(--ink-muted)", t % 10 === 0 ? 1 : 0.75, `y${t}`, t % 10 === 0 ? 0.55 : 0.3)
+  );
+  // The 50 and each 20 numbered as a field's painted: white, lying on the grass, their feet toward the sideline (so
+  // each side reads facing in from its sideline), the yard line running between the two digits, an arrow by the 20s
+  // pointing to the nearer goal line. Each laid on the field as it lies where it is (its local perspective).
+  const numbers = [20, 50, 80].flatMap((t) =>
+    ([-1, 1] as const).map((side) => {
+      const across = side * (half - NUMBER_IN);
+      const [ox, oy] = at(across, t);
+      const [ax, ay] = at(across + 1, t);
+      const [fx, fy] = at(across, t - 1);
+      // A yard across (toward the right sideline), and a yard back (toward the far goal line), on the screen.
+      const u = [ax - ox, ay - oy];
+      const v = [fx - ox, fy - oy];
+      // The digits' reading way and their down way: on the left, read toward you, feet to the left sideline; on the
+      // right, read away, feet to the right.
+      const read = side < 0 ? [-v[0], -v[1]] : v;
+      const down = side < 0 ? [-u[0], -u[1]] : u;
+      const digits = String(t === 80 ? 20 : t);
+      // The arrow toward the nearer goal line (none at the 50), in the digits' reading way: −1 before them, 1 after.
+      const toward = t === 50 ? 0 : (t < 50 ? -1 : 1) * (side < 0 ? 1 : -1);
+      return (
+        <g key={`${t}${side}`} transform={`matrix(${read[0]} ${read[1]} ${down[0]} ${down[1]} ${ox} ${oy})`} fill="#fff" fillOpacity={0.8}>
+          <text x={-0.25} y={NUMBER_YARDS / 2} textAnchor="end" fontSize={NUMBER_YARDS / 0.72} fontWeight={800}>
+            {digits[0]}
           </text>
-        ))}
-      </g>
-    );
-  });
+          <text x={0.25} y={NUMBER_YARDS / 2} textAnchor="start" fontSize={NUMBER_YARDS / 0.72} fontWeight={800}>
+            {digits[1]}
+          </text>
+          {toward !== 0 ? (
+            <polygon points={toward < 0 ? "-2.3,-0.95 -3,-0.6 -2.3,-0.25" : "2.3,-0.95 3,-0.6 2.3,-0.25"} />
+          ) : null}
+        </g>
+      );
+    })
+  );
 
   return (
     <>
@@ -168,7 +194,8 @@ export function PhoneDriveField({
         {endZone(team, 100, 110, "own")}
         {line(0, "var(--ink-primary)", 1.5, "goal")}
         {line(100, "var(--ink-primary)", 1.5, "ownGoal")}
-        {marks}
+        {yardLines}
+        {numbers}
         {/* The drive: a bar a play, across the middle, in order. */}
         {bars.map((bar, i) => (
           <Bar key={bar.id} bar={bar} across={barCenter(i, bars.length, w)} w={w} quad={quad} />
