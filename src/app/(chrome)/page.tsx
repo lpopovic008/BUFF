@@ -1019,8 +1019,8 @@ export default function DashboardPage() {
         {redZoneStage}
         {/* The map's games standing up off it, in front of everything. */}
         {phoneMap ? <FloorProjectionTags place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
-        {/* A game being played: one field, the long way back across the floor, its drive on it — all of it in sight,
-            as big as fits the screen's width over the tab bar, and staying there whatever's up (see PhoneDriveField). */}
+        {/* A game being played: one field, the long way back across the floor, its own end zone under the tab bar, its
+            drive on it — staying where it is whatever's up (see PhoneDriveField). */}
         {stand && shownFieldGames.length > 0 ? (
           <PhoneDriveField
             games={shownFieldGames}
