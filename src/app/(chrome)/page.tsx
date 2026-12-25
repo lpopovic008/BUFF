@@ -374,8 +374,8 @@ export default function DashboardPage() {
     projectorOverRedZone: ProjectorPlace;
     /** The line on the floor the Red Zone comes up out of (see redZoneStage). */
     redZoneLine: number;
-    /** Where the Red Zone stands while it's up: from tablet width up, the screen's bottom (as the starters list does);
-     * on a phone, down on the tab bar's top, reflected from there. */
+    /** Where the Red Zone stands while it's up: from tablet width up, on the horizon — on the back wall, as the starters
+     * list is; on a phone, down on the tab bar's top. Reflected in the floor from there. */
     redZoneFoot: number;
     /** The floor live games' fields are laid on (see FloorFields): across, and from its front back to its back. */
     fields: { left: number; right: number; front: number; back: number; centered?: boolean };
@@ -433,7 +433,7 @@ export default function DashboardPage() {
       setStand({
         room: height,
         redZoneLine,
-        redZoneFoot: desk ? height : height - tabBar,
+        redZoneFoot: desk ? horizonY : height - tabBar,
         // From tablet width up, centered north to south on the floor, the nearest row's outermost end lines on the Red
         // Zone's column's edge and the starters list's (each a column 1rem in from the screen's side, see layCentered);
         // on a phone, across the screen, down to the Red Zone's switch.
@@ -894,7 +894,7 @@ export default function DashboardPage() {
           // Cut off at the line it comes up out of; its top moving up a step at a time as it's stretched — up to the
           // ticker only once the starters list (on a phone) has sunk out of its way.
           // (Over the horizon's line, see FloorGrid, as something standing up out of the floor in front of it is.)
-          className={`fixed z-[6] overflow-hidden ${redZoneDragging ? "" : "transition-[top] duration-500 ease-out"} ${
+          className={`fixed z-[6] overflow-hidden ${desktop ? "floor-reflect" : ""} ${redZoneDragging ? "" : "transition-[top] duration-500 ease-out"} ${
             // From tablet width up, a column at the screen's left, as wide as the starters list at its right.
             desktop ? "left-4 w-64 lg:w-72" : "inset-x-0"
           } ${redZoneFull && !desktop && !redZoneDragging ? "delay-500" : ""}`}
@@ -903,10 +903,10 @@ export default function DashboardPage() {
             ...(desktop && startersList ? { left: stand.projector.width - startersList.getBoundingClientRect().right } : null),
             bottom: stand.room - stand.redZoneFoot,
             top: desktop
-              ? // Up from under the ticker, as the starters list is; down, sunk to the line it stands on.
+              ? // Up from under the ticker, as the starters list is; down, sunk into the floor at the wall's foot.
                 redZoneUp
                 ? `calc(${UNDER_TICKER})`
-                : `${stand.redZoneLine}px`
+                : `${stand.redZoneFoot}px`
               : redZoneDragTop !== null
                 ? `${redZoneDragTop}px`
                 : redZoneLevel === 2
@@ -920,7 +920,7 @@ export default function DashboardPage() {
           </div>
         </div>
         {/* On a phone, its reflection coming down out of the floor as its plays come in, and going back up as they go.
-            (From tablet width up it runs to the screen's bottom, as the starters list does: nothing to reflect.) */}
+            (From tablet width up, on the back wall, it's reflected as the map is.) */}
         {(redZoneUp || redZoneSinking) && !desktop ? (
           <FloorReflection
             source={redZoneBox}
@@ -1095,10 +1095,10 @@ export default function DashboardPage() {
 
         {/* Starters by game, with its own scroll, so a long list here doesn't push the left column around or vice versa.
             As wide as its rows need (in rem, so it shrinks with the text when the browser zooms out), the map's column
-            taking the rest. It stands upright, facing you square on, from where it sits under the ticker (past the gap and
-            the row's padding, 0.625rem) right down to the screen's bottom, as the Red Zone does (--rz-foot, nothing
-            from tablet width up) — and up behind the see-through ticker and header, scrolled up under them. */}
-        <div className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] h-[calc(var(--room-h,100vh)-var(--header-h,0px)-var(--ticker-h,0px)-0.625rem-var(--rz-foot,0px))] w-64 shrink-0 lg:w-72">
+            taking the rest. It's on the back wall, facing you square on, from where it sits under the ticker (past the gap
+            and the row's padding, 0.625rem) down to the horizon, as the Red Zone is (--rz-foot), reflected in the floor —
+            and up behind the see-through ticker and header, scrolled up under them. */}
+        <div className="floor-reflect pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] h-[calc(var(--room-h,100vh)-var(--header-h,0px)-var(--ticker-h,0px)-0.625rem-var(--rz-foot,0px))] w-64 shrink-0 lg:w-72">
           {/* Its scrollbar hidden, a thin thumb up as it scrolls; scrolled as an iPhone scrolls (see useListScroll). */}
           <div
             ref={setStartersList}
