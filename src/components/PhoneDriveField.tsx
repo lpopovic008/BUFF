@@ -34,11 +34,11 @@ const SCRIMMAGE = "#2f7cf6";
 const FIRST_DOWN = "#f5d020";
 
 /**
- * On a phone, the floor while a game's on: one field, lying the long way back across it — the end zone the team with
- * the ball is driving at at the back of the floor, the other under the tab bar — as wide as a field is for its length.
+ * On a phone, the floor while a game's on: one field, lying the long way back across it, all of it in sight — the end
+ * zone the team with the ball is driving at on the horizon, the other at the front — as wide as a field is for its length.
  * Its drive's plays stand on it as bars, side by side across the middle in the order they were run (one bar: in the
  * middle), each from where it was snapped to where it ended: runs, passes and punts each their own color. The team
- * with the ball at the floor's top left, off the field. It stays where it is whatever else is up (the Red Zone over it).
+ * with the ball at the floor's top left, off the field. It stays where it is whatever else is up.
  * Nothing on it moves.
  */
 export function PhoneDriveField({
@@ -46,7 +46,7 @@ export function PhoneDriveField({
   width,
   height,
   share,
-  tabBar,
+  foot,
   replay = null,
   onReplayed,
 }: {
@@ -55,8 +55,8 @@ export function PhoneDriveField({
   width: number;
   height: number;
   share: number;
-  /** How tall the tab bar is, at the screen's bottom: the near end zone under it. */
-  tabBar: number;
+  /** The lowest the field may come on the screen (y): its near end zone's back line no lower. */
+  foot: number;
   /** A play picked in the Red Zone (each pick its own `key`): its game's field shown — nothing acted out. */
   replay?: { game: NFLGame; key: number } | null;
   /** Told the picked play's been dealt with, with its `key`. */
@@ -90,12 +90,23 @@ export function PhoneDriveField({
   const defense = team === game.homeTeam ? game.awayTeam : team === game.awayTeam ? game.homeTeam : null;
   const bars = driveBars(drive.plays);
 
-  // The field: its own goal line on the tab bar's top, the far end zone's back line on the horizon.
+  // The whole field in sight: the far end zone's back line on the horizon, the near one's as low as `foot` and the
+  // field's width (true to its length) still inside the screen's sides there.
   const horizon = height * share;
-  const ownGoal = floorDepth(height - tabBar, height, share);
-  const yard = ownGoal / 110;
+  let back = floorDepth(foot, height, share);
+  const fits = (d: number) => WIDTH_YARDS * (d / 120) * floorScale(d) <= width - 2 * EDGE_PX;
+  if (!fits(back)) {
+    let lo = 0;
+    for (let n = 0; n < 30; n++) {
+      const mid = (lo + back) / 2;
+      if (fits(mid)) lo = mid;
+      else back = mid;
+    }
+    back = lo;
+  }
+  const yard = back / 120;
   // How far back a spot `t` yards from the goal line it's driving at is (−10 the far end zone's back line, 110 its own).
-  const depth = (t: number) => ownGoal - (100 - t) * yard;
+  const depth = (t: number) => (t + 10) * yard;
   // A point on the field: `across` yards from its middle, `t` yards from that goal line.
   const at = (across: number, t: number) => floorPoint(across * yard, depth(t), width, height, share);
   const quad = (a0: number, a1: number, t0: number, t1: number) =>
@@ -116,11 +127,9 @@ export function PhoneDriveField({
     return Math.min(most, edge(Math.max(bar.from, bar.to) + 0.6) / (k * 1.25 + 0.5));
   }, BAR_YARDS);
 
-  // Each team's name in its end zone, in its color: the one it's driving at at the back, its own under the tab bar (its
-  // name faint there, behind the tabs).
+  // Each team's name in its end zone, in its color: the one it's driving at at the back, its own at the front.
   const endZone = (side: string | null, t0: number, t1: number, key: string) => {
     if (!side) return <polygon key={key} points={quad(-half, half, t0, t1)} fill="rgba(255,255,255,0.06)" />;
-    // (Only what's on the screen of it: the near one runs off its bottom, under the tab bar.)
     const top = at(0, t0)[1];
     const foot = Math.min(at(0, t1)[1], height);
     const tall = Math.min(Math.abs(foot - top), 30);
@@ -137,7 +146,6 @@ export function PhoneDriveField({
             fontSize={tall * 1.05}
             fontWeight={900}
             fill="#fff"
-            fillOpacity={key === "own" ? 0.35 : 1}
             textLength={wide * 0.8}
             lengthAdjust="spacingAndGlyphs"
           >
@@ -147,10 +155,8 @@ export function PhoneDriveField({
       </g>
     );
   };
-  // Every five yards a line across, the tens a little brighter (the goal lines drawn on their own).
-  const yardLines = Array.from({ length: 19 }, (_, i) => (i + 1) * 5).map((t) =>
-    line(t, "var(--ink-muted)", t % 10 === 0 ? 1 : 0.75, `y${t}`, t % 10 === 0 ? 0.55 : 0.3)
-  );
+  // Every ten yards a line across (the goal lines drawn on their own).
+  const yardLines = Array.from({ length: 9 }, (_, i) => (i + 1) * 10).map((t) => line(t, "var(--ink-muted)", 1, `y${t}`, 0.55));
   // The 50 and each 20 numbered as a field's painted: white, lying on the grass, their feet toward the sideline (so
   // each side reads facing in from its sideline), the yard line running between the two digits, an arrow by the 20s
   // pointing to the nearer goal line. Each laid on the field as it lies where it is (its local perspective).
