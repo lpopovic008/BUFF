@@ -15,7 +15,6 @@ import { useListScroll } from "@/hooks/useListScroll";
 import { createFloorCameraStore } from "@/lib/floor-camera";
 import { createFloorTiltStore } from "@/lib/floor-tilt";
 import { LeagueTicker, TickerLeague } from "@/components/LeagueTicker";
-import { BracketBanner } from "@/components/BracketBanner";
 import { ByeTeam, LeagueLegendEntry, StartersByGame, viewPlayers } from "@/components/StartersByGame";
 import { NFL_TEAMS } from "@/lib/nfl-logos";
 import { PointsGraphGrid } from "@/components/PointsGraph";
@@ -1007,13 +1006,10 @@ export default function DashboardPage() {
               <div>
                 {graphsUp && stand ? (
                   <div className="flex flex-col pt-1" style={{ height: `calc(${stand.horizon}px - (${underTicker}))` }}>
-                    {/* The Bracket Challenge, under the ticker; then any player graphs. */}
-                    <BracketBanner className="mx-1 mb-3 mt-1 shrink-0" />
+                    {/* Under the ticker, any player graphs. */}
                     {graphsView}
                   </div>
-                ) : (
-                  <BracketBanner className="mx-1 mt-2" />
-                )}
+                ) : null}
                 <div className="pt-2">{startersView}</div>
               </div>
             </div>
@@ -1085,9 +1081,6 @@ export default function DashboardPage() {
           className="pointer-events-auto sticky top-[calc(var(--header-h,0px)+var(--ticker-h,0px)+0.625rem)] flex min-w-0 flex-1 flex-col [perspective:2200px]"
           style={{ height: graphsBack || mapBack ? `calc(${COLUMN_TO_HORIZON})` : undefined }}
         >
-          {/* The Bracket Challenge, under the ticker, over the map (or the graphs): as wide as the back wall, facing you
-              square on (not angled in with what's under it). */}
-          <BracketBanner className="mb-3 mr-4 shrink-0" />
           {/* Angled in toward the middle, turned on its outer edge. */}
           <div data-floor className="flex min-h-0 flex-1 origin-left flex-col [rotate:y_4deg]">
             {/* Faintly reflected in the floor (past the column's foot, so it isn't clipped to it). */}

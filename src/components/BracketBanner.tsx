@@ -9,6 +9,10 @@ import { NEON_STOPS } from "@/lib/neon";
  * The Bracket Challenge, called out on the home page: its name big, and under it the way in to its leagues — the
  * whole of it a link to them. On its left the bracket icon in Commish Pro's neon, whoever's looking, member or not; round
  * it a line lit in the ink, glowing out from it and in, and it lit inside in the ink too. As wide as what it's put in (the back wall).
+ *
+ * Off the home page since the 2026–27 playoff got under way; kept, as it was, to call out the next one (or something
+ * else) the same way. It went under the ticker: on a phone, `mx-1 mt-2` (`mx-1 mb-3 mt-1 shrink-0` over the graphs);
+ * from tablet width up, over the back wall's map, `mb-3 mr-4 shrink-0`.
  */
 export function BracketBanner({ className = "" }: { className?: string }) {
   const id = `bracket-neon-${useId().replace(/:/g, "")}`;
