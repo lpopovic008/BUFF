@@ -1019,15 +1019,15 @@ export default function DashboardPage() {
         {redZoneStage}
         {/* The map's games standing up off it, in front of everything. */}
         {phoneMap ? <FloorProjectionTags place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
-        {/* A game being played: one field, the long way back across the floor, its own end zone just over the Red Zone's
-            switch, its drive on it — staying where it is whatever's up (see PhoneDriveField). */}
+        {/* A game being played: one field, the long way back across the floor, its own end zone under the tab bar, its
+            drive on it — staying where it is whatever's up (see PhoneDriveField). */}
         {stand && shownFieldGames.length > 0 ? (
           <PhoneDriveField
             games={shownFieldGames}
             width={stand.projector.width}
             height={stand.room}
             share={stand.projector.share}
-            foot={stand.redZoneLine - 0.25 * stand.rootPx}
+            foot={stand.redZoneFoot}
             replay={fieldReplay}
             onReplayed={replayed}
           />
