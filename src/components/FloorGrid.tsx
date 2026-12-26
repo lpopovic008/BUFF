@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { FLOOR_TILT, floorDepth, floorY, gridColumns, gridRows, HOME_CAMERA, HORIZON_SHARE } from "@/lib/grid-room";
 import type { FloorCameraStore } from "@/lib/floor-camera";
 import type { FloorTiltStore } from "@/lib/floor-tilt";
+import { onFieldHoles } from "@/lib/field-holes";
 
 // How strongly the grid's lines show, and how they fade toward the horizon: from FAR_OPACITY of that at the
 // hinge to all of it FULL_DEPTH_SHARE of the screen's height back on the floor.
@@ -73,14 +74,20 @@ export function FloorGrid({
   hidden?: boolean;
   /** Not drawn at all, the horizon too, at once: something else draws the floor for now (see LeagueRoomPayouts). */
   away?: boolean;
-  /** A mask's id (an SVG mask elsewhere on the page, in the screen's own coordinates): the grid left out where it's
-   * black — round what lies on the floor (the games' fields, see DriveFields). */
-  holes?: string;
+  /** The grid left out under the games' fields while they're out, round them (see DriveFields, field-holes). */
+  holes?: boolean;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const camera = useFloorCamera(store).camera;
   const tilt = useSyncExternalStore(tiltStore?.subscribe ?? still, tiltStore?.get ?? (() => FLOOR_TILT), () => FLOOR_TILT);
   const [view, setView] = useState<{ width: number; height: number; dpr: number } | null>(null);
+  // The fields' holes, set on the clip as they move (no render of the grid each frame of a swipe).
+  const holesRef = useRef<SVGPathElement>(null);
+  const ready = view !== null;
+  useEffect(() => {
+    if (!holes || !ready) return;
+    return onFieldHoles((d) => holesRef.current?.setAttribute("d", d ?? "M-10000 -10000H20000V20000H-10000Z"));
+  }, [holes, ready]);
   useEffect(() => {
     const svg = ref.current;
     if (!svg) return;
@@ -133,13 +140,18 @@ export function FloorGrid({
               })}
             </linearGradient>
           </defs>
+          {holes ? (
+            <clipPath id="floor-grid-holes" clipPathUnits="userSpaceOnUse">
+              <path ref={holesRef} clipRule="evenodd" />
+            </clipPath>
+          ) : null}
           {/* Faded away while something else lines the floor (a play's field, see FloorPlay) — the horizon kept. */}
           <path
             d={d}
             stroke="url(#floor-grid-fade)"
             strokeWidth={wire}
             fill="none"
-            mask={holes ? `url(#${holes})` : undefined}
+            clipPath={holes ? "url(#floor-grid-holes)" : undefined}
             className={`transition-opacity duration-300 ${hidden ? "opacity-0" : ""}`}
           />
           {/* The horizon over everything on the back wall (its columns, the write-ups — whatever runs down to it), as

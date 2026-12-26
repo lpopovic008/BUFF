@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { barCenter, currentDrive, driveBars, playKind } from "./drive-field";
+import { barCenter, currentDrive, driveBars, kickReturn, playKind } from "./drive-field";
 import { GamePlay } from "./play-by-play";
 
 const play = (id: string, extra: Partial<GamePlay>): GamePlay => ({
@@ -90,4 +90,28 @@ test("a play with a flag on it comes to where the next was snapped from; the lat
     [61, 61, 0, false, true],
     [61, 55, 6, false, false],
   ]);
+});
+
+test("a kickoff's return: from where the kick came down to the first snap", () => {
+  const kick = { id: "k", text: "J.Bates kicks 65 yards from ATL 35 to CIN 0. C.Jones to CIN 28 for 28 yards (T.Andersen).", scoring: false };
+  assert.deepEqual(
+    [kickReturn(kick, "CIN", 72)].map((b) => b && [b.from, b.to, b.yards, b.label, b.kickoff]),
+    [[100, 72, 28, "KR 28", true]]
+  );
+  // No first snap yet: where the play says it was returned to.
+  assert.equal(kickReturn(kick, "CIN")?.to, 72);
+  // Fielded in the end zone.
+  assert.equal(kickReturn({ ...kick, text: "J.Bates kicks 70 yards from ATL 35 to CIN -5. C.Jones to CIN 22 for 27 yards." }, "CIN")?.from, 105);
+  assert.equal(kickReturn({ ...kick, text: "J.Bates kicks 65 yards from ATL 35 to end zone, Touchback." }, "CIN"), null);
+});
+
+test("the drive's kickoff: the play just before its first snap", () => {
+  const base = { gameId: "g", period: 1, clock: "", scoring: false, turnover: false, yards: 0, redZone: false, at: null };
+  const plays = [
+    { ...base, id: "1", sequence: 1, type: "Kickoff", text: "J.Bates kicks 65 yards from ATL 35 to CIN 0. C.Jones to CIN 28 for 28 yards.", offense: "ATL", drive: "d1", downDistance: null },
+    { ...base, id: "2", sequence: 2, type: "Rush", text: "run", offense: "CIN", drive: "d2", downDistance: "1st & 10", yardsToEndzone: 72 },
+  ];
+  assert.equal(currentDrive(plays, "CIN").kickoff?.id, "1");
+  // Just kicked off: the receiving team's, with nothing snapped yet.
+  assert.equal(currentDrive(plays.slice(0, 1), "CIN").kickoff?.id, "1");
 });

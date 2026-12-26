@@ -243,7 +243,8 @@ const ON_BAD = { color: "var(--status-critical)" };
 /**
  * Each play's marks, abbreviated: a score (TD/FG/SAF/2PT, green), a turnover
  * (TO — green when it's your defense taking the ball away, red when your
- * player gave it up), a red-zone snap (RZ, red), an explosive play — a gain of 20 or more (+21, amber).
+ * player gave it up), a flag on the play (FLAG, amber — before a red-zone snap's, so a penalty's boxed in it), a
+ * red-zone snap (RZ, red).
  */
 function playMarks(entry: FeedEntry): PlayMark[] {
   const { play, players } = entry;
@@ -251,8 +252,8 @@ function playMarks(entry: FeedEntry): PlayMark[] {
   const marks: PlayMark[] = [];
   if (play.scoring) marks.push({ label: scoreLabel(play.type, play.text), ...ON_GOOD });
   if (play.turnover) marks.push({ label: "TO", ...(defense ? ON_GOOD : ON_BAD) });
+  if (/penalty/i.test(play.type) || /\bPENALTY\b/.test(play.text)) marks.push({ label: "FLAG", color: "var(--status-warning)" });
   if (play.redZone && !play.scoring) marks.push({ label: "RZ", ...ON_BAD });
-  if (play.yards >= 20 && !play.scoring) marks.push({ label: `+${play.yards}`, color: "var(--status-warning)" });
   return marks;
 }
 
@@ -354,7 +355,7 @@ const FeedRow = memo(function FeedRow({ entry, starterById, legendByLeagueId, ar
   const spot = yardLineLabel(play, defense);
   // The game's score once the play was over — ESPN's, or for its latest play the scoreboard's.
   const score = play.score ?? (latest && game.state !== "pre" ? { home: game.homeScore, away: game.awayScore } : null);
-  // A marked play (a score, a turnover, a red-zone snap, an explosive gain): the whole play boxed in its first mark's
+  // A marked play (a score, a turnover, a flag, a red-zone snap): the whole play boxed in its first mark's
   // color (see markBox).
   const marks = playMarks(entry);
   const summary = full ? null : playSummary(entry);

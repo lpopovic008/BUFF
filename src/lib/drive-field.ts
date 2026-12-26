@@ -21,18 +21,27 @@ export function playKind(play: Pick<GamePlay, "type" | "text">): DriveKind {
   return "other";
 }
 
+/** Whether a play's a kickoff (not an onside try's recovery or a free kick's — those too, as kicked off). */
+export function isKickoff(play: Pick<GamePlay, "type" | "text">): boolean {
+  return /kickoff/i.test(play.type) || /^\S+(\s+\S+)?\s+kicks\s+-?\d+\s+yards?\s+from\b/i.test(play.text);
+}
+
 /**
- * The drive on: the latest drive's team and its plays snapped from scrimmage, in order. Once the ball's changed hands
- * (`possession` someone else) and the new drive's had no play yet, that team with none.
+ * The drive on: the latest drive's team and its plays snapped from scrimmage, in order — and the kickoff it started
+ * with, if it did (the play it opens with, or the one just before it). Once the ball's changed hands (`possession`
+ * someone else) and the new drive's had no play yet, that team with none (and the kickoff, if that's what it was).
  */
-export function currentDrive(plays: GamePlay[], possession: string | null): { team: string | null; plays: GamePlay[] } {
+export function currentDrive(
+  plays: GamePlay[],
+  possession: string | null
+): { team: string | null; plays: GamePlay[]; kickoff?: GamePlay } {
   const last = plays[plays.length - 1];
   if (!last) return { team: possession, plays: [] };
   // The latest drive by its id — the last plays the play-by-play gives without one (the scoreboard's latest, added on
   // the end) going with the team that had the ball.
   const withId = [...plays].reverse().find((p) => p.drive);
   const team = last.offense ?? withId?.offense ?? null;
-  if (possession && team && possession !== team) return { team: possession, plays: [] };
+  if (possession && team && possession !== team) return isKickoff(last) ? { team: possession, plays: [], kickoff: last } : { team: possession, plays: [] };
   let start = plays.length;
   while (start > 0) {
     const p = plays[start - 1];
@@ -41,7 +50,47 @@ export function currentDrive(plays: GamePlay[], possession: string | null): { te
     start--;
   }
   const drive = plays.slice(start).filter((p) => p.yardsToEndzone !== undefined);
-  return { team, plays: drive };
+  const kickoff = plays.slice(start).find(isKickoff) ?? (start > 0 && isKickoff(plays[start - 1]) ? plays[start - 1] : undefined);
+  return kickoff ? { team, plays: drive, kickoff } : { team, plays: drive };
+}
+
+/**
+ * A kickoff's return, for the team that got the ball (`team`): from where the kick came down (yards to the end zone
+ * they're driving at — past 100, in their own end zone) to where the return got it, `end` (their first snap, or the line
+ * of scrimmage now), else where the play says. None for a touchback, or a kick that can't be read.
+ */
+export function kickReturn(kick: Pick<GamePlay, "id" | "text" | "scoring">, team: string | null, end?: number): DriveBar | null {
+  if (/touchback/i.test(kick.text)) return null;
+  const m = /kicks\s+(-?\d+)\s+yards?\s+from\s+([A-Z]{2,4})\s+(-?\d+)/.exec(kick.text);
+  if (!m) return null;
+  const [length, side, line] = [Number(m[1]), m[2], Number(m[3])];
+  // The spot kicked from on the kickers' side (the line, in yards to go for those receiving), then on the kick's length.
+  const kickedFrom = side === team ? 100 - line : line;
+  const from = Math.min(110, kickedFrom + length);
+  let to = end;
+  if (kick.scoring) to = 0;
+  if (to === undefined) {
+    // The last spot it names ("… to CIN 28 for 28 yards"), after the kick's own.
+    const spots = [...kick.text.slice(m.index + m[0].length).matchAll(/\bto\s+([A-Z]{2,4})\s+(-?\d+)/g)];
+    const spot = spots[spots.length - 1];
+    if (!spot) return null;
+    to = spot[1] === team ? 100 - Number(spot[2]) : Number(spot[2]);
+  }
+  to = Math.max(-10, Math.min(110, to));
+  const yards = from - to;
+  return {
+    id: kick.id,
+    kind: "kick",
+    from,
+    to,
+    yards,
+    label: kick.scoring ? "TD" : `KR ${yards}`,
+    turnover: false,
+    scoring: kick.scoring,
+    flag: false,
+    incomplete: false,
+    kickoff: true,
+  };
 }
 
 /** A play as a bar along the field: yards to the end zone it was snapped from, and where it ended up (−10 to 110). */
@@ -59,6 +108,8 @@ export interface DriveBar {
   flag: boolean;
   /** An incomplete pass (with no flag on it). */
   incomplete: boolean;
+  /** The kickoff's return the drive started with. */
+  kickoff?: boolean;
 }
 
 /** Whether a play had a flag on it that was taken — not declined. */

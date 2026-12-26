@@ -9,7 +9,7 @@ import { floorY, GRID_PX, HORIZON_SHARE, lowestGridLine } from "@/lib/grid-room"
 import { FloorGrid } from "@/components/FloorGrid";
 import { FloorCameraControls, RED_ZONE_PLAYS_AT_MS, RED_ZONE_PLAYS_MS, RED_ZONE_SINK_MS } from "@/components/FloorCameraControls";
 import { FloorReflection } from "@/components/FloorReflection";
-import { DriveFields, FIELD_HOLES } from "@/components/DriveFields";
+import { DriveFields } from "@/components/DriveFields";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { useListScroll } from "@/hooks/useListScroll";
 import { createFloorCameraStore } from "@/lib/floor-camera";
@@ -762,7 +762,7 @@ export default function DashboardPage() {
       style={{ ["--horizon" as string]: `${horizon * 100}%` }}
     >
       {/* (Round the games' fields while they're out, none on them, see DriveFields.) */}
-      <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} holes={stand && shownFieldGames.length > 0 ? FIELD_HOLES : undefined} />
+      <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} holes={stand !== null && shownFieldGames.length > 0} />
       {/* (The week's games along the floor's second row from the back — FloorTimeline — are off for now.) */}
       {phoneMap ? <FloorProjection flat place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
     </div>
