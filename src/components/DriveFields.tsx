@@ -6,7 +6,7 @@ import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
 import { nflLogoUrl } from "@/lib/nfl-logos";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { GamePlay, getGamePlays } from "@/lib/play-by-play";
-import { teamSecondary } from "@/lib/team-colors";
+import { teamGlow } from "@/lib/team-colors";
 
 /** A field's width against its length, end zones and all (53⅓ yards by 120). */
 const WIDTH_YARDS = 160 / 3;
@@ -37,6 +37,8 @@ export const FIELD_HOLES = "drive-field-holes";
 
 /** A scoring play's outline: a neon green, glowing. */
 const SCORE_GLOW = "#39ff6a";
+/** How far outside its bar a score's ring runs (yards). */
+const RING_YARDS = 0.45;
 const SCRIMMAGE = "#2f7cf6";
 const FIRST_DOWN = "#f5d020";
 
@@ -376,8 +378,10 @@ function Field({ game, frame, offset }: { game: NFLGame; frame: FieldFrame; offs
 }
 
 /**
- * A play's bar: from where it was snapped to where it ended, lying on the field — a gain in the team's secondary
- * color, a loss (or no gain) white; a score ringed in glowing green, a turnover in red; a penalty only outlined, dashed.
+ * A play's bar: from where it was snapped to where it ended, lying on the field — a lit wire round a faint glass of its
+ * color, glowing: a gain in the team's color (its secondary, or its main one where that's black, white or grey — see
+ * teamGlow), a loss (or no gain) white; a score ringed in glowing green, a turnover's wire red; a penalty only
+ * outlined, dashed.
  */
 function Bar({
   bar,
@@ -394,21 +398,34 @@ function Bar({
   /** The team with the ball. */
   team: string | null;
 }) {
-  const color = bar.yards > 0 ? (teamSecondary(team) ?? "var(--ink-primary)") : "#fff";
+  const color = bar.yards > 0 ? (teamGlow(team) ?? "var(--ink-primary)") : "#fff";
   // No gain (an incomplete pass): a short stub, so it's seen.
   const [t0, t1] = bar.from === bar.to ? [bar.from + 0.6, bar.from - 0.6] : [bar.from, bar.to];
   const points = quad(across - w / 2, across + w / 2, t0, t1);
+  const hollow = bar.kind === "penalty" || bar.from === bar.to;
   return (
     <>
       <polygon
         points={points}
-        fill={bar.kind === "penalty" || bar.from === bar.to ? "none" : color}
-        fillOpacity={0.9}
+        fill={hollow ? "none" : color}
+        fillOpacity={0.16}
         stroke={bar.turnover ? "#e5484d" : color}
-        strokeWidth={bar.turnover ? 1.5 : 1}
+        strokeWidth={1.5}
+        strokeLinejoin="round"
         strokeDasharray={bar.kind === "penalty" ? "3 2" : undefined}
+        filter="url(#drive-score-glow)"
       />
-      {bar.scoring ? <polygon points={points} fill="none" stroke={SCORE_GLOW} strokeWidth={1.5} filter="url(#drive-score-glow)" /> : null}
+      {/* A score: the green ring just outside it, round it. */}
+      {bar.scoring ? (
+        <polygon
+          points={quad(across - w / 2 - RING_YARDS, across + w / 2 + RING_YARDS, Math.max(t0, t1) + RING_YARDS, Math.min(t0, t1) - RING_YARDS)}
+          fill="none"
+          stroke={SCORE_GLOW}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+          filter="url(#drive-score-glow)"
+        />
+      ) : null}
     </>
   );
 }

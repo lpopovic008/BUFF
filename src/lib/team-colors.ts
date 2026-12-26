@@ -93,6 +93,30 @@ const SECONDARY: Record<string, string> = {
   WAS: "#ffb612",
 };
 
+/**
+ * The color a team's plays glow in on the floor's fields (see DriveFields): its secondary color — or where that's black,
+ * white or a grey near them (Falcons silver, Jets white, Broncos navy), its main one: the first of its home uniform's
+ * colors that isn't (the Bengals' orange helmet, their jersey being black). Lifted where it's too dark to glow. Null for
+ * a team it doesn't know.
+ */
+export function teamGlow(team: string | null | undefined): string | null {
+  const secondary = team ? SECONDARY[team] : undefined;
+  if (!team || !secondary) return null;
+  const pick = !neutral(secondary) ? secondary : ([HOME[team]?.[1], HOME[team]?.[0], HOME[team]?.[2], HOME[team]?.[3]].find((c) => c && !neutral(c)) ?? secondary);
+  return lifted(pick);
+}
+
+/** Whether a color's as good as black, white or grey: hardly any color to it, or all but black or white. */
+function neutral(hex: string): boolean {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(...rgb);
+  const min = Math.min(...rgb);
+  const light = (max + min) / 2;
+  const saturation = max === min ? 0 : (max - min) / (1 - Math.abs(2 * light - 1));
+  const luminance = rgb.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  return saturation < 0.2 || luminance < 0.02 || luminance > 0.8;
+}
+
 /** How bright a color has to be to glow on the dark floor (relative luminance). */
 const LEAST_GLOW = 0.12;
 
