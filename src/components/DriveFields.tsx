@@ -32,10 +32,10 @@ const SWIPE_SPEED = 0.04;
 const SLIDE_MS = 260;
 /** A sideways scroll (a trackpad's): how far it goes before it's a step to the next game (px). */
 const WHEEL_STEP_PX = 60;
-/** How far a finger moves before it's a drag (px), and how soon a second tap makes a double tap (ms) — and how near. */
+/** How far a finger moves before it's a drag (px). */
 const DRAG_PX = 6;
-const DOUBLE_TAP_MS = 320;
-const DOUBLE_TAP_PX = 30;
+/** How long a field takes to come toward you (or go back) when its drive crosses the 50 (ms). */
+const FOLLOW_MS = 700;
 
 /** The mask the floor's grid is left out under the fields by (see FloorGrid's `holes`). */
 export const FIELD_HOLES = "drive-field-holes";
@@ -72,9 +72,8 @@ interface GameView {
   team: string | null;
   bars: DriveBar[];
   los: number | undefined;
-  /** How far the field's brought toward you (yards): following its drive, and at most. */
+  /** How far the field's brought toward you (yards): none with the drive in its own half, 50 once it's past the 50. */
   follow: number;
-  most: number;
 }
 
 /**
@@ -83,10 +82,9 @@ interface GameView {
  * horizon and its own goal line on `foot` (on a phone the tab bar's top, its end zone under the tab bar; wider, the
  * screen's bottom) when it's all in sight; the next games' fields off to its right, their far ends in sight at the
  * floor's top right as the floor narrows away (the ones before, to its left). Swiped across (or dragged, or scrolled
- * sideways), the floor slides over to the next. Each field's brought toward you to follow its drive — the latest play
- * starting where its own goal line lies when it's all in sight, the rest of the field going under the bottom of the
- * screen — and the one shown can be dragged (or scrolled) back and forth: back no further than all of it in sight,
- * forward till the line of scrimmage is where its own goal line lies then. Double-tapped, back to following its drive.
+ * sideways), the floor slides over to the next. A field's all in sight while its drive's in its own half; once it's past
+ * the 50, the field comes toward you till the 50 lies where its own goal line did, the half behind going under the
+ * bottom of the screen, so the rest of the drive's seen closer.
  * Each field's drive stands on it as bars, side by side across its middle in the order they were run (one bar: in the
  * middle), each from where it was snapped to what it came to (see Bar). The team with the ball on the field shown at
  * the floor's top left, off the field; tapped, the next game.
@@ -116,15 +114,12 @@ export function DriveFields({
   onReplayed?: (key: number) => void;
 }) {
   // The game shown: the one chosen (a play picked in the Red Zone, swiped to, or "next game"), else the first being
-  // played. Dragged back or forth, where it's been dragged to (yards toward you) — till it's double-tapped, or another's
-  // shown.
+  // played.
   const [chosen, setChosen] = useState<string | null>(null);
-  const [manual, setManual] = useState<{ id: string; toward: number } | null>(null);
   const [pickedKey, setPickedKey] = useState<number | null>(null);
   if (replay && replay.key !== pickedKey) {
     setPickedKey(replay.key);
     setChosen(replay.game.id);
-    setManual(null);
   }
   const done = useRef(onReplayed);
   const picked = useRef(onBarPick);
@@ -149,8 +144,8 @@ export function DriveFields({
   const bottom = floorDepth(height, height, share);
 
   // Each game's drive — the scoreboard's latest play on the end the moment it's in, as the Red Zone has it — and where
-  // its field's followed to: its latest play starting at its own goal line's place (the line of scrimmage, with none),
-  // as far as the line of scrimmage there at most, all of it in sight at least.
+  // where its field's brought to: all of it in sight till the drive (where the ball is, or the latest play left it) is
+  // past the 50, then the 50 on its own goal line's place.
   const views: GameView[] = pool.map((game) => {
     const plays = withScoreboardPlay(game, playsById[game.id] ?? []);
     const possession = game.live?.possession ?? null;
@@ -160,15 +155,13 @@ export function DriveFields({
     const bars = driveBars(drive.plays, los);
     const last = bars[bars.length - 1];
     const lineNow = los ?? last?.to;
-    const most = lineNow === undefined ? 0 : Math.max(0, 100 - lineNow);
-    const anchor = last?.from ?? lineNow;
-    const follow = anchor === undefined ? 0 : Math.max(0, Math.min(most, 100 - anchor));
-    return { game, team, bars, los, follow, most };
+    const follow = lineNow !== undefined && lineNow < 50 ? 50 : 0;
+    return { game, team, bars, los, follow };
   });
   const view = views[index] ?? null;
-  const towardOf = (v: GameView) => (manual && manual.id === v.game.id ? Math.max(0, Math.min(v.most, manual.toward)) : v.follow);
+  const eased = useEased(Object.fromEntries(views.map((v) => [v.game.id, v.follow])));
   const frameOf = (v: GameView, offset: number): FieldFrame => {
-    const toward = towardOf(v);
+    const toward = eased[v.game.id] ?? v.follow;
     const depth = (t: number) => far + (t + 10 + toward) * yard;
     return {
       width,
@@ -183,9 +176,9 @@ export function DriveFields({
   // dragged, then on to the field it's let go nearest.
   const [slide, setSlide] = useState(0);
   const gesture = useRef<HTMLDivElement>(null);
-  const state = useRef({ index, count: pool.length, ids: pool.map((g) => g.id), toward: 0, most: 0, far, yard });
+  const state = useRef({ index, count: pool.length, ids: pool.map((g) => g.id), far, yard });
   useEffect(() => {
-    state.current = { index, count: pool.length, ids: pool.map((g) => g.id), toward: view ? towardOf(view) : 0, most: view?.most ?? 0, far, yard };
+    state.current = { index, count: pool.length, ids: pool.map((g) => g.id), far, yard };
   });
 
   useEffect(() => {
@@ -196,13 +189,7 @@ export function DriveFields({
     let wheelAt = 0;
     // (One step a scroll: none more till it's paused.)
     let wheelStepped = false;
-    let lastTap: { at: number; x: number; y: number } | null = null;
     const depthAt = (y: number) => floorDepth(Math.max(y, height * share + 1), height, share);
-    // Brought toward you (or back): within its limits, held there till it's double-tapped.
-    const bring = (toward: number) => {
-      const { ids, index: i, most } = state.current;
-      setManual({ id: ids[i], toward: Math.max(0, Math.min(most, toward)) });
-    };
     // Slid from `from` to nothing over SLIDE_MS (the field it's going to just shown, its place the middle).
     const settle = (from: number) => {
       cancelAnimationFrame(anim);
@@ -219,19 +206,15 @@ export function DriveFields({
     const go = (by: number, at: number) => {
       const { index: i, count, ids } = state.current;
       const to = Math.max(0, Math.min(count - 1, i + by));
-      if (to !== i) {
-        setChosen(ids[to]);
-        setManual(null);
-      }
+      if (to !== i) setChosen(ids[to]);
       settle(at + (to - i) * SPACING);
     };
     let drag: {
       id: number;
       x0: number;
       y0: number;
-      axis: "across" | "back" | null;
+      axis: "across" | "none" | null;
       perPx: number;
-      toward0: number;
       trail: [number, number][];
       /** The play whose bar it started on ("game|play"), if one. */
       bar: string | null;
@@ -247,7 +230,6 @@ export function DriveFields({
         y0: e.clientY,
         axis: null,
         perPx: 1 / (yd * floorScale(Math.max(depthAt(e.clientY), back))),
-        toward0: state.current.toward,
         trail: [[e.timeStamp, 0]],
         bar: e.target instanceof Element ? (e.target.closest("[data-bar]")?.getAttribute("data-bar") ?? null) : null,
       };
@@ -259,13 +241,10 @@ export function DriveFields({
       const dy = e.clientY - drag.y0;
       if (!drag.axis) {
         if (Math.hypot(dx, dy) < DRAG_PX) return;
-        drag.axis = Math.abs(dx) > Math.abs(dy) && state.current.count > 1 ? "across" : "back";
+        // (Up or down, it does nothing.)
+        drag.axis = Math.abs(dx) > Math.abs(dy) && state.current.count > 1 ? "across" : "none";
       }
-      if (drag.axis === "back") {
-        // Drawn down, the field comes toward you, the spot under the finger staying under it.
-        bring(drag.toward0 + (depthAt(e.clientY) - depthAt(drag.y0)) / state.current.yard);
-        return;
-      }
+      if (drag.axis === "none") return;
       const { index: i, count } = state.current;
       let x = dx * drag.perPx;
       // Past the first or the last, it gives only a little.
@@ -278,17 +257,13 @@ export function DriveFields({
       const was = drag;
       drag = null;
       if (!was.axis) {
-        // A tap: on a play's bar, that play shown in the Red Zone (anywhere else, none); the second of two, quickly and
-        // close together, back to following the drive.
+        // A tap: on a play's bar, that play shown in the Red Zone (anywhere else, none).
         if (e.type !== "pointerup") return;
         const [gameId, playId] = was.bar ? was.bar.split("|") : [];
         picked.current?.(gameId && playId ? { gameId, playId } : null);
-        const second = lastTap && e.timeStamp - lastTap.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
-        lastTap = second ? null : { at: e.timeStamp, x: e.clientX, y: e.clientY };
-        if (second) setManual(null);
         return;
       }
-      if (was.axis === "back") return;
+      if (was.axis === "none") return;
       const x = (e.clientX - was.x0) * was.perPx;
       const [t0, x0] = was.trail[0];
       const speed = (x - x0) / Math.max(1, e.timeStamp - t0);
@@ -297,13 +272,8 @@ export function DriveFields({
       go(by, x);
     };
     const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || state.current.count < 2) return;
       e.preventDefault();
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) {
-        // Scrolled up or down: the field back or toward you, as a drag would move it.
-        bring(state.current.toward - (depthAt(e.clientY + e.deltaY) - depthAt(e.clientY)) / state.current.yard);
-        return;
-      }
-      if (state.current.count < 2) return;
       if (e.timeStamp - wheelAt > 300) {
         wheelSum = 0;
         wheelStepped = false;
@@ -339,15 +309,13 @@ export function DriveFields({
   const next = () => {
     if (pool.length < 2) return;
     setChosen(pool[(index + 1) % pool.length].id);
-    setManual(null);
     setSlide(0);
   };
   const half = WIDTH_YARDS / 2;
 
   return (
     <>
-      {/* Swiped across (or dragged, or scrolled), from the horizon down: the next game's field, or the field back and
-          forth; double-tapped, back to its drive. A play's bar tapped (the fields drawn within, so a tap on one comes
+      {/* Swiped across (or dragged, or scrolled sideways), from the horizon down: the next game's field. A play's bar tapped (the fields drawn within, so a tap on one comes
           here too), that play shown in the Red Zone. */}
       <div ref={gesture} aria-hidden className="fixed inset-x-0 z-[4] touch-none select-none" style={{ top: horizon, height: Math.max(0, foot - horizon) }}>
         <svg aria-hidden className="pointer-events-none fixed left-0 top-0 z-[4]" width={width} height={height}>
@@ -596,4 +564,32 @@ function useGamesPlays(games: NFLGame[]): Record<string, GamePlay[]> {
     };
   }, [key]);
   return got;
+}
+
+/**
+ * Numbers by key, each eased over FOLLOW_MS to where it's set to whenever that changes (a new key straight there).
+ */
+function useEased(targets: Record<string, number>): Record<string, number> {
+  const [shown, setShown] = useState(targets);
+  const now = useRef(targets);
+  const key = Object.entries(targets)
+    .map(([k, v]) => `${k}:${v}`)
+    .join("|");
+  useEffect(() => {
+    const to: Record<string, number> = Object.fromEntries(key ? key.split("|").map((kv) => [kv.split(":")[0], Number(kv.split(":")[1])]) : []);
+    const from: Record<string, number> = Object.fromEntries(Object.keys(to).map((k) => [k, now.current[k] ?? to[k]]));
+    let anim = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / FOLLOW_MS);
+      const e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+      const next = Object.fromEntries(Object.keys(to).map((id) => [id, from[id] + (to[id] - from[id]) * e]));
+      now.current = next;
+      setShown(next);
+      if (k < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(anim);
+  }, [key]);
+  return shown;
 }
