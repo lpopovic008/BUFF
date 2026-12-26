@@ -169,8 +169,8 @@ export function PhoneDriveField({
           <Bar key={bar.id} bar={bar} across={barCenter(i, bars.length, w)} w={w} quad={quad} />
         ))}
         {/* Where the next play's snapped from, and the line to gain. */}
-        {los !== undefined ? line(los, SCRIMMAGE, 2.5, "los") : null}
-        {los !== undefined && toGo !== null && los - toGo > 0 ? line(los - toGo, FIRST_DOWN, 2.5, "togo") : null}
+        {los !== undefined ? line(los, SCRIMMAGE, 0.75, "los") : null}
+        {los !== undefined && toGo !== null && los - toGo > 0 ? line(los - toGo, FIRST_DOWN, 0.75, "togo") : null}
       </svg>
       {/* Who has the ball, at the floor's top left, off the field; tapped, the next game on. */}
       <button
