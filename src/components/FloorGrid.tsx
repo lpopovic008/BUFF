@@ -64,6 +64,7 @@ export function FloorGrid({
   tilt: tiltStore,
   hidden = false,
   away = false,
+  holes,
 }: {
   share?: number;
   camera?: FloorCameraStore;
@@ -72,6 +73,9 @@ export function FloorGrid({
   hidden?: boolean;
   /** Not drawn at all, the horizon too, at once: something else draws the floor for now (see LeagueRoomPayouts). */
   away?: boolean;
+  /** A mask's id (an SVG mask elsewhere on the page, in the screen's own coordinates): the grid left out where it's
+   * black — round what lies on the floor (the games' fields, see DriveFields). */
+  holes?: string;
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const camera = useFloorCamera(store).camera;
@@ -135,6 +139,7 @@ export function FloorGrid({
             stroke="url(#floor-grid-fade)"
             strokeWidth={wire}
             fill="none"
+            mask={holes ? `url(#${holes})` : undefined}
             className={`transition-opacity duration-300 ${hidden ? "opacity-0" : ""}`}
           />
           {/* The horizon over everything on the back wall (its columns, the write-ups — whatever runs down to it), as

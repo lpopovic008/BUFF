@@ -32,6 +32,9 @@ const SLIDE_MS = 260;
 /** A sideways scroll (a trackpad's): how far it goes before it's a step to the next game (px). */
 const WHEEL_STEP_PX = 60;
 
+/** The mask the floor's grid is left out under the fields by (see FloorGrid's `holes`). */
+export const FIELD_HOLES = "drive-field-holes";
+
 /** A scoring play's outline: a neon green, glowing. */
 const SCORE_GLOW = "#39ff6a";
 const SCRIMMAGE = "#2f7cf6";
@@ -208,6 +211,9 @@ export function DriveFields({
   }, [height, share]);
 
   if (!game) return null;
+  // The fields with some of them on the screen: as far out as the floor's in sight at its back, where it's widest.
+  const reach = width / (yard * floorScale(depth(-10))) / 2 + WIDTH_YARDS;
+  const shown = pool.map((g, i) => ({ g, offset: (i - index) * SPACING + slide })).filter(({ offset }) => Math.abs(offset) < reach);
   const shownTeam = game.live?.possession ?? null;
   const next = () => {
     if (pool.length < 2) return;
@@ -228,13 +234,18 @@ export function DriveFields({
             </feMerge>
           </filter>
         </defs>
-        {pool.map((g, i) => {
-          const offset = (i - index) * SPACING + slide;
-          // (Only those with some of them on the screen: as far out as the floor's in sight at its back, where it's widest.)
-          return Math.abs(offset) < width / (yard * floorScale(depth(-10))) / 2 + WIDTH_YARDS ? (
-            <Field key={g.id} game={g} frame={frame} offset={offset} />
-          ) : null;
-        })}
+        {/* The grid on the floor round the fields, none on them. */}
+        <mask id={FIELD_HOLES} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
+          <rect x={0} y={0} width={width} height={height} fill="white" />
+          {shown.map(({ g, offset }) => {
+            const half = WIDTH_YARDS / 2;
+            const corners = [frame.at(offset - half, -10), frame.at(offset + half, -10), frame.at(offset + half, 110), frame.at(offset - half, 110)];
+            return <polygon key={g.id} points={corners.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} fill="black" />;
+          })}
+        </mask>
+        {shown.map(({ g, offset }) => (
+          <Field key={g.id} game={g} frame={frame} offset={offset} />
+        ))}
       </svg>
       {/* Swiped across (or dragged, or scrolled sideways), from the horizon down: the next game's field. */}
       {pool.length > 1 ? (
