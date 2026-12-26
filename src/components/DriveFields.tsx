@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { holesPath, setFieldHoles } from "@/lib/field-holes";
 import { barCenter, currentDrive, DriveBar, driveBars, kickReturn } from "@/lib/drive-field";
@@ -36,8 +36,10 @@ const DRAG_RATE = 0.5;
 const SLIDE_MS = 260;
 /** A sideways scroll (a trackpad's): how far it goes before it's a step to the next game (px). */
 const WHEEL_STEP_PX = 60;
-/** How far a finger moves before it's a drag (px). */
+/** How far a finger moves before it's a drag (px); how soon a second tap makes a double tap (ms), and how near (px). */
 const DRAG_PX = 6;
+const DOUBLE_TAP_MS = 320;
+const DOUBLE_TAP_PX = 30;
 /** How long a field takes to come toward you (or go back) when its drive crosses the 50 (ms). */
 const FOLLOW_MS = 700;
 
@@ -65,14 +67,39 @@ interface FieldFrame {
   near: number;
 }
 
+/** Where the fields lie on the screen: its size, the horizon, and the floor depths of their far back line and a yard. */
+interface FieldGeometry {
+  width: number;
+  height: number;
+  share: number;
+  far: number;
+  yard: number;
+  /** The floor's depth at the screen's bottom. */
+  bottom: number;
+}
+
+/** A field `offset` yards across from the middle one, brought `toward` yards toward you. */
+function frameFor(g: FieldGeometry, offset: number, toward: number): FieldFrame {
+  const depth = (t: number) => g.far + (t + 10 + toward) * g.yard;
+  return {
+    width: g.width,
+    yard: g.yard,
+    depth,
+    at: (across, t) => floorPoint((across + offset) * g.yard, depth(t), g.width, g.height, g.share),
+    near: Math.min(110, (g.bottom - g.far) / g.yard - 10 - toward + 3),
+  };
+}
+
 /** A game on the floor: its drive as bars, the team with the ball, the line of scrimmage, and where it's followed to. */
 interface GameView {
   game: NFLGame;
   team: string | null;
   bars: DriveBar[];
   los: number | undefined;
-  /** How far the field's brought toward you (yards): none with the drive in its own half, 50 once it's past the 50. */
+  /** How far the field's brought toward you (yards): none with the drive in its own half, 50 once it's past the 50 —
+   * and the most it can be, dragged: the line of scrimmage where its own goal line lies, all in sight. */
   follow: number;
+  most: number;
 }
 
 /**
@@ -83,7 +110,10 @@ interface GameView {
  * floor's top right as the floor narrows away (the ones before, to its left). Swiped across (or dragged, or scrolled
  * sideways), the floor slides over to the next. A field's all in sight while its drive's in its own half; once it's past
  * the 50, the field comes toward you till the 50 lies where its own goal line did, the half behind going under the
- * bottom of the screen, so the rest of the drive's seen closer.
+ * bottom of the screen, so the rest of the drive's seen closer. The one shown can be dragged (or scrolled) back and
+ * forth too: back no further than all of it in sight, forward till the line of scrimmage is where its own goal line
+ * lies then; double-tapped, back to following its drive. (Only that field's drawn anew as it's dragged, a frame at a
+ * time.)
  * Each field's drive stands on it as bars, side by side across its middle in the order they were run (one bar: in the
  * middle), each from where it was snapped to what it came to (see Bar). The team with the ball on the field shown at
  * the floor's top left, off the field; tapped, the next game.
@@ -113,12 +143,15 @@ export function DriveFields({
   onReplayed?: (key: number) => void;
 }) {
   // The game shown: the one chosen (a play picked in the Red Zone, swiped to, or "next game"), else the first being
-  // played.
+  // played. Dragged back or forth, where it's been dragged to (yards toward you) — till it's double-tapped, or another's
+  // shown.
   const [chosen, setChosen] = useState<string | null>(null);
+  const [manual, setManual] = useState<{ id: string; toward: number } | null>(null);
   const [pickedKey, setPickedKey] = useState<number | null>(null);
   if (replay && replay.key !== pickedKey) {
     setPickedKey(replay.key);
     setChosen(replay.game.id);
+    setManual(null);
   }
   const done = useRef(onReplayed);
   const picked = useRef(onBarPick);
@@ -130,8 +163,10 @@ export function DriveFields({
   useEffect(() => {
     if (replayKey !== null) done.current?.(replayKey);
   }, [replayKey]);
-  const live = games.filter((g) => g.state === "in");
-  const pool = live.length > 0 ? live : games;
+  const pool = useMemo(() => {
+    const live = games.filter((g) => g.state === "in");
+    return live.length > 0 ? live : games;
+  }, [games]);
   const found = pool.findIndex((g) => g.id === chosen);
   const index = found >= 0 ? found : 0;
   const playsById = useGamesPlays(pool);
@@ -141,11 +176,13 @@ export function DriveFields({
   const far = floorDepth(horizon + BACK_GAP, height, share);
   const yard = (floorDepth(foot, height, share) - far) / 110;
   const bottom = floorDepth(height, height, share);
+  const geometry = useMemo<FieldGeometry>(() => ({ width, height, share, far, yard, bottom }), [width, height, share, far, yard, bottom]);
 
   // Each game's drive — the scoreboard's latest play on the end the moment it's in, as the Red Zone has it — and where
   // where its field's brought to: all of it in sight till the drive (where the ball is, or the latest play left it) is
   // past the 50, then the 50 on its own goal line's place.
-  const views: GameView[] = pool.map((game) => {
+  // (Worked out again only as the plays come in: not as a field's dragged.)
+  const views = useMemo(() => pool.map((game): GameView => {
     const plays = withScoreboardPlay(game, playsById[game.id] ?? []);
     const possession = game.live?.possession ?? null;
     const drive = currentDrive(plays, possession);
@@ -157,21 +194,13 @@ export function DriveFields({
     const last = bars[bars.length - 1];
     const lineNow = los ?? last?.to;
     const follow = lineNow !== undefined && lineNow < 50 ? 50 : 0;
-    return { game, team, bars, los, follow };
-  });
+    const most = lineNow === undefined ? follow : Math.max(follow, 100 - lineNow);
+    return { game, team, bars, los, follow, most };
+  }), [pool, playsById]);
   const view = views[index] ?? null;
   const eased = useEased(Object.fromEntries(views.map((v) => [v.game.id, v.follow])));
-  const frameOf = (v: GameView, offset: number): FieldFrame => {
-    const toward = eased[v.game.id] ?? v.follow;
-    const depth = (t: number) => far + (t + 10 + toward) * yard;
-    return {
-      width,
-      yard,
-      depth,
-      at: (across, t) => floorPoint((across + offset) * yard, depth(t), width, height, share),
-      near: Math.min(110, (bottom - far) / yard - 10 - toward + 3),
-    };
-  };
+  const towardOf = (v: GameView) =>
+    manual && manual.id === v.game.id ? Math.max(0, Math.min(v.most, manual.toward)) : (eased[v.game.id] ?? v.follow);
 
   // The floor slid sideways (yards, the fields moving right as it's positive): with a finger (or the mouse) as it's
   // dragged, then on to the field it's let go nearest. Not drawn anew as it slides: on the floor, sliding sideways is a
@@ -198,7 +227,7 @@ export function DriveFields({
   const shown = views
     .map((v, i) => ({ v, offset: (i - index) * SPACING }))
     .filter(({ offset }) => Math.abs(offset) < reach + SPACING)
-    .map(({ v, offset }) => ({ v, frame: frameOf(v, offset) }));
+    .map(({ v, offset }) => ({ v, offset, toward: towardOf(v), frame: frameFor(geometry, offset, towardOf(v)) }));
   const rim = WIDTH_YARDS / 2 + OUTLINE_YARDS;
   const fieldOutlines = shown.map(({ frame }): [number, number][] => [
     frame.at(-rim, -10 - OUTLINE_YARDS),
@@ -206,9 +235,9 @@ export function DriveFields({
     frame.at(rim, frame.near),
     frame.at(-rim, frame.near),
   ]);
-  const state = useRef({ index, count: pool.length, ids: pool.map((g) => g.id), far, yard });
+  const state = useRef({ index, count: pool.length, ids: pool.map((g) => g.id), far, yard, toward: 0, most: 0 });
   useEffect(() => {
-    state.current = { index, count: pool.length, ids: pool.map((g) => g.id), far, yard };
+    state.current = { index, count: pool.length, ids: pool.map((g) => g.id), far, yard, toward: view ? towardOf(view) : 0, most: view?.most ?? 0 };
   });
 
   useEffect(() => {
@@ -220,6 +249,19 @@ export function DriveFields({
     // (One step a scroll: none more till it's paused.)
     let wheelStepped = false;
     const depthAt = (y: number) => floorDepth(Math.max(y, height * share + 1), height, share);
+    let lastTap: { at: number; x: number; y: number } | null = null;
+    // Brought toward you (or back), within its limits, held there till it's double-tapped — drawn once a frame at most.
+    let bringing = 0;
+    let bringTo = 0;
+    const bring = (toward: number) => {
+      bringTo = Math.max(0, Math.min(state.current.most, toward));
+      state.current.toward = bringTo;
+      if (bringing) return;
+      bringing = requestAnimationFrame(() => {
+        bringing = 0;
+        setManual({ id: state.current.ids[state.current.index], toward: bringTo });
+      });
+    };
     // Slid from `from` to nothing over SLIDE_MS (the field it's going to just shown, its place the middle).
     const settle = (from: number) => {
       cancelAnimationFrame(anim);
@@ -239,15 +281,20 @@ export function DriveFields({
       const from = at + (to - i) * SPACING;
       // (The fields drawn about the new one before the next frame, the slide kept so nothing jumps.)
       slide.current = from;
-      if (to !== i) flushSync(() => setChosen(ids[to]));
+      if (to !== i)
+        flushSync(() => {
+          setChosen(ids[to]);
+          setManual(null);
+        });
       settle(from);
     };
     let drag: {
       id: number;
       x0: number;
       y0: number;
-      axis: "across" | "none" | null;
+      axis: "across" | "back" | null;
       perPx: number;
+      toward0: number;
       trail: [number, number][];
       /** The play whose bar it started on ("game|play"), if one. */
       bar: string | null;
@@ -263,6 +310,7 @@ export function DriveFields({
         y0: e.clientY,
         axis: null,
         perPx: 1 / (yd * floorScale(Math.max(depthAt(e.clientY), back))),
+        toward0: state.current.toward,
         trail: [[e.timeStamp, 0]],
         bar: e.target instanceof Element ? (e.target.closest("[data-bar]")?.getAttribute("data-bar") ?? null) : null,
       };
@@ -274,10 +322,13 @@ export function DriveFields({
       const dy = e.clientY - drag.y0;
       if (!drag.axis) {
         if (Math.hypot(dx, dy) < DRAG_PX) return;
-        // (Up or down, it does nothing.)
-        drag.axis = Math.abs(dx) > Math.abs(dy) && state.current.count > 1 ? "across" : "none";
+        drag.axis = Math.abs(dx) > Math.abs(dy) && state.current.count > 1 ? "across" : "back";
       }
-      if (drag.axis === "none") return;
+      if (drag.axis === "back") {
+        // Drawn down, the field comes toward you, the spot under the finger staying under it.
+        bring(drag.toward0 + (depthAt(e.clientY) - depthAt(drag.y0)) / state.current.yard);
+        return;
+      }
       const { index: i, count } = state.current;
       let x = dx * drag.perPx * DRAG_RATE;
       // Past the first or the last, it gives only a little.
@@ -290,13 +341,17 @@ export function DriveFields({
       const was = drag;
       drag = null;
       if (!was.axis) {
-        // A tap: on a play's bar, that play shown in the Red Zone (anywhere else, none).
+        // A tap: on a play's bar, that play shown in the Red Zone (anywhere else, none); the second of two, quickly and
+        // close together, back to following the drive.
         if (e.type !== "pointerup") return;
         const [gameId, playId] = was.bar ? was.bar.split("|") : [];
         picked.current?.(gameId && playId ? { gameId, playId } : null);
+        const second = lastTap && e.timeStamp - lastTap.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
+        lastTap = second ? null : { at: e.timeStamp, x: e.clientX, y: e.clientY };
+        if (second) setManual(null);
         return;
       }
-      if (was.axis === "none") return;
+      if (was.axis === "back") return;
       const x = (e.clientX - was.x0) * was.perPx * DRAG_RATE;
       const [t0, x0] = was.trail[0];
       const speed = (x - x0) / Math.max(1, e.timeStamp - t0);
@@ -305,8 +360,13 @@ export function DriveFields({
       go(by, x);
     };
     const wheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || state.current.count < 2) return;
       e.preventDefault();
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) {
+        // Scrolled up or down: the field back or toward you, as a drag would move it.
+        bring(state.current.toward - (depthAt(e.clientY + e.deltaY) - depthAt(e.clientY)) / state.current.yard);
+        return;
+      }
+      if (state.current.count < 2) return;
       if (e.timeStamp - wheelAt > 300) {
         wheelSum = 0;
         wheelStepped = false;
@@ -324,6 +384,7 @@ export function DriveFields({
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       cancelAnimationFrame(anim);
+      cancelAnimationFrame(bringing);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
@@ -345,13 +406,14 @@ export function DriveFields({
     if (pool.length < 2) return;
     slide.current = 0;
     setChosen(pool[(index + 1) % pool.length].id);
+    setManual(null);
   };
-
 
   return (
     <>
-      {/* Swiped across (or dragged, or scrolled sideways), from the horizon down: the next game's field. A play's bar tapped (the fields drawn within, so a tap on one comes
-          here too), that play shown in the Red Zone. */}
+      {/* Swiped across (or dragged, or scrolled sideways), from the horizon down: the next game's field; up or down, the
+          field back and forth; double-tapped, back to its drive. A play's bar tapped (the fields drawn within, so a tap on
+          one comes here too), that play shown in the Red Zone. */}
       <div ref={gesture} aria-hidden className="fixed inset-x-0 z-[4] touch-none select-none" style={{ top: horizon, height: Math.max(0, foot - horizon) }}>
         <div ref={layer} className="pointer-events-none fixed left-0 top-0 origin-top-left will-change-transform" style={{ width, height }}>
           <svg aria-hidden className="pointer-events-none absolute left-0 top-0 overflow-visible" width={width} height={height}>
@@ -364,8 +426,8 @@ export function DriveFields({
                 </feMerge>
               </filter>
             </defs>
-            {shown.map(({ v, frame }) => (
-              <Field key={v.game.id} view={v} frame={frame} />
+            {shown.map(({ v, offset, toward }) => (
+              <Field key={v.game.id} view={v} geometry={geometry} offset={offset} toward={toward} />
             ))}
           </svg>
         </div>
@@ -403,10 +465,13 @@ function ShownTeam({ game, team, many, top, onNext }: { game: NFLGame; team: str
   );
 }
 
-/** A game's field where `frame` lays it, with its drive on it (see DriveFields). */
-function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
+/**
+ * A game's field, `offset` yards across from the middle one and brought `toward` yards toward you, with its drive on it
+ * (see DriveFields). Drawn again only when one of those changes.
+ */
+const Field = memo(function Field({ view, geometry, offset, toward }: { view: GameView; geometry: FieldGeometry; offset: number; toward: number }) {
   const { game, team, bars, los } = view;
-  const { width, yard, depth, at, near } = frame;
+  const { width, yard, depth, at, near } = frameFor(geometry, offset, toward);
 
   const quad = (a0: number, a1: number, t0: number, t1: number) =>
     [at(a0, t0), at(a1, t0), at(a1, t1), at(a0, t1)].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
@@ -483,16 +548,22 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
       {near >= 100 ? line(100, "var(--ink-primary)", HAIRLINE, "ownGoal") : null}
       {yardLines}
       {numbers}
-      {/* The drive: a bar a play, across the middle, in order. */}
+      {/* The drive: a bar a play, across the middle, in order — what's under each first, then their wires, glowing
+          together (one glow for the lot, not one a bar). */}
       {bars.map((bar, i) => (
-        <Bar key={bar.id} bar={bar} gameId={game.id} across={barCenter(i, bars.length, w)} w={w} quad={quad} team={team} />
+        <Bar key={bar.id} layer="under" bar={bar} gameId={game.id} across={barCenter(i, bars.length, w)} w={w} quad={quad} team={team} />
       ))}
+      <g filter="url(#drive-score-glow)">
+        {bars.map((bar, i) => (
+          <Bar key={bar.id} layer="wire" bar={bar} gameId={game.id} across={barCenter(i, bars.length, w)} w={w} quad={quad} team={team} />
+        ))}
+      </g>
       {/* Where the next play's snapped from, and the line to gain. */}
       {los !== undefined ? line(los, SCRIMMAGE, HAIRLINE, "los") : null}
       {los !== undefined && toGo !== null && los - toGo > 0 ? line(los - toGo, FIRST_DOWN, HAIRLINE, "togo") : null}
     </g>
   );
-}
+});
 
 /**
  * A play's bar, from where it was snapped to what it came to, lying on the field: a lit wire in the team's color
@@ -501,6 +572,7 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
  * incomplete pass, a dashed wire round nothing; the kickoff's return the drive started with, in white; a turnover's wire red.
  */
 function Bar({
+  layer,
   bar,
   gameId,
   across,
@@ -508,6 +580,8 @@ function Bar({
   quad,
   team,
 }: {
+  /** What of it: the solid color under it (and where it's tapped), or its glass and wire. */
+  layer: "under" | "wire";
   bar: DriveBar;
   gameId: string;
   /** Where it is across the field (yards from the middle), and how wide. */
@@ -525,28 +599,30 @@ function Bar({
   // A score for the team with the ball (a touchdown, a field goal): solid green under it. (A safety's the other team's.)
   const score = bar.scoring && bar.label !== "SAF";
   const under = score ? TD_GREEN : bar.flag ? FLAG_YELLOW : bar.yards < 0 ? LOSS_RED : null;
+  if (layer === "under")
+    return (
+      <g data-bar={`${gameId}|${bar.id}`}>
+        {/* Tapped anywhere on it (a little round it, for a short one): its play in the Red Zone. */}
+        <polygon
+          points={quad(across - w / 2 - 0.5, across + w / 2 + 0.5, Math.max(t0, t1) + 1, Math.min(t0, t1) - 1)}
+          fill="transparent"
+          pointerEvents="all"
+          className="cursor-pointer"
+        />
+        {/* Solid green, yellow or red underneath; the team's glass laid over all of it like a film. */}
+        {under ? <polygon points={points} fill={under} fillOpacity={0.85} /> : null}
+      </g>
+    );
   return (
-    <g data-bar={`${gameId}|${bar.id}`}>
-      {/* Tapped anywhere on it (a little round it, for a short one): its play in the Red Zone. */}
-      <polygon
-        points={quad(across - w / 2 - 0.5, across + w / 2 + 0.5, Math.max(t0, t1) + 1, Math.min(t0, t1) - 1)}
-        fill="transparent"
-        pointerEvents="all"
-        className="cursor-pointer"
-      />
-      {/* Solid green, yellow or red underneath; the team's glass laid over all of it like a film. */}
-      {under ? <polygon points={points} fill={under} fillOpacity={0.85} /> : null}
-      <polygon
+    <polygon
         points={points}
         fill={bar.incomplete || (!under && bar.from === bar.to) ? "none" : color}
         fillOpacity={under ? 0.25 : 0.16}
         stroke={bar.turnover ? LOSS_RED : color}
         strokeWidth={1.5}
         strokeLinejoin="round"
-        strokeDasharray={bar.incomplete ? "3 2" : undefined}
-        filter="url(#drive-score-glow)"
-      />
-    </g>
+      strokeDasharray={bar.incomplete ? "3 2" : undefined}
+    />
   );
 }
 
