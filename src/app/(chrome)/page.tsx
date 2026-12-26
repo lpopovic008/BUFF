@@ -9,8 +9,7 @@ import { floorY, GRID_PX, HORIZON_SHARE, lowestGridLine } from "@/lib/grid-room"
 import { FloorGrid } from "@/components/FloorGrid";
 import { FloorCameraControls, RED_ZONE_PLAYS_AT_MS, RED_ZONE_PLAYS_MS, RED_ZONE_SINK_MS } from "@/components/FloorCameraControls";
 import { FloorReflection } from "@/components/FloorReflection";
-import { PhoneDriveField } from "@/components/PhoneDriveField";
-import { FloorFields } from "@/components/FloorFields";
+import { DriveFields } from "@/components/DriveFields";
 import { ScrollThumb } from "@/components/ScrollThumb";
 import { useListScroll } from "@/hooks/useListScroll";
 import { createFloorCameraStore } from "@/lib/floor-camera";
@@ -266,7 +265,7 @@ export default function DashboardPage() {
   const [redZoneSinking, setRedZoneSinking] = useState(false);
   // A Red Zone play picked to be acted out again on its game's field (see FloorFields' replay) — a field of its own
   // laid for it if its game hasn't one, the map out of its way. On a phone, just its game's field shown (see
-  // PhoneDriveField), the Red Zone left as it is.
+  // DriveFields), the Red Zone left as it is.
   const [replay, setReplay] = useState<{
     game: NFLGame;
     play: GamePlay;
@@ -679,7 +678,7 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [replay?.key]
   );
-  // (From tablet width up: a phone has its one field, see PhoneDriveField.)
+  // (From tablet width up: a phone has its one field, see DriveFields.)
   const fieldsFloor = stand ? stand.fields : null;
   // The floor, slid toward you for the Red Zone; and the projected map moved and zoomed in its frame (see
   // FloorCameraControls), at home on the next games to kick off.
@@ -755,8 +754,8 @@ export default function DashboardPage() {
       className="grid-room"
       style={{ ["--horizon" as string]: `${horizon * 100}%` }}
     >
-      {/* (No grid on a phone while a game's field is out: the field's the floor then, see PhoneDriveField.) */}
-      {desktop || shownFieldGames.length === 0 ? <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} /> : null}
+      {/* (No grid while games' fields are out: the fields are the floor then, see DriveFields.) */}
+      {shownFieldGames.length === 0 ? <FloorGrid share={horizon} camera={floorCamera} tilt={floorTilt} /> : null}
       {/* (The week's games along the floor's second row from the back — FloorTimeline — are off for now.) */}
       {phoneMap ? <FloorProjection flat place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
     </div>
@@ -980,9 +979,9 @@ export default function DashboardPage() {
         {/* The map's games standing up off it, in front of everything. */}
         {phoneMap ? <FloorProjectionTags place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
         {/* A game being played: one field, the long way back across the floor, its own end zone under the tab bar, its
-            drive on it — staying where it is whatever's up (see PhoneDriveField). */}
+            drive on it — staying where it is whatever's up (see DriveFields). */}
         {stand && shownFieldGames.length > 0 ? (
-          <PhoneDriveField
+          <DriveFields
             games={shownFieldGames}
             width={stand.projector.width}
             height={stand.room}
@@ -1057,15 +1056,15 @@ export default function DashboardPage() {
           <ScrollThumb source={startersList} />
         </div>
       </div>
-      {/* The games being played, a field each, on the floor between the Red Zone and the starters list. */}
-      {stand && fieldsFloor ? (
-        <FloorFields
+      {/* The games being played, a field each, side by side on the floor, its own goal line on the screen's bottom (see
+          DriveFields). */}
+      {stand && shownFieldGames.length > 0 ? (
+        <DriveFields
           games={shownFieldGames}
           width={stand.projector.width}
           height={stand.room}
           share={stand.projector.share}
-          floor={fieldsFloor}
-          tilt={floorTilt}
+          foot={stand.room}
           replay={fieldReplay}
           onReplayed={replayed}
         />
