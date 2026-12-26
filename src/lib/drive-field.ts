@@ -100,7 +100,7 @@ export interface DriveBar {
   from: number;
   to: number;
   yards: number;
-  /** What it says by its end: the yards ("+7", "−3"), or "INC", "TD", "INT", "FUM", "PUNT 45", "FG". */
+  /** What it says by its end: the yards ("+7", "−3"), or "INC", "TD", "SAF", "INT", "FUM", "PUNT 45", "FG". */
   label: string;
   turnover: boolean;
   scoring: boolean;
@@ -134,7 +134,8 @@ export function driveBars(plays: GamePlay[], end?: number): DriveBar[] {
     const yards = kept ? from - to : p.yards;
     const incomplete = !flag && /incomplet/i.test(`${type} ${p.text}`);
     const signed = yards > 0 ? `+${yards}` : yards < 0 ? `\u2212${-yards}` : "0";
-    const label = p.scoring && kind !== "kick" ? "TD"
+    const label = /safety/.test(type) ? "SAF"
+      : p.scoring && kind !== "kick" ? "TD"
       : /interception/.test(type) ? "INT"
       : p.turnover && /fumble/.test(type + p.text.toLowerCase()) ? "FUM"
       : kind === "punt" ? `PUNT ${Math.abs(p.yards)}`

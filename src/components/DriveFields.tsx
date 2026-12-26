@@ -41,16 +41,14 @@ const DRAG_PX = 6;
 /** How long a field takes to come toward you (or go back) when its drive crosses the 50 (ms). */
 const FOLLOW_MS = 700;
 
-/** A scoring play's outline: a neon green, glowing. */
-const SCORE_GLOW = "#39ff6a";
-/** How far outside its bar a score's ring runs (yards). */
-const RING_YARDS = 0.45;
 const SCRIMMAGE = "#2f7cf6";
 const FIRST_DOWN = "#f5d020";
 /** The lines on the field: razor thin (px); its outline a touch more, as wide as OUTLINE_YARDS are where it lies. */
 const HAIRLINE = 0.5;
 const OUTLINE_YARDS = 0.12;
-/** Under a play's wire: a touchdown's green, a flag's yellow, a loss's red. */
+/** A play that came to no yards: a stub this long (yards), from where it was snapped forward. */
+const STUB_YARDS = 1.2;
+/** Under a play's wire: a score's green, a flag's yellow, a loss's red. */
 const TD_GREEN = "#39ff6a";
 const FLAG_YELLOW = "#f5d020";
 const LOSS_RED = "#e5484d";
@@ -499,8 +497,8 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
 /**
  * A play's bar, from where it was snapped to what it came to, lying on the field: a lit wire in the team's color
  * (its secondary, or its main one where that's black, white or grey — see teamGlow) round a faint glass of it,
- * glowing. Under a touchdown's, solid green; under a flag's, yellow; under a loss's, red — the team's glass over it like a film. An
- * incomplete pass, a dashed wire round nothing; the kickoff's return the drive started with, in white; a turnover's wire red; any other score ringed in glowing green just outside it.
+ * glowing. Under a score's (a touchdown's, a field goal's), solid green; under a flag's, yellow; under a loss's, red — the team's glass over it like a film. An
+ * incomplete pass, a dashed wire round nothing; the kickoff's return the drive started with, in white; a turnover's wire red.
  */
 function Bar({
   bar,
@@ -521,11 +519,12 @@ function Bar({
 }) {
   // (A kickoff's return in white.)
   const color = bar.kickoff ? "#fff" : (teamGlow(team) ?? "var(--ink-primary)");
-  // No yards (an incomplete pass, a flag that came to nothing): a short stub, so it's seen.
-  const [t0, t1] = bar.from === bar.to ? [bar.from + 0.6, bar.from - 0.6] : [bar.from, bar.to];
+  // No yards (an incomplete pass, a flag that came to nothing): a short stub from the line forward, so it's seen.
+  const [t0, t1] = bar.from === bar.to ? [bar.from, bar.from - STUB_YARDS] : [bar.from, bar.to];
   const points = quad(across - w / 2, across + w / 2, t0, t1);
-  const touchdown = bar.label === "TD";
-  const under = touchdown ? TD_GREEN : bar.flag ? FLAG_YELLOW : bar.yards < 0 ? LOSS_RED : null;
+  // A score for the team with the ball (a touchdown, a field goal): solid green under it. (A safety's the other team's.)
+  const score = bar.scoring && bar.label !== "SAF";
+  const under = score ? TD_GREEN : bar.flag ? FLAG_YELLOW : bar.yards < 0 ? LOSS_RED : null;
   return (
     <g data-bar={`${gameId}|${bar.id}`}>
       {/* Tapped anywhere on it (a little round it, for a short one): its play in the Red Zone. */}
@@ -547,17 +546,6 @@ function Bar({
         strokeDasharray={bar.incomplete ? "3 2" : undefined}
         filter="url(#drive-score-glow)"
       />
-      {/* Another score (a field goal): the green ring just outside it, round it. */}
-      {bar.scoring && !touchdown ? (
-        <polygon
-          points={quad(across - w / 2 - RING_YARDS, across + w / 2 + RING_YARDS, Math.max(t0, t1) + RING_YARDS, Math.min(t0, t1) - RING_YARDS)}
-          fill="none"
-          stroke={SCORE_GLOW}
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-          filter="url(#drive-score-glow)"
-        />
-      ) : null}
     </g>
   );
 }

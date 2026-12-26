@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inconsolata } from "next/font/google";
+import localFont from "next/font/local";
 import { AutoSync } from "@/components/AutoSync";
 import { AutoSupabaseSync } from "@/components/AutoSupabaseSync";
 import { NativeBridge } from "@/components/NativeBridge";
@@ -9,10 +9,14 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const inconsolata = Inconsolata({
+// Inconsolata (400–700, Latin), kept in the repo rather than fetched from Google Fonts at build time, so a build
+// never fails on a font download.
+const inconsolata = localFont({
+  src: "../fonts/inconsolata-latin.woff2",
   variable: "--font-inconsolata",
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
+  weight: "400 700",
+  fallback: ["monospace"],
+  adjustFontFallback: false,
 });
 
 // What search engines and a shared link's preview say about the site (each page can name itself: "Values — Commi$h").
