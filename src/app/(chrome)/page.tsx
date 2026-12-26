@@ -919,9 +919,8 @@ export default function DashboardPage() {
     // Where the two meet: the Red Zone as tall as its header and one play with two people scoring on it, the rest of
     // the wall the list's (all of it, with no Red Zone to show).
     const redZoneOn = redZoneView !== null && redZoneUp;
-    // Put away, its button's strip under the list instead.
-    const below = redZoneOn ? `${PHONE_RED_ZONE_REM}rem` : redZoneView ? "3.25rem" : "0px";
-    const split = stand ? `calc(${stand.horizon}px - ${below})` : "50%";
+    // (Put away, it takes no room of its own: its button's at the foot of the list.)
+    const split = stand ? `calc(${stand.horizon}px - ${redZoneOn ? PHONE_RED_ZONE_REM : 0}rem)` : "50%";
     return (
       <div data-floor style={standVars}>
         <h1 className="sr-only">Dashboard</h1>
@@ -946,26 +945,26 @@ export default function DashboardPage() {
                   </div>
                 ) : null}
                 <div className="pt-2">{startersView}</div>
+                {/* The Red Zone's button, put away: at the foot of the list, scrolled to with it. */}
+                {redZoneView && !redZoneOn ? (
+                  <div className="pt-4">
+                    <button
+                      type="button"
+                      aria-label="Red Zone"
+                      title="Red Zone"
+                      aria-pressed={false}
+                      onClick={() => setRedZoneUp(true)}
+                      className="flex h-10 min-w-10 cursor-pointer items-center justify-center gap-1 bg-[var(--map-tag)] px-3 text-xs font-bold leading-none text-[var(--map-tag-ink)] transition-opacity hover:opacity-90"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-status-critical" aria-hidden />
+                      RZ
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </div>
             <ScrollThumb source={startersList} />
           </div>
-          {/* The Red Zone's button, put away: under the list, at its left. */}
-          {redZoneView && !redZoneOn && stand ? (
-            <div className="absolute inset-x-0 flex items-center px-4" style={{ top: split, height: below }}>
-              <button
-                type="button"
-                aria-label="Red Zone"
-                title="Red Zone"
-                aria-pressed={false}
-                onClick={() => setRedZoneUp(true)}
-                className="flex h-10 min-w-10 cursor-pointer items-center justify-center gap-1 bg-[var(--map-tag)] px-3 text-xs font-bold leading-none text-[var(--map-tag-ink)] transition-opacity hover:opacity-90"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-status-critical" aria-hidden />
-                RZ
-              </button>
-            </div>
-          ) : null}
           {/* The Red Zone, the back wall's lower part, from where the list ends down to the horizon; reflected in the floor
               under it. */}
           {redZoneOn && stand ? (
