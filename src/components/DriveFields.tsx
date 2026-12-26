@@ -31,7 +31,8 @@ const SPACING = WIDTH_YARDS + FIELD_GAP;
 /** A swipe: how far (a share of the spacing) or how fast (yards/ms) to go on to the next game; how long it slides (ms). */
 const SWIPE_SHARE = 0.09;
 const SWIPE_SPEED = 0.02;
-/** How fast the floor slides for the finger dragging it: half as fast. */
+/** How fast the floor slides for the finger dragging it: half as fast. (Back and forth too, evenly: as fast as half a
+ * finger's move would move the field at the screen's bottom, wherever the finger is.) */
 const DRAG_RATE = 0.5;
 const SLIDE_MS = 260;
 /** A sideways scroll (a trackpad's): how far it goes before it's a step to the next game (px). */
@@ -235,9 +236,11 @@ export function DriveFields({
     frame.at(rim, frame.near),
     frame.at(-rim, frame.near),
   ]);
-  const state = useRef({ index, count: pool.length, ids: pool.map((g) => g.id), far, yard, toward: 0, most: 0 });
+  // Back and forth: yards a pixel up or down the screen (see DRAG_RATE) — a yard's height at the field's own goal line.
+  const perPxBack = DRAG_RATE / Math.max(1, foot - floorY(floorDepth(foot, height, share) - yard, height, share));
+  const state = useRef({ index, count: pool.length, ids: pool.map((g) => g.id), far, yard, toward: 0, most: 0, perPxBack });
   useEffect(() => {
-    state.current = { index, count: pool.length, ids: pool.map((g) => g.id), far, yard, toward: view ? towardOf(view) : 0, most: view?.most ?? 0 };
+    state.current = { index, count: pool.length, ids: pool.map((g) => g.id), far, yard, toward: view ? towardOf(view) : 0, most: view?.most ?? 0, perPxBack };
   });
 
   useEffect(() => {
@@ -325,8 +328,8 @@ export function DriveFields({
         drag.axis = Math.abs(dx) > Math.abs(dy) && state.current.count > 1 ? "across" : "back";
       }
       if (drag.axis === "back") {
-        // Drawn down, the field comes toward you, the spot under the finger staying under it.
-        bring(drag.toward0 + (depthAt(e.clientY) - depthAt(drag.y0)) / state.current.yard);
+        // Drawn down, the field comes toward you — evenly, half as fast as the finger.
+        bring(drag.toward0 + dy * state.current.perPxBack);
         return;
       }
       const { index: i, count } = state.current;
@@ -363,7 +366,7 @@ export function DriveFields({
       e.preventDefault();
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) {
         // Scrolled up or down: the field back or toward you, as a drag would move it.
-        bring(state.current.toward - (depthAt(e.clientY + e.deltaY) - depthAt(e.clientY)) / state.current.yard);
+        bring(state.current.toward - e.deltaY * state.current.perPxBack);
         return;
       }
       if (state.current.count < 2) return;
