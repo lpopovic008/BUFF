@@ -1,4 +1,4 @@
-// A live game's current drive, as the phone's floor shows it (see PhoneDriveField): its plays, each a bar along the
+// A live game's current drive, as the floor's fields show it (see DriveFields): its plays, each a bar along the
 // field from where it was snapped to where it ended, side by side across the field in the order they were run.
 
 import { GamePlay } from "./play-by-play";
@@ -55,24 +55,42 @@ export interface DriveBar {
   label: string;
   turnover: boolean;
   scoring: boolean;
+  /** A flag thrown and taken (not declined): the bar's the yards it came to, the penalty's and all. */
+  flag: boolean;
+  /** An incomplete pass (with no flag on it). */
+  incomplete: boolean;
 }
 
-/** A drive's plays as bars. */
-export function driveBars(plays: GamePlay[]): DriveBar[] {
-  return plays.map((p) => {
+/** Whether a play had a flag on it that was taken — not declined. */
+export function hasFlag(play: Pick<GamePlay, "type" | "text">): boolean {
+  return (/penalty/i.test(play.type) || /\bPENALTY\b/.test(play.text)) && !/\bdeclined\b/i.test(play.text);
+}
+
+/**
+ * A drive's plays as bars. Each play from scrimmage that kept the ball ends where the next was snapped from (the
+ * latest, at `end`: the line of scrimmage now) — what it came to, a flag's yards and all; a score, a turnover, a punt or
+ * a kick, by its own yards.
+ */
+export function driveBars(plays: GamePlay[], end?: number): DriveBar[] {
+  return plays.map((p, i) => {
     const kind = playKind(p);
     const from = p.yardsToEndzone ?? 50;
-    const to = Math.max(-10, Math.min(110, from - p.yards));
     const type = p.type.toLowerCase();
-    const signed = p.yards > 0 ? `+${p.yards}` : p.yards < 0 ? `\u2212${-p.yards}` : "0";
+    const flag = hasFlag(p);
+    const next = i < plays.length - 1 ? plays[i + 1].yardsToEndzone : end;
+    const kept = !p.scoring && !p.turnover && kind !== "punt" && kind !== "kick" && next !== undefined;
+    const to = Math.max(-10, Math.min(110, kept ? next! : from - p.yards));
+    const yards = kept ? from - to : p.yards;
+    const incomplete = !flag && /incomplet/i.test(`${type} ${p.text}`);
+    const signed = yards > 0 ? `+${yards}` : yards < 0 ? `\u2212${-yards}` : "0";
     const label = p.scoring && kind !== "kick" ? "TD"
       : /interception/.test(type) ? "INT"
       : p.turnover && /fumble/.test(type + p.text.toLowerCase()) ? "FUM"
       : kind === "punt" ? `PUNT ${Math.abs(p.yards)}`
       : kind === "kick" ? (/good/.test(type) ? "FG" : /missed|blocked/.test(type) ? "FG \u2717" : "KICK")
-      : kind === "pass" && /incomplet/.test(type) ? "INC"
+      : incomplete ? "INC"
       : signed;
-    return { id: p.id, kind, from, to, yards: p.yards, label, turnover: p.turnover, scoring: p.scoring };
+    return { id: p.id, kind, from, to, yards, label, turnover: p.turnover, scoring: p.scoring, flag, incomplete };
   });
 }
 

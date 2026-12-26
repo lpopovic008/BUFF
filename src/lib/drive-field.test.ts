@@ -71,3 +71,23 @@ test("bars side by side, centered: one in the middle", () => {
   assert.equal(barCenter(0, 1, 4), 0);
   assert.deepEqual([0, 1].map((i) => barCenter(i, 2, 4)), [-2.5, 2.5]);
 });
+
+test("a play with a flag on it comes to where the next was snapped from; the latest, to the line of scrimmage now", () => {
+  const bars = driveBars(
+    [
+      // A 9-yard catch, holding on the offense: back 5 from where it was snapped.
+      play("1", { yardsToEndzone: 60, yards: 9, type: "Pass Reception", text: "J.Allen pass short right to K.Shakir for 9 yards. PENALTY on BUF-D.Dawkins, Offensive Holding, 10 yards, enforced at BUF 40." }),
+      play("2", { yardsToEndzone: 65, yards: 4, type: "Rush", text: "J.Cook up the middle for 4 yards. PENALTY on MIA, Defensive Offside, declined." }),
+      play("3", { yardsToEndzone: 61, yards: 0, type: "Pass Incompletion", text: "J.Allen pass incomplete deep left." }),
+      // The scoreboard's latest, with no yards of its own yet.
+      play("4", { yardsToEndzone: 61, yards: 0, type: "Rush" }),
+    ],
+    55
+  );
+  assert.deepEqual(bars.map((b) => [b.from, b.to, b.yards, b.flag, b.incomplete]), [
+    [60, 65, -5, true, false],
+    [65, 61, 4, false, false],
+    [61, 61, 0, false, true],
+    [61, 55, 6, false, false],
+  ]);
+});

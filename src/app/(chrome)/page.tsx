@@ -449,6 +449,13 @@ export default function DashboardPage() {
   const redZoneTall = redZoneFull || (redZoneDragTop !== null && stand !== null && redZoneDragTop < stand.horizon);
   // The play by the graph's cursor, shown in the Red Zone while the cursor's up.
   const [spotlight, setSpotlight] = useState<{ gameId: string; playId: string } | null>(null);
+  // A play's bar tapped on the floor's fields: that play, shown in the Red Zone (brought up for it on a phone) till the
+  // floor's tapped elsewhere.
+  const [barPick, setBarPick] = useState<{ gameId: string; playId: string } | null>(null);
+  const pickBar = (pick: { gameId: string; playId: string } | null) => {
+    setBarPick(pick);
+    if (pick) setRedZoneUp(true);
+  };
   const unpickGraph = (playerId: string) =>
     setGraphPicks({ week: shownWeek, picks: graphFor.filter((p) => p.playerId !== playerId) });
   // Escape takes every graph down and puts the map back.
@@ -790,7 +797,7 @@ export default function DashboardPage() {
         legend={legend}
         weekStats={livePlayers.stats}
         fill
-        spotlight={graphed.length > 0 ? spotlight : null}
+        spotlight={barPick ?? (graphed.length > 0 ? spotlight : null)}
         hiddenGames={offMap}
         // On a phone its title's its switch, putting it away (its button at the foot of the list above brings it back);
         // from tablet width up it's always up, a column of its own.
@@ -989,6 +996,7 @@ export default function DashboardPage() {
             foot={stand.redZoneFoot}
             replay={fieldReplay}
             onReplayed={replayed}
+            onBarPick={pickBar}
           />
         ) : null}
         {floorControls}
@@ -1067,6 +1075,7 @@ export default function DashboardPage() {
           foot={stand.room}
           replay={fieldReplay}
           onReplayed={replayed}
+          onBarPick={pickBar}
         />
       ) : null}
       {redZoneStage}
