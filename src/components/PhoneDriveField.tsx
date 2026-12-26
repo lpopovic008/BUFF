@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { barCenter, currentDrive, DriveBar, DriveKind, driveBars } from "@/lib/drive-field";
+import { barCenter, currentDrive, DriveBar, driveBars } from "@/lib/drive-field";
 import { floorDepth, floorPoint, floorScale } from "@/lib/grid-room";
 import { nflLogoUrl } from "@/lib/nfl-logos";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { GamePlay, getGamePlays } from "@/lib/play-by-play";
+import { teamSecondary } from "@/lib/team-colors";
 
 /** A field's width against its length, end zones and all (53⅓ yards by 120). */
 const WIDTH_YARDS = 160 / 3;
@@ -22,15 +23,8 @@ const NUMBER_IN = 8;
 const REFRESH_MS = 20_000;
 const FRESH_S = 5;
 
-/** Each kind of play's color on the field. */
-const KIND_COLOR: Record<DriveKind, string> = {
-  run: "var(--ink-primary)",
-  pass: "#b18cff",
-  punt: "#f08a24",
-  kick: "#f08a24",
-  penalty: "#9aa0a6",
-  other: "#9aa0a6",
-};
+/** A scoring play's outline: a neon green, glowing. */
+const SCORE_GLOW = "#39ff6a";
 const SCRIMMAGE = "#2f7cf6";
 const FIRST_DOWN = "#f5d020";
 
@@ -38,7 +32,7 @@ const FIRST_DOWN = "#f5d020";
  * On a phone, the floor while a game's on: one field, lying the long way back across it — the end zone the team with
  * the ball is driving at just under the horizon, the other under the tab bar — as wide as a field is for its length.
  * Its drive's plays stand on it as bars, side by side across the middle in the order they were run (one bar: in the
- * middle), each from where it was snapped to where it ended: runs, passes and punts each their own color. The team
+ * middle), each from where it was snapped to where it ended: gains in the team's secondary color, losses white. The team
  * with the ball at the floor's top left, off the field. It stays where it is whatever else is up.
  * Nothing on it moves.
  */
@@ -109,9 +103,10 @@ export function PhoneDriveField({
 
   const los = game.state === "in" ? game.live?.yardsToEndzone : undefined;
   const toGo = distanceOf(game.live?.downDistance ?? null);
-  // The bars as wide as they can be (BAR_YARDS at most) with every one on the field and on the screen, the nearer
-  // ends (where the field's widest on the screen) kept inside its edges.
-  const edge = (t: number) => Math.min(half - 2, (width / 2 - EDGE_PX) / (yard * floorScale(depth(t))));
+  // The bars as wide as they can be (BAR_YARDS at most) with every one between the yard numbers and on the screen, the
+  // nearer ends (where the field's widest on the screen) kept inside its edges — narrower, the more there are.
+  const inside = half - NUMBER_IN - NUMBER_YARDS / 2 - 0.75;
+  const edge = (t: number) => Math.min(inside, (width / 2 - EDGE_PX) / (yard * floorScale(depth(t))));
   const w = bars.reduce((most, bar, i) => {
     const k = Math.abs(i - (bars.length - 1) / 2);
     return Math.min(most, edge(Math.max(bar.from, bar.to) + 0.6) / (k * 1.25 + 0.5));
@@ -164,9 +159,18 @@ export function PhoneDriveField({
         {line(100, "var(--ink-primary)", 1.5, "ownGoal")}
         {yardLines}
         {numbers}
+        <defs>
+          <filter id="drive-score-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
         {/* The drive: a bar a play, across the middle, in order. */}
         {bars.map((bar, i) => (
-          <Bar key={bar.id} bar={bar} across={barCenter(i, bars.length, w)} w={w} quad={quad} />
+          <Bar key={bar.id} bar={bar} across={barCenter(i, bars.length, w)} w={w} quad={quad} team={team} />
         ))}
         {/* Where the next play's snapped from, and the line to gain. */}
         {los !== undefined ? line(los, SCRIMMAGE, 0.75, "los") : null}
@@ -198,31 +202,41 @@ export function PhoneDriveField({
   );
 }
 
-/** A play's bar: from where it was snapped to where it ended, lying on the field. */
+/**
+ * A play's bar: from where it was snapped to where it ended, lying on the field — a gain in the team's secondary
+ * color, a loss (or no gain) white; a score ringed in glowing green, a turnover in red; a penalty only outlined, dashed.
+ */
 function Bar({
   bar,
   across,
   w,
   quad,
+  team,
 }: {
   bar: DriveBar;
   /** Where it is across the field (yards from the middle), and how wide. */
   across: number;
   w: number;
   quad: (a0: number, a1: number, t0: number, t1: number) => string;
+  /** The team with the ball. */
+  team: string | null;
 }) {
-  const color = KIND_COLOR[bar.kind];
+  const color = bar.yards > 0 ? (teamSecondary(team) ?? "var(--ink-primary)") : "#fff";
   // No gain (an incomplete pass): a short stub, so it's seen.
   const [t0, t1] = bar.from === bar.to ? [bar.from + 0.6, bar.from - 0.6] : [bar.from, bar.to];
+  const points = quad(across - w / 2, across + w / 2, t0, t1);
   return (
-    <polygon
-      points={quad(across - w / 2, across + w / 2, t0, t1)}
-      fill={bar.kind === "penalty" || bar.from === bar.to ? "none" : color}
-      fillOpacity={0.85}
-      stroke={bar.turnover ? "#e5484d" : bar.scoring ? "var(--status-good)" : color}
-      strokeWidth={bar.turnover || bar.scoring ? 1.5 : 1}
-      strokeDasharray={bar.kind === "penalty" ? "3 2" : undefined}
-    />
+    <>
+      <polygon
+        points={points}
+        fill={bar.kind === "penalty" || bar.from === bar.to ? "none" : color}
+        fillOpacity={0.9}
+        stroke={bar.turnover ? "#e5484d" : color}
+        strokeWidth={bar.turnover ? 1.5 : 1}
+        strokeDasharray={bar.kind === "penalty" ? "3 2" : undefined}
+      />
+      {bar.scoring ? <polygon points={points} fill="none" stroke={SCORE_GLOW} strokeWidth={1.5} filter="url(#drive-score-glow)" /> : null}
+    </>
   );
 }
 
