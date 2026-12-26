@@ -46,7 +46,11 @@ const SCORE_GLOW = "#39ff6a";
 const RING_YARDS = 0.45;
 const SCRIMMAGE = "#2f7cf6";
 const FIRST_DOWN = "#f5d020";
-/** Under a play's wire: a flag's yellow, a loss's red. */
+/** The lines on the field: razor thin (px); its outline a touch more, as wide as OUTLINE_YARDS are where it lies. */
+const HAIRLINE = 0.5;
+const OUTLINE_YARDS = 0.12;
+/** Under a play's wire: a touchdown's green, a flag's yellow, a loss's red. */
+const TD_GREEN = "#39ff6a";
 const FLAG_YELLOW = "#f5d020";
 const LOSS_RED = "#e5484d";
 
@@ -429,7 +433,7 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
   // Every ten yards a line across (the goal lines drawn on their own) — those on the screen.
   const yardLines = Array.from({ length: 9 }, (_, i) => (i + 1) * 10)
     .filter((t) => t <= near)
-    .map((t) => line(t, "var(--ink-muted)", 1, `y${t}`, 0.55));
+    .map((t) => line(t, "var(--ink-muted)", HAIRLINE, `y${t}`, 0.7));
   // The 50 and each 20 numbered as a field's painted: white, lying on the grass, their feet toward the sideline (so
   // each side reads facing in from its sideline), the yard line running between the two digits, an arrow by the 20s
   // pointing to the nearer goal line. Each laid on the field as it lies where it is (its local perspective).
@@ -471,9 +475,15 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
     <g>
       {/* The grass between the goal lines; the end zones the floor's own color. (Down to the screen's bottom.) */}
       <polygon points={quad(-half, half, 0, Math.min(100, near))} fill="rgba(46,140,70,0.10)" />
-      <polygon points={quad(-half, half, -10, near)} fill="none" stroke="var(--ink-secondary)" strokeWidth={1} />
-      {line(0, "var(--ink-primary)", 1.5, "goal")}
-      {near >= 100 ? line(100, "var(--ink-primary)", 1.5, "ownGoal") : null}
+      {/* The outline: a hairline, with a band along it as wide as the floor makes OUTLINE_YARDS where it lies —
+          thicker near, thinner far. */}
+      <polygon points={quad(-half, half, -10, near)} fill="none" stroke="var(--ink-secondary)" strokeWidth={HAIRLINE} />
+      <polygon points={quad(-half - OUTLINE_YARDS, -half, -10 - OUTLINE_YARDS, near)} fill="var(--ink-secondary)" />
+      <polygon points={quad(half, half + OUTLINE_YARDS, -10 - OUTLINE_YARDS, near)} fill="var(--ink-secondary)" />
+      <polygon points={quad(-half, half, -10 - OUTLINE_YARDS, -10)} fill="var(--ink-secondary)" />
+      {near >= 110 ? <polygon points={quad(-half - OUTLINE_YARDS, half + OUTLINE_YARDS, 110, 110 + OUTLINE_YARDS)} fill="var(--ink-secondary)" /> : null}
+      {line(0, "var(--ink-primary)", HAIRLINE, "goal")}
+      {near >= 100 ? line(100, "var(--ink-primary)", HAIRLINE, "ownGoal") : null}
       {yardLines}
       {numbers}
       {/* The drive: a bar a play, across the middle, in order. */}
@@ -481,8 +491,8 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
         <Bar key={bar.id} bar={bar} gameId={game.id} across={barCenter(i, bars.length, w)} w={w} quad={quad} team={team} />
       ))}
       {/* Where the next play's snapped from, and the line to gain. */}
-      {los !== undefined ? line(los, SCRIMMAGE, 0.75, "los") : null}
-      {los !== undefined && toGo !== null && los - toGo > 0 ? line(los - toGo, FIRST_DOWN, 0.75, "togo") : null}
+      {los !== undefined ? line(los, SCRIMMAGE, HAIRLINE, "los") : null}
+      {los !== undefined && toGo !== null && los - toGo > 0 ? line(los - toGo, FIRST_DOWN, HAIRLINE, "togo") : null}
     </g>
   );
 }
@@ -490,8 +500,8 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
 /**
  * A play's bar, from where it was snapped to what it came to, lying on the field: a lit wire in the team's color
  * (its secondary, or its main one where that's black, white or grey — see teamGlow) round a faint glass of it,
- * glowing. Under a flag's, yellow; under a loss's, red — the team's color still softly down the middle over it. An
- * incomplete pass, a dashed wire round nothing; a turnover's wire red; a score ringed in glowing green just outside it.
+ * glowing. Under a touchdown's, green; under a flag's, yellow; under a loss's, red — the team's color still softly down the middle over it. An
+ * incomplete pass, a dashed wire round nothing; a turnover's wire red; any other score ringed in glowing green just outside it.
  */
 function Bar({
   bar,
@@ -514,7 +524,8 @@ function Bar({
   // No yards (an incomplete pass, a flag that came to nothing): a short stub, so it's seen.
   const [t0, t1] = bar.from === bar.to ? [bar.from + 0.6, bar.from - 0.6] : [bar.from, bar.to];
   const points = quad(across - w / 2, across + w / 2, t0, t1);
-  const under = bar.flag ? FLAG_YELLOW : bar.yards < 0 ? LOSS_RED : null;
+  const touchdown = bar.label === "TD";
+  const under = touchdown ? TD_GREEN : bar.flag ? FLAG_YELLOW : bar.yards < 0 ? LOSS_RED : null;
   return (
     <g data-bar={`${gameId}|${bar.id}`}>
       {/* Tapped anywhere on it (a little round it, for a short one): its play in the Red Zone. */}
@@ -541,8 +552,8 @@ function Bar({
         strokeDasharray={bar.incomplete ? "3 2" : undefined}
         filter="url(#drive-score-glow)"
       />
-      {/* A score: the green ring just outside it, round it. */}
-      {bar.scoring ? (
+      {/* Another score (a field goal): the green ring just outside it, round it. */}
+      {bar.scoring && !touchdown ? (
         <polygon
           points={quad(across - w / 2 - RING_YARDS, across + w / 2 + RING_YARDS, Math.max(t0, t1) + RING_YARDS, Math.min(t0, t1) - RING_YARDS)}
           fill="none"
