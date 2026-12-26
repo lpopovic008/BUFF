@@ -500,7 +500,7 @@ function Field({ view, frame }: { view: GameView; frame: FieldFrame }) {
 /**
  * A play's bar, from where it was snapped to what it came to, lying on the field: a lit wire in the team's color
  * (its secondary, or its main one where that's black, white or grey — see teamGlow) round a faint glass of it,
- * glowing. Under a touchdown's, green; under a flag's, yellow; under a loss's, red — the team's color still softly down the middle over it. An
+ * glowing. Under a touchdown's, solid green; under a flag's, yellow; under a loss's, red — the team's glass over it like a film. An
  * incomplete pass, a dashed wire round nothing; a turnover's wire red; any other score ringed in glowing green just outside it.
  */
 function Bar({
@@ -535,17 +535,12 @@ function Bar({
         pointerEvents="all"
         className="cursor-pointer"
       />
-      {under ? (
-        <>
-          <polygon points={points} fill={under} fillOpacity={0.6} />
-          {/* The team's color softly down its middle, over the yellow (or red). */}
-          <polygon points={quad(across - w * 0.22, across + w * 0.22, t0, t1)} fill={color} fillOpacity={0.45} />
-        </>
-      ) : null}
+      {/* Solid green, yellow or red underneath; the team's glass laid over all of it like a film. */}
+      {under ? <polygon points={points} fill={under} fillOpacity={0.85} /> : null}
       <polygon
         points={points}
-        fill={under || bar.incomplete || bar.from === bar.to ? "none" : color}
-        fillOpacity={0.16}
+        fill={bar.incomplete || (!under && bar.from === bar.to) ? "none" : color}
+        fillOpacity={under ? 0.25 : 0.16}
         stroke={bar.turnover ? LOSS_RED : color}
         strokeWidth={1.5}
         strokeLinejoin="round"
