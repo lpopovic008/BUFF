@@ -435,3 +435,52 @@ export function getGamePlays(gameId: string, ttlSeconds: number): Promise<GamePl
   });
   return promise;
 }
+
+/** Where a touchdown's try starts in its line ("... TOUCHDOWN. T.Bass extra point is GOOD, Center-R.Ferguson."). */
+const TRY_START = new RegExp(String.raw`TWO-POINT CONVERSION ATTEMPT|${SHORT_NAME}\s+extra point is`, "i");
+/** The end of a try's own play's id, after its touchdown's. */
+export const TRY_ID_SUFFIX = "~try";
+
+/**
+ * Each touchdown's try (its extra point or two-point attempt, which ESPN tacks onto the touchdown's own line) taken
+ * out into a play of its own just after it: the touchdown's line up to the try, the score as it was before the try,
+ * and the try with the rest. Everything else as it was.
+ */
+export function splitTries(plays: GamePlay[], teams: [home: string, away: string]): GamePlay[] {
+  const out: GamePlay[] = [];
+  for (const play of plays) {
+    const at = play.text.search(TRY_START);
+    if (at <= 0) {
+      out.push(play);
+      continue;
+    }
+    const attempt = play.text.slice(at).trim();
+    const two = /^TWO-POINT/i.test(attempt);
+    const good = two ? /ATTEMPT SUCCEEDS/i.test(attempt) : /extra point is GOOD/i.test(attempt);
+    const worth = good ? (two ? 2 : 1) : 0;
+    // The try's the scoring team's: the offense's, or on a touchdown off a turnover, the other team's.
+    const [home, away] = teams;
+    const scorer = play.turnover ? (play.offense === home ? away : home) : play.offense;
+    const before =
+      play.score && worth > 0 && scorer
+        ? { home: play.score.home - (scorer === home ? worth : 0), away: play.score.away - (scorer === away ? worth : 0) }
+        : play.score;
+    out.push({ ...play, text: play.text.slice(0, at).trim(), ...(before ? { score: before } : {}) });
+    out.push({
+      ...play,
+      id: `${play.id}${TRY_ID_SUFFIX}`,
+      sequence: play.sequence + 0.5,
+      text: attempt,
+      type: two ? "Two-Point Conversion" : good ? "Extra Point Good" : "Extra Point Missed",
+      offense: scorer,
+      scoring: good,
+      turnover: false,
+      yards: 0,
+      redZone: false,
+      downDistance: null,
+      yardsToEndzone: undefined,
+      yardLine: undefined,
+    });
+  }
+  return out;
+}

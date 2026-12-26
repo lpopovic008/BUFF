@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GameStarters, GroupedStarter } from "@/lib/my-starters";
 import { NFLGame } from "@/lib/nfl-schedule";
 import { LIVE_TTL_SECONDS } from "@/lib/live-clock";
-import { FeedCandidate, GamePlay, getGamePlays, HeldPlays, holdPlays, isSamePlay, noteScoreboardSnap, playFirstSeenAt, playFromLastPlay, playersInPlay, runningClock } from "@/lib/play-by-play";
+import { FeedCandidate, GamePlay, getGamePlays, HeldPlays, holdPlays, isSamePlay, noteScoreboardSnap, playFirstSeenAt, playFromLastPlay, playersInPlay, runningClock, splitTries, TRY_ID_SUFFIX } from "@/lib/play-by-play";
 import { checkAgainstOfficial, LinePlayer, linesForPlays, PlayLine } from "@/lib/play-lines";
 
 /** A play — with whichever of your starters were part of it (none, in the all-plays view, for most) — and everyone in it, a line each. */
@@ -220,8 +220,10 @@ export function useRedZoneFeed(
     for (const { game, players } of games) {
       if (game.state === "pre") continue;
       const fetched = playsByGame[game.id] ?? [];
-      const plays = withScoreboardPlay(game, fetched);
-      const added = plays === fetched ? null : JSON.stringify(plays.slice(fetched.length));
+      const shown = withScoreboardPlay(game, fetched);
+      // Each touchdown's try a play of its own, never in with the touchdown.
+      const plays = splitTries(shown, [game.homeTeam, game.awayTeam]);
+      const added = shown === fetched ? null : JSON.stringify(shown.slice(fetched.length));
       // Worked out again as Sleeper's official lines change, and each minute (as plays age into its count).
       const key = [fetched, added, players.map((p) => p.playerId).join(), teamPlayers, scope, game.homeTeam, game.awayTeam, official, minute];
       const kept = byGame.get(game.id);
@@ -241,7 +243,7 @@ export function useRedZoneFeed(
       const myDefenses = new Set(players.filter((p) => p.position === "DEF" && p.team).map((p) => p.team!));
       const lines = linesForPlays(plays, [game.homeTeam, game.awayTeam], pool, myDefenses);
       // Each player's running line kept to Sleeper's official one (a call overturned after it came in).
-      checkAgainstOfficial(plays, lines, official, minute * 60_000, (p) => playFirstSeenAt(p.id));
+      checkAgainstOfficial(plays, lines, official, minute * 60_000, (p) => playFirstSeenAt(p.id.replace(TRY_ID_SUFFIX, "")));
       for (const play of plays) {
         const matched = playersInPlay(play, candidates);
         if (matched.length === 0 && scope === "mine") continue;

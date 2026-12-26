@@ -219,10 +219,11 @@ function PlayerLine({
   );
 }
 
-/** A scoring play's short name: TD, FG, SAF, or 2PT for a two-point try. */
+/** A scoring play's short name: TD, FG, SAF, XP for an extra point, or 2PT for a two-point try. */
 function scoreLabel(type: string, text: string): string {
   const both = `${type} ${text}`;
   if (/touchdown/i.test(both)) return "TD";
+  if (/extra point/i.test(both)) return "XP";
   if (/field goal/i.test(both)) return "FG";
   if (/safety/i.test(both)) return "SAF";
   if (/two-point/i.test(both)) return "2PT";

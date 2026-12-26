@@ -60,6 +60,9 @@ const DESKTOP = TABLET_UP;
 // players, under its header (on a tablet or wider, on fewer lines). (It rises once the floor's slid away from under
 // it, see FloorCameraControls.)
 const RED_ZONE_FLOAT_REM = 0.125;
+// On a phone, how tall the Red Zone is on the back wall: its header (1.65rem) and one boxed play with two people
+// scoring on it (the play's line, two player lines and its summary, 8.4rem), and a hair under it.
+const PHONE_RED_ZONE_REM = 10.25;
 const RED_ZONE_REM = 10.5;
 /** How long before its kickoff a game's field comes onto the floor (see FloorFields, which flies jets over it then). */
 const FIELD_LEAD_MS = 5 * 60_000;
@@ -892,14 +895,15 @@ export default function DashboardPage() {
   if (!desktop) {
     // A phone: one scene that doesn't scroll, standing in the room. Its back wall, above the horizon (nothing of it in
     // front of the floor), is split in two, each scrolling on its own: above, the league ticker, any player graphs and
-    // the starters list as one list; below, down to the horizon and reflected in the floor, the Red Zone. The list
+    // the starters list as one list; below, down to the horizon and reflected in the floor, the Red Zone, a play tall. The list
     // opens with the ticker scrolled up out of sight, the graphs (or the starters list) at its top; scrolled back up, it
     // stops there, and only a fresh scroll up once it's still pulls the ticker down (see useTickerStop). Scrolled as an
     // iPhone scrolls, by the page (see useListScroll).
     const graphsUp = graphsView !== null;
     const header = "var(--header-h, 0px)";
-    // Where the two meet: halfway down the back wall, from under the header to the horizon.
-    const split = stand ? `calc(${header} + (${stand.horizon}px - ${header}) / 2)` : "50%";
+    // Where the two meet: the Red Zone as tall as its header and one play with two people scoring on it, the rest of
+    // the wall the list's (all of it, with no Red Zone to show).
+    const split = !stand ? "50%" : redZoneView ? `calc(${stand.horizon}px - ${PHONE_RED_ZONE_REM}rem)` : `${stand.horizon}px`;
     return (
       <div data-floor style={standVars}>
         <h1 className="sr-only">Dashboard</h1>
