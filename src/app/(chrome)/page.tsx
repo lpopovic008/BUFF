@@ -61,8 +61,8 @@ const DESKTOP = TABLET_UP;
 // it, see FloorCameraControls.)
 const RED_ZONE_FLOAT_REM = 0.125;
 // On a phone, how tall the Red Zone is on the back wall: its header (1.65rem) and one boxed play with two people
-// scoring on it (the play's line, two player lines and its summary, 8.4rem), and a hair under it.
-const PHONE_RED_ZONE_REM = 10.25;
+// scoring on it (the play's line, two player lines and its summary, 7.9rem, and its box's gap above and below it).
+const PHONE_RED_ZONE_REM = 10;
 const RED_ZONE_REM = 10.5;
 /** How long before its kickoff a game's field comes onto the floor (see FloorFields, which flies jets over it then). */
 const FIELD_LEAD_MS = 5 * 60_000;
@@ -305,7 +305,8 @@ export default function DashboardPage() {
   const weekUnderway = week !== null && shownWeek === week && weekGames.some((g) => g.state !== "pre");
   const season = nflPhase.season ?? config.season;
   useEffect(() => {
-    if (!weekUnderway) return;
+    // (On a phone it's up while a game's on, see below.)
+    if (!weekUnderway || !desktop) return;
     const key = `commish:red-zone-up:${season}:${week}`;
     const up = requestAnimationFrame(() => {
       try {
@@ -319,13 +320,15 @@ export default function DashboardPage() {
       if (window.matchMedia(DESKTOP).matches) setRedZoneLevel(1);
     });
     return () => cancelAnimationFrame(up);
-  }, [weekUnderway, season, week]);
+  }, [weekUnderway, season, week, desktop]);
   // It's up from the start once there's a Red Zone to show: from tablet width up, halfway back to the horizon; on a
   // phone, the lower part of the back wall (see the phone's scene below).
   const redZoneReady = weekGames.length > 0 && myStarters !== null;
   const startedUp = useRef(false);
+  // (On a phone, only while a game's being played — see below.)
+  const gameOn = weekGames.some((g) => g.state === "in");
   useEffect(() => {
-    if (!redZoneReady || startedUp.current) return;
+    if (!redZoneReady || startedUp.current || (!desktop && !gameOn)) return;
     startedUp.current = true;
     const up = requestAnimationFrame(() => {
       setRedZoneUp(true);
@@ -333,7 +336,17 @@ export default function DashboardPage() {
       setRedZoneLevel(1);
     });
     return () => cancelAnimationFrame(up);
-  }, [redZoneReady]);
+  }, [redZoneReady, desktop, gameOn]);
+  // On a phone it comes up again whenever a game kicks off with none on before; between games it's put away by its
+  // title, and brought up by its button at the foot of the list above it.
+  const gameWasOn = useRef(gameOn);
+  useEffect(() => {
+    const was = gameWasOn.current;
+    gameWasOn.current = gameOn;
+    if (desktop || !gameOn || was || !startedUp.current) return;
+    const up = requestAnimationFrame(() => setRedZoneUp(true));
+    return () => cancelAnimationFrame(up);
+  }, [desktop, gameOn]);
   // The Red Zone's place on the floor, reflected in it (see FloorReflection).
   const [redZoneBox, setRedZoneBox] = useState<HTMLDivElement | null>(null);
   // The room's height as it's drawn (not 100vh, which a browser's toolbars can make taller than the screen); how far up
@@ -780,7 +793,9 @@ export default function DashboardPage() {
         fill
         spotlight={graphed.length > 0 ? spotlight : null}
         hiddenGames={offMap}
-        // (Always up, in a place of its own: from tablet width up a column, on a phone the back wall's lower part.)
+        // On a phone its title's its switch, putting it away (its button at the foot of the list above brings it back);
+        // from tablet width up it's always up, a column of its own.
+        onSwitchOff={desktop ? undefined : () => setRedZoneUp(false)}
         scoringByLeague={scoringByLeague}
         onPlayPick={pickPlay}
       />
@@ -903,7 +918,10 @@ export default function DashboardPage() {
     const header = "var(--header-h, 0px)";
     // Where the two meet: the Red Zone as tall as its header and one play with two people scoring on it, the rest of
     // the wall the list's (all of it, with no Red Zone to show).
-    const split = !stand ? "50%" : redZoneView ? `calc(${stand.horizon}px - ${PHONE_RED_ZONE_REM}rem)` : `${stand.horizon}px`;
+    const redZoneOn = redZoneView !== null && redZoneUp;
+    // Put away, its button's strip under the list instead.
+    const below = redZoneOn ? `${PHONE_RED_ZONE_REM}rem` : redZoneView ? "3.25rem" : "0px";
+    const split = stand ? `calc(${stand.horizon}px - ${below})` : "50%";
     return (
       <div data-floor style={standVars}>
         <h1 className="sr-only">Dashboard</h1>
@@ -932,15 +950,31 @@ export default function DashboardPage() {
             </div>
             <ScrollThumb source={startersList} />
           </div>
+          {/* The Red Zone's button, put away: under the list, at its left. */}
+          {redZoneView && !redZoneOn && stand ? (
+            <div className="absolute inset-x-0 flex items-center px-4" style={{ top: split, height: below }}>
+              <button
+                type="button"
+                aria-label="Red Zone"
+                title="Red Zone"
+                aria-pressed={false}
+                onClick={() => setRedZoneUp(true)}
+                className="flex h-10 min-w-10 cursor-pointer items-center justify-center gap-1 bg-[var(--map-tag)] px-3 text-xs font-bold leading-none text-[var(--map-tag-ink)] transition-opacity hover:opacity-90"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-status-critical" aria-hidden />
+                RZ
+              </button>
+            </div>
+          ) : null}
           {/* The Red Zone, the back wall's lower part, from where the list ends down to the horizon; reflected in the floor
               under it. */}
-          {redZoneView && stand ? (
+          {redZoneOn && stand ? (
             <div
               data-floor-ui
               className="floor-reflect absolute inset-x-0 overflow-hidden px-1"
               style={{ top: split, height: `calc(${stand.horizon}px - ${split})` }}
             >
-              <div className="absolute inset-x-0 bottom-0.5 top-0 flex flex-col">{redZoneView}</div>
+              <div className="absolute inset-0 flex flex-col">{redZoneView}</div>
             </div>
           ) : null}
         </div>
