@@ -40,7 +40,8 @@ const DRAG_SLOP_PX = 6;
 function useTickerMotion(
   viewport: React.RefObject<HTMLDivElement | null>,
   track: React.RefObject<HTMLDivElement | null>,
-  count: number
+  count: number,
+  still = false
 ) {
   useEffect(() => {
     const box = viewport.current;
@@ -138,13 +139,16 @@ function useTickerMotion(
       hovering = false;
     };
 
-    box.addEventListener("pointerdown", onDown);
-    box.addEventListener("pointermove", onMove);
-    box.addEventListener("pointerup", onUp);
-    box.addEventListener("pointercancel", onUp);
-    box.addEventListener("click", onClick, true);
-    box.addEventListener("pointerenter", onEnter);
-    box.addEventListener("pointerleave", onLeave);
+    // (Held to its own drift, `still`: not dragged, flicked or paused under a finger.)
+    if (!still) {
+      box.addEventListener("pointerdown", onDown);
+      box.addEventListener("pointermove", onMove);
+      box.addEventListener("pointerup", onUp);
+      box.addEventListener("pointercancel", onUp);
+      box.addEventListener("click", onClick, true);
+      box.addEventListener("pointerenter", onEnter);
+      box.addEventListener("pointerleave", onLeave);
+    }
     return () => {
       cancelAnimationFrame(raf);
       box.removeEventListener("pointerdown", onDown);
@@ -155,7 +159,7 @@ function useTickerMotion(
       box.removeEventListener("pointerenter", onEnter);
       box.removeEventListener("pointerleave", onLeave);
     };
-  }, [viewport, track, count]);
+  }, [viewport, track, count, still]);
 }
 
 /** One team in a matchup box: name, score and standing. */
@@ -356,13 +360,13 @@ function TickerItem({
  * — on every screen size. It drifts past on a loop and can be dragged or
  * flicked to move it faster (see useTickerMotion). Render it first on the
  * page: it pulls itself out of <main>'s padding to sit flush against the
- * header.
+ * header. `still`: it only drifts, never dragged.
  */
-export function LeagueTicker({ leagues }: { leagues: TickerLeague[] }) {
+export function LeagueTicker({ leagues, still = false }: { leagues: TickerLeague[]; still?: boolean }) {
   const viewport = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLElement>(null);
-  useTickerMotion(viewport, track, leagues.length);
+  useTickerMotion(viewport, track, leagues.length, still);
   // Publish the ticker's height as --ticker-h, like the header's --header-h,
   // so the dashboard's sticky columns sit just beneath it.
   useEffect(() => {
@@ -404,7 +408,7 @@ export function LeagueTicker({ leagues }: { leagues: TickerLeague[] }) {
       aria-label="Your leagues"
       className="sticky top-[var(--header-h,0px)] z-40 -mx-4 -mt-6 bg-page/70 backdrop-blur-[3px] sm:-mx-6 sm:-mt-8 md:-mx-1"
     >
-      <div ref={viewport} className="select-none overflow-hidden [touch-action:pan-y]">
+      <div ref={viewport} className={`select-none overflow-hidden ${still ? "" : "[touch-action:pan-y]"}`}>
         <div ref={track} className="flex w-max will-change-transform">
           {Array.from({ length: 2 * repeat }, () => leagues).flat().map((league, i) => (
             <TickerItem

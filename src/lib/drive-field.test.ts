@@ -117,6 +117,8 @@ test("a kickoff's return: from where the kick came down to the first snap", () =
   // Fielded in the end zone.
   assert.equal(kickReturn({ ...kick, text: "J.Bates kicks 70 yards from ATL 35 to CIN -5. C.Jones to CIN 22 for 27 yards." }, "CIN")?.from, 105);
   assert.equal(kickReturn({ ...kick, text: "J.Bates kicks 65 yards from ATL 35 to end zone, Touchback." }, "CIN"), null);
+  // The kickers taken for the team with the ball: no return across the whole field for them.
+  assert.equal(kickReturn(kick, "ATL", 72), null);
 });
 
 test("the drive's kickoff: the play just before its first snap", () => {

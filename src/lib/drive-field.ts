@@ -66,15 +66,19 @@ export function currentDrive(
 /**
  * A kickoff's return, for the team that got the ball (`team`): from where the kick came down (yards to the end zone
  * they're driving at — past 100, in their own end zone) to where the return got it, `end` (their first snap, or the line
- * of scrimmage now), else where the play says. None for a touchback, or a kick that can't be read.
+ * of scrimmage now), else where the play says. None for a touchback, a kick that can't be read, or `team` being the
+ * one that kicked it.
  */
 export function kickReturn(kick: Pick<GamePlay, "id" | "text" | "scoring">, team: string | null, end?: number): DriveBar | null {
   if (/touchback/i.test(kick.text)) return null;
   const m = /kicks\s+(-?\d+)\s+yards?\s+from\s+([A-Z]{2,4})\s+(-?\d+)/.exec(kick.text);
   if (!m) return null;
   const [length, side, line] = [Number(m[1]), m[2], Number(m[3])];
+  // Kicked from the team's own side: they're the ones who kicked it, not the ones it's returned for (the feed can
+  // still have the kickers as the team with the ball for a moment) — no return of theirs.
+  if (side === team) return null;
   // The spot kicked from on the kickers' side (the line, in yards to go for those receiving), then on the kick's length.
-  const kickedFrom = side === team ? 100 - line : line;
+  const kickedFrom = line;
   const from = Math.min(110, kickedFrom + length);
   let to = end;
   if (kick.scoring) to = 0;

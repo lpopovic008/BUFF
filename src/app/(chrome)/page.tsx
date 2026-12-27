@@ -907,11 +907,11 @@ export default function DashboardPage() {
   if (!desktop) {
     // A phone: one scene that doesn't scroll, standing in the room. Its back wall, above the horizon (nothing of it in
     // front of the floor), is one list scrolling on its own: any player graphs, filling the wall from under the header
-    // to the horizon, then the starters list. Scrolled as an iPhone scrolls, by the page (see useListScroll). The Red
+    // to the horizon, then the starters list — the league ticker drifting along over its top, under the header. Scrolled as an iPhone scrolls, by the page (see useListScroll). The Red
     // Zone's a panel of its own that slides up from behind the tab bar over the floor (see redZoneSheet), its button in
     // the screen's bottom-left corner over the tab bar while it's away.
     const graphsUp = graphsView !== null;
-    const header = "var(--header-h, 0px)";
+    const underTicker = "(var(--header-h, 0px) + var(--ticker-h, 0px))";
     const wall = stand ? `${stand.horizon}px` : "50%";
     const redZoneOn = redZoneView !== null && redZoneUp;
     const redZoneSheet =
@@ -921,8 +921,9 @@ export default function DashboardPage() {
           inert={!redZoneOn}
           aria-hidden={!redZoneOn || undefined}
           // From the screen's bottom edge (behind the tab bar, which stays over it) up to a header and a play or two
-          // above the tab bar; slid down out of sight behind the tab bar while it's away.
-          className={`fixed inset-x-0 bottom-0 z-[6] flex flex-col border-t border-[color-mix(in_srgb,var(--ink-primary)_18%,transparent)] bg-page transition-transform duration-500 ease-out motion-reduce:transition-none ${
+          // above the tab bar, see-through, the field showing under it; slid down out of sight behind the tab bar while
+          // it's away.
+          className={`fixed inset-x-0 bottom-0 z-[6] flex flex-col transition-transform duration-500 ease-out motion-reduce:transition-none ${
             redZoneOn ? "translate-y-0" : "translate-y-full"
           }`}
           style={{ top: stand.redZoneFoot - RED_ZONE_REM * stand.rootPx, paddingBottom: stand.room - stand.redZoneFoot }}
@@ -942,17 +943,21 @@ export default function DashboardPage() {
               ref={setStartersList}
               data-scroll-list
               className="h-full touch-none overflow-y-auto overscroll-none px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              style={{ paddingTop: header }}
+              style={{ paddingTop: `calc(${underTicker})` }}
             >
               {graphsUp ? (
-                // The graphs, the whole wall from under the header down to the horizon.
-                <div className="flex flex-col pb-1 pt-1" style={{ height: `calc(${wall} - ${header})` }}>
+                // The graphs, the whole wall from under the ticker down to the horizon.
+                <div className="flex flex-col pb-1 pt-1" style={{ height: `calc(${wall} - ${underTicker})` }}>
                   {graphsView}
                 </div>
               ) : null}
               <div className="pt-2">{startersView}</div>
             </div>
             <ScrollThumb source={startersList} />
+          </div>
+          {/* The league ticker under the header, drifting on its own (not dragged); the list scrolls up under it. */}
+          <div className="absolute inset-x-0 top-[var(--header-h,0px)] px-4 pt-6">
+            <LeagueTicker leagues={leagueCards} still />
           </div>
         </div>
         {/* The map's games standing up off it, in front of everything. */}

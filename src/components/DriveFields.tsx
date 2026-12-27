@@ -44,6 +44,9 @@ const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 30;
 /** How long a field takes to come toward you (or go back) when its drive crosses the 50 (ms). */
 const FOLLOW_MS = 700;
+// How many of the latest plays the followed field keeps in sight, and the room left behind the earliest of them, yards.
+const FOLLOW_PLAYS = 3;
+const FOLLOW_MARGIN_YARDS = 3;
 
 const SCRIMMAGE = "#2f7cf6";
 const FIRST_DOWN = "#f5d020";
@@ -181,8 +184,7 @@ export function DriveFields({
   const geometry = useMemo<FieldGeometry>(() => ({ width, height, share, far, yard, bottom }), [width, height, share, far, yard, bottom]);
 
   // Each game's drive — the scoreboard's latest play on the end the moment it's in, as the Red Zone has it — and where
-  // where its field's brought to: all of it in sight till the drive (where the ball is, or the latest play left it) is
-  // past the 50, then the 50 on its own goal line's place.
+  // where its field's brought to: following the drive, as close as keeps its last three plays in sight.
   // (Worked out again only as the plays come in: not as a field's dragged.)
   const views = useMemo(() => pool.map((game): GameView => {
     const plays = withScoreboardPlay(game, playsById[game.id] ?? []);
@@ -195,7 +197,11 @@ export function DriveFields({
     const bars = [...(kick ? [kick] : []), ...driveBars(drive.plays, los)];
     const last = bars[bars.length - 1];
     const lineNow = los ?? last?.to;
-    const follow = lineNow !== undefined && lineNow < 50 ? 50 : 0;
+    // Followed: brought toward you as far as keeps the last few plays (and the line now) in sight, the back of the
+    // earliest of them just short of the screen's foot (the yard line there being 100 less how far it's brought).
+    const kept = bars.slice(-FOLLOW_PLAYS).flatMap((b) => [b.from, b.to]);
+    const back = Math.max(...kept, ...(lineNow !== undefined ? [lineNow] : []), -Infinity);
+    const follow = back === -Infinity ? 0 : Math.max(0, Math.min(100, 100 - back - FOLLOW_MARGIN_YARDS));
     const most = lineNow === undefined ? follow : Math.max(follow, 100 - lineNow);
     return { game, team, bars, los, follow, most };
   }), [pool, playsById]);
