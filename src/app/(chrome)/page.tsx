@@ -19,8 +19,8 @@ import { ByeTeam, LeagueLegendEntry, StartersByGame, viewPlayers } from "@/compo
 import { NFL_TEAMS } from "@/lib/nfl-logos";
 import { PointsGraphGrid } from "@/components/PointsGraph";
 import { RedZone } from "@/components/RedZone";
+import { playSound } from "@/lib/sound";
 import type { FeedEntry } from "@/hooks/useRedZoneFeed";
-import { useTickerStop } from "@/hooks/useTickerStop";
 import type { GamePlay } from "@/lib/play-by-play";
 import type { NFLGame } from "@/lib/nfl-schedule";
 import { useConfig } from "@/hooks/useConfig";
@@ -59,9 +59,6 @@ const DESKTOP = TABLET_UP;
 // players, under its header (on a tablet or wider, on fewer lines). (It rises once the floor's slid away from under
 // it, see FloorCameraControls.)
 const RED_ZONE_FLOAT_REM = 0.125;
-// On a phone, how tall the Red Zone is on the back wall: its header (1.65rem) and one boxed play with two people
-// scoring on it (the play's line, two player lines and its summary, 7.9rem, and its box's gap above and below it).
-const PHONE_RED_ZONE_REM = 10;
 const RED_ZONE_REM = 10.5;
 /** How long before its kickoff a game's field comes onto the floor (see FloorFields, which flies jets over it then). */
 const FIELD_LEAD_MS = 5 * 60_000;
@@ -263,6 +260,11 @@ export default function DashboardPage() {
   const redZoneFull = redZoneLevel === 2;
   // On its way back down into the floor (its reflection along with it, see redZoneStage).
   const [redZoneSinking, setRedZoneSinking] = useState(false);
+  // On a phone, its button (or a play's bar tapped) bringing it up from behind the tab bar, its title putting it away.
+  const switchRedZone = (on: boolean) => {
+    if (on !== redZoneUp) playSound(on ? "rise" : "sink");
+    setRedZoneUp(on);
+  };
   // A Red Zone play picked to be acted out again on its game's field (see FloorFields' replay) — a field of its own
   // laid for it if its game hasn't one, the map out of its way. On a phone, just its game's field shown (see
   // DriveFields), the Red Zone left as it is.
@@ -454,7 +456,7 @@ export default function DashboardPage() {
   const [barPick, setBarPick] = useState<{ gameId: string; playId: string } | null>(null);
   const pickBar = (pick: { gameId: string; playId: string } | null) => {
     setBarPick(pick);
-    if (pick) setRedZoneUp(true);
+    if (pick) switchRedZone(true);
   };
   const unpickGraph = (playerId: string) =>
     setGraphPicks({ week: shownWeek, picks: graphFor.filter((p) => p.playerId !== playerId) });
@@ -696,17 +698,6 @@ export default function DashboardPage() {
   const [startersList, setStartersList] = useState<HTMLDivElement | null>(null);
   // Scrolled as an iPhone scrolls, by the page, so its reflection moves with it exactly (see useListScroll).
   useListScroll(startersList);
-  // On a phone, the league ticker at the top of that list: kept scrolled up out of sight till it's pulled down (see
-  // useTickerStop), and how tall it is.
-  const [tickerBox, setTickerBox] = useState<HTMLDivElement | null>(null);
-  const [tickerHeight, setTickerHeight] = useState(0);
-  useEffect(() => {
-    if (!tickerBox) return;
-    const observer = new ResizeObserver(() => setTickerHeight(tickerBox.offsetHeight));
-    observer.observe(tickerBox);
-    return () => observer.disconnect();
-  }, [tickerBox]);
-  useTickerStop(startersList, tickerBox);
 
   if (!loaded || leagues === null) {
     return (
@@ -799,9 +790,9 @@ export default function DashboardPage() {
         fill
         spotlight={barPick ?? (graphed.length > 0 ? spotlight : null)}
         hiddenGames={offMap}
-        // On a phone its title's its switch, putting it away (its button at the foot of the list above brings it back);
+        // On a phone its title's its switch, putting it away (its button in the bottom-left corner brings it back);
         // from tablet width up it's always up, a column of its own.
-        onSwitchOff={desktop ? undefined : () => setRedZoneUp(false)}
+        onSwitchOff={desktop ? undefined : () => switchRedZone(false)}
         scoringByLeague={scoringByLeague}
         onPlayPick={pickPlay}
       />
@@ -915,73 +906,54 @@ export default function DashboardPage() {
 
   if (!desktop) {
     // A phone: one scene that doesn't scroll, standing in the room. Its back wall, above the horizon (nothing of it in
-    // front of the floor), is split in two, each scrolling on its own: above, the league ticker, any player graphs and
-    // the starters list as one list; below, down to the horizon and reflected in the floor, the Red Zone, a play tall. The list
-    // opens with the ticker scrolled up out of sight, the graphs (or the starters list) at its top; scrolled back up, it
-    // stops there, and only a fresh scroll up once it's still pulls the ticker down (see useTickerStop). Scrolled as an
-    // iPhone scrolls, by the page (see useListScroll).
+    // front of the floor), is one list scrolling on its own: any player graphs, filling the wall from under the header
+    // to the horizon, then the starters list. Scrolled as an iPhone scrolls, by the page (see useListScroll). The Red
+    // Zone's a panel of its own that slides up from behind the tab bar over the floor (see redZoneSheet), its button in
+    // the screen's bottom-left corner over the tab bar while it's away.
     const graphsUp = graphsView !== null;
     const header = "var(--header-h, 0px)";
-    // Where the two meet: the Red Zone as tall as its header and one play with two people scoring on it, the rest of
-    // the wall the list's (all of it, with no Red Zone to show).
+    const wall = stand ? `${stand.horizon}px` : "50%";
     const redZoneOn = redZoneView !== null && redZoneUp;
-    // (Put away, it takes no room of its own: its button's at the foot of the list.)
-    const split = stand ? `calc(${stand.horizon}px - ${redZoneOn ? PHONE_RED_ZONE_REM : 0}rem)` : "50%";
+    const redZoneSheet =
+      redZoneView && stand ? (
+        <div
+          data-floor-ui
+          inert={!redZoneOn}
+          aria-hidden={!redZoneOn || undefined}
+          // From the screen's bottom edge (behind the tab bar, which stays over it) up to a header and a play or two
+          // above the tab bar; slid down out of sight behind the tab bar while it's away.
+          className={`fixed inset-x-0 bottom-0 z-[6] flex flex-col border-t border-[color-mix(in_srgb,var(--ink-primary)_18%,transparent)] bg-page transition-transform duration-500 ease-out motion-reduce:transition-none ${
+            redZoneOn ? "translate-y-0" : "translate-y-full"
+          }`}
+          style={{ top: stand.redZoneFoot - RED_ZONE_REM * stand.rootPx, paddingBottom: stand.room - stand.redZoneFoot }}
+        >
+          <div className="relative min-h-0 flex-1 px-1">
+            <div className="absolute inset-0 flex flex-col">{redZoneView}</div>
+          </div>
+        </div>
+      ) : null;
     return (
       <div data-floor style={standVars}>
         <h1 className="sr-only">Dashboard</h1>
         {roomView}
         <div data-floor className="fixed inset-0 touch-none">
-          <div className="absolute inset-x-0 top-0 overflow-hidden" style={{ height: split }}>
+          <div className="absolute inset-x-0 top-0 overflow-hidden" style={{ height: wall }}>
             <div
               ref={setStartersList}
               data-scroll-list
               className="h-full touch-none overflow-y-auto overscroll-none px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              style={{ paddingTop: `calc(${header} + 0.25rem)` }}
+              style={{ paddingTop: header }}
             >
-              {/* (At least tall enough that the ticker can always be scrolled up out of sight.) */}
-              <div style={{ minHeight: `calc(100% + ${tickerHeight}px)` }}>
-                <div ref={setTickerBox} className="pb-2 pt-2">
-                  <LeagueTicker leagues={leagueCards} />
+              {graphsUp ? (
+                // The graphs, the whole wall from under the header down to the horizon.
+                <div className="flex flex-col pb-1 pt-1" style={{ height: `calc(${wall} - ${header})` }}>
+                  {graphsView}
                 </div>
-                {graphsUp ? (
-                  <div className="flex flex-col pt-1" style={{ height: `calc(${split} - ${header} - 0.75rem)` }}>
-                    {/* Under the ticker, any player graphs, filling the list's height. */}
-                    {graphsView}
-                  </div>
-                ) : null}
-                <div className="pt-2">{startersView}</div>
-                {/* The Red Zone's button, put away: at the foot of the list, scrolled to with it. */}
-                {redZoneView && !redZoneOn ? (
-                  <div className="pt-4">
-                    <button
-                      type="button"
-                      aria-label="Red Zone"
-                      title="Red Zone"
-                      aria-pressed={false}
-                      onClick={() => setRedZoneUp(true)}
-                      className="flex h-10 min-w-10 cursor-pointer items-center justify-center gap-1 bg-[var(--map-tag)] px-3 text-xs font-bold leading-none text-[var(--map-tag-ink)] transition-opacity hover:opacity-90"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-status-critical" aria-hidden />
-                      RZ
-                    </button>
-                  </div>
-                ) : null}
-              </div>
+              ) : null}
+              <div className="pt-2">{startersView}</div>
             </div>
             <ScrollThumb source={startersList} />
           </div>
-          {/* The Red Zone, the back wall's lower part, from where the list ends down to the horizon; reflected in the floor
-              under it. */}
-          {redZoneOn && stand ? (
-            <div
-              data-floor-ui
-              className="floor-reflect absolute inset-x-0 overflow-hidden px-1"
-              style={{ top: split, height: `calc(${stand.horizon}px - ${split})` }}
-            >
-              <div className="absolute inset-0 flex flex-col">{redZoneView}</div>
-            </div>
-          ) : null}
         </div>
         {/* The map's games standing up off it, in front of everything. */}
         {phoneMap ? <FloorProjectionTags place={mapPlace!} games={projectedGames} map={mapCamera} floor={floorCamera} /> : null}
@@ -1000,6 +972,21 @@ export default function DashboardPage() {
           />
         ) : null}
         {floorControls}
+        {redZoneSheet}
+        {/* The Red Zone's button while it's away: the screen's bottom-left corner, over the tab bar. */}
+        {redZoneView && !redZoneOn ? (
+          <button
+            type="button"
+            aria-label="Red Zone"
+            title="Red Zone"
+            aria-pressed={false}
+            onClick={() => switchRedZone(true)}
+            className="fixed bottom-[calc(var(--tabbar-h,0px)+0.75rem)] left-4 z-20 flex h-10 min-w-10 cursor-pointer items-center justify-center gap-1 bg-[var(--map-tag)] px-3 text-xs font-bold leading-none text-[var(--map-tag-ink)] transition-opacity hover:opacity-90"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-status-critical" aria-hidden />
+            RZ
+          </button>
+        ) : null}
       </div>
     );
   }

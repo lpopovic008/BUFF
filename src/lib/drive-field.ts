@@ -21,6 +21,15 @@ export function playKind(play: Pick<GamePlay, "type" | "text">): DriveKind {
   return "other";
 }
 
+/**
+ * Whether a play's a snap from scrimmage (or a kick) — not the end of a quarter, half or game, a timeout, the
+ * two-minute warning or the coin toss, which ESPN lists among the plays (with a spot on the field) but nothing happened on.
+ */
+export function isSnap(play: Pick<GamePlay, "type" | "text">): boolean {
+  const what = `${play.type} ${play.text}`;
+  return !/\bend (of )?(period|quarter|half|game|regulation|overtime)\b|\btime ?out\b|two[- ]minute warning|coin toss/i.test(what) || /\b(rush|pass|punt|kick|field goal|sack|penalty)\b/i.test(play.type);
+}
+
 /** Whether a play's a kickoff (not an onside try's recovery or a free kick's — those too, as kicked off). */
 export function isKickoff(play: Pick<GamePlay, "type" | "text">): boolean {
   return /kickoff/i.test(play.type) || /^\S+(\s+\S+)?\s+kicks\s+-?\d+\s+yards?\s+from\b/i.test(play.text);
@@ -49,7 +58,7 @@ export function currentDrive(
     if (!same) break;
     start--;
   }
-  const drive = plays.slice(start).filter((p) => p.yardsToEndzone !== undefined);
+  const drive = plays.slice(start).filter((p) => p.yardsToEndzone !== undefined && isSnap(p));
   const kickoff = plays.slice(start).find(isKickoff) ?? (start > 0 && isKickoff(plays[start - 1]) ? plays[start - 1] : undefined);
   return kickoff ? { team, plays: drive, kickoff } : { team, plays: drive };
 }

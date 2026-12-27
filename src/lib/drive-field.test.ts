@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { barCenter, currentDrive, driveBars, kickReturn, playKind } from "./drive-field";
+import { barCenter, currentDrive, driveBars, isSnap, kickReturn, playKind } from "./drive-field";
 import { GamePlay } from "./play-by-play";
 
 const play = (id: string, extra: Partial<GamePlay>): GamePlay => ({
@@ -48,6 +48,20 @@ test("the drive on: the latest drive's plays from scrimmage, or none once the ba
   assert.deepEqual(drive.plays.map((p) => p.id), ["4", "5"]);
   assert.deepEqual(currentDrive(plays.slice(0, 2), "BUF"), { team: "BUF", plays: [] });
   assert.deepEqual(currentDrive([], "KC"), { team: "KC", plays: [] });
+});
+
+test("only snaps make the drive: not the end of a quarter, a timeout or the two-minute warning", () => {
+  const plays = [
+    play("1", { drive: "d1", yardsToEndzone: 75, yards: 8 }),
+    play("2", { drive: "d1", type: "End Period", text: "END QUARTER 1", yardsToEndzone: 67 }),
+    play("3", { drive: "d1", type: "Timeout", text: "Timeout #1 by BUF at 15:00.", yardsToEndzone: 67 }),
+    play("4", { drive: "d1", type: "Two-minute warning", text: "Two-Minute Warning", yardsToEndzone: 67 }),
+    play("5", { drive: "d1", type: "Pass Reception", text: "J.Allen pass short right to K.Coleman", yardsToEndzone: 67, yards: 11 }),
+  ];
+  assert.deepEqual(currentDrive(plays, "BUF").plays.map((p) => p.id), ["1", "5"]);
+  assert.deepEqual(driveBars(currentDrive(plays, "BUF").plays, 56).map((b) => [b.from, b.to]), [[75, 67], [67, 56]]);
+  assert.equal(isSnap(play("6", { type: "Rush", text: "J.Cook up the middle to BUF 40 for 5 yards. Timeout #2 by MIA" })), true);
+  assert.equal(isSnap(play("7", { type: "End of Half", text: "END OF HALF" })), false);
 });
 
 test("bars run from where a play was snapped to where it ended, labelled by what happened", () => {
