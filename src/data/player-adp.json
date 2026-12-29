@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T23:19:39.019Z",
+  "updatedAt": "2026-12-29T20:44:53.151Z",
   "source": "yafsb",
   "dynastyOneQB": [
     {
@@ -3939,6 +3939,12 @@
       "position": "TE",
       "team": "CIN",
       "adp": 305.1
+    },
+    {
+      "name": "Darius Slayton",
+      "position": "WR",
+      "team": "MIN",
+      "adp": 305.2
     },
     {
       "name": "Xavier Hutchinson",
