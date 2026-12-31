@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T20:44:53.151Z",
+  "updatedAt": "2026-12-31T20:29:57.887Z",
   "source": "yafsb",
   "dynastyOneQB": [
     {
@@ -1185,6 +1185,12 @@
       "adp": 196.7
     },
     {
+      "name": "Jauan Jennings",
+      "position": "WR",
+      "team": "WAS",
+      "adp": 197.3
+    },
+    {
       "name": "Bryce Young",
       "position": "QB",
       "team": "CAR",
@@ -1745,7 +1751,7 @@
     {
       "name": "Justin Joly",
       "position": "TE",
-      "team": "MIA",
+      "team": "TEN",
       "adp": 258.8
     },
     {
